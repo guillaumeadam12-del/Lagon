@@ -181,6 +181,8 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .dname em{font-style:normal;font-size:13px;font-weight:700;margin-top:2px}.dname em.ok{color:#2b9a5f}.dname em.warn{color:#c77a00}.dname em.bad{color:#e0402a}
 .dcall{width:44px;height:44px;border-radius:50%;background:#f1ede4;display:grid;place-items:center;text-decoration:none;font-size:20px}
 .bmacts{display:flex;gap:8px;flex-wrap:wrap}.bmacts button{flex:1 1 40%;min-height:48px;border-radius:12px;border:2px solid #e6e0d4;background:#faf8f3;font:inherit;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
+.dsec{font-size:12px;text-transform:uppercase;letter-spacing:.05em;opacity:.65;font-weight:700}
+.bmacts.adm .admbtn{flex:1 1 40%;min-height:70px;justify-content:flex-start;text-align:left;gap:8px;padding:8px}.admbtn .ti{width:36px;height:36px;flex:none;border-radius:10px}.admbtn .ti svg{width:20px;height:20px}.admbtn>span:last-child{display:flex;flex-direction:column;font-weight:600}.admbtn small{opacity:.7;font-weight:500;font-size:12px}.admbtn em{font-style:normal;font-size:12px;font-weight:700}.admbtn em.ok{color:#2b9a5f}.admbtn em.warn{color:#c77a00}.admbtn em.bad{color:#e0402a}
 </style>
 </head>
 <body>
@@ -1642,27 +1644,33 @@ const svcSelect=(id,label,opts)=>`<div><label class="f" for="${id}">${label}</la
 // ---- My boat dashboard: the boat and the four people who look after it ----
 let svcTarget=null;
 const CT={
-  ta:{t:'Tourism Authority',c:'#0b3d4a',ic:'<path d="M4 21h16M6 18V10M10 18V10M14 18V10M18 18V10M3 10l9-6 9 6z"/>',sub:'Licence and permits',fields:[['ref','Licence number'],['expiry','Licence expiry','date']]},
-  bm:{t:'Boat management',c:'#5b21b6',ic:'<path d="M3 17h18l-2 4H5z"/><path d="M12 3v11"/><path d="M12 4l6 9h-6"/>',sub:'Parking, launch, haul-out, cleaning',fields:[['where','Where the boat is kept','text','e.g. dry stack, mooring, yard']]},
+  ta:{t:'MTA',c:'#0b3d4a',ic:'<path d="M4 21h16M6 18V10M10 18V10M14 18V10M18 18V10M3 10l9-6 9 6z"/>',sub:'Mauritius Tourism Authority: licence and permits',fields:[['ref','Licence number'],['expiry','Licence expiry','date']]},
+  ins:{t:'Insurance',c:'#0b3d4a',ic:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',sub:'Boat insurance policy',fields:[['ref','Policy number'],['expiry','Policy expiry','date']]},
+  bm:{t:'Boat carer',c:'#5b21b6',ic:'<path d="M3 17h18l-2 4H5z"/><path d="M12 3v11"/><path d="M12 4l6 9h-6"/>',sub:'Parking, launch, retrieve, fuel, cleaning',fields:[['where','Where the boat is kept','text','e.g. dry stack, mooring, yard']]},
   dealer:{t:'Engine dealer',c:'#1e63d6',ic:'<rect x="4" y="7" width="12" height="10" rx="2"/><path d="M16 10h3l2 2v2l-2 2h-3M8 7V4h4v3"/>',sub:'Engine service and warranty',fields:[['nextDate','Next engine service','date'],['nextHours','…or at engine hours','number']]},
-  prov:{t:'Service provider',c:'#ff6b4a',ic:'<path d="M14.7 6.3a4 4 0 00-5.4 5.1L3 17.7 6.3 21l6.3-6.3a4 4 0 005.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',sub:'Repairs, electrics, hull, fitting',fields:[]}
+  prov:{t:'Boat service',c:'#ff6b4a',ic:'<path d="M14.7 6.3a4 4 0 00-5.4 5.1L3 17.7 6.3 21l6.3-6.3a4 4 0 005.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',sub:'Repairs, electrics, hull, fitting',fields:[]}
 };
-const BM_ACT={out:['Haul out','⬆'],in:['Launch','⬇'],fuel:['Refuel','⛽'],clean:['Clean','🧽']};
+const BM_ACT={in:['Launch','⬇'],out:['Retrieve','⬆'],fuel:['Fuel up','⛽'],clean:['Clean','🧽']};
 const waNum=v=>{let d=String(v||'').replace(/\D/g,'');if(d.length===7||d.length===8)d='230'+d;return d};
 const daysTo=iso=>iso?Math.ceil((new Date(iso+'T12:00')-Date.now())/864e5):null;
 function waOpen(num,msg){const a=document.createElement('a');a.href='https://wa.me/'+num+'?text='+encodeURIComponent(msg);a.target='_blank';a.rel='noopener';a.click()}
+const expFlag=(iso,word)=>{if(!iso)return '<em class="warn">Not set</em>';const d=daysTo(iso);return d<0?'<em class="bad">Expired</em>':d<=30?`<em class="bad">${word} in ${d} d</em>`:`<em class="ok">Valid ${new Date(iso).toLocaleDateString('en-GB')}</em>`};
 function dashHtml(){const o=D.owner,C=D.contacts;
   const boat=`<button class="dboat" data-svc="boat"><div><small>My boat</small><b>${esc(o.boat||'Add my boat')}</b><span>${esc([o.model,o.engine,o.year].filter(x=>x).join(' · ')||'Model, engine, registration…')}</span></div>
     <div class="dstats">${o.reg?`<span><small>Reg.</small>${esc(o.reg)}</span>`:''}${o.hours?`<span><small>Engine hours</small>${esc(o.hours)} h</span>`:''}<span class="ed">Edit ›</span></div></button>`;
-  const cards=Object.entries(CT).map(([k,t])=>{const c=C[k]||{};let info='',acts='',flag='';
-    if(k==='ta'&&c.expiry){const d=daysTo(c.expiry);flag=d<0?'<em class="bad">Expired</em>':d<=30?`<em class="bad">Expires in ${d} d</em>`:`<em class="ok">Valid ${new Date(c.expiry).toLocaleDateString('en-GB')}</em>`;info=c.ref?'Licence '+esc(c.ref):''}
-    if(k==='bm'){info=esc(c.where||'');if(c.phone)acts=`<div class="bmacts">${Object.entries(BM_ACT).map(([a,[l,i]])=>`<button data-svc="bm:${a}"><span>${i}</span>${l}</button>`).join('')}</div>`}
-    if(k==='dealer'){const d=daysTo(c.nextDate);if(c.nextDate)flag=d<0?'<em class="bad">Service overdue</em>':d<=30?`<em class="warn">Service in ${d} d</em>`:`<em class="ok">Service ${new Date(c.nextDate).toLocaleDateString('en-GB')}</em>`;if(c.nextHours)info='Next service at '+esc(c.nextHours)+' h';if(c.phone)acts=`<div class="bmacts"><button data-dash="engine"><span>🔧</span>Book engine service</button></div>`}
-    if(k==='prov'&&c.phone)acts=`<div class="bmacts"><button data-dash="repair"><span>🛠</span>Ask for a repair</button></div>`;
-    const call=c.phone?`<a class="dcall" href="tel:+${waNum(c.phone)}" aria-label="Call">📞</a><a class="dcall" href="https://wa.me/${waNum(c.phone)}" target="_blank" rel="noopener" aria-label="WhatsApp">💬</a>`:'';
-    return `<div class="dcard"><div class="dtop"><span class="ti" style="background:${t.c}"><svg viewBox="0 0 24 24">${t.ic}</svg></span>
-      <button class="dname" data-svc="ct:${k}"><small>${t.t}</small><b>${esc(c.name||'Add '+t.t.toLowerCase())}</b>${info?`<span>${info}</span>`:''}${flag}</button>${call}</div>${acts}</div>`}).join('');
-  return boat+'<div class="dgrid">'+cards+'</div>'}
+  const calls=c=>c&&c.phone?`<a class="dcall" href="tel:+${waNum(c.phone)}" aria-label="Call">📞</a><a class="dcall" href="https://wa.me/${waNum(c.phone)}" target="_blank" rel="noopener" aria-label="WhatsApp">💬</a>`:'';
+  const card=(k,head,info,flag,acts,call)=>{const t=CT[k];return `<div class="dcard"><div class="dtop"><span class="ti" style="background:${t.c}"><svg viewBox="0 0 24 24">${t.ic}</svg></span>
+      <button class="dname" data-svc="ct:${k}"><small>${head||t.t}</small><b>${esc((C[k]||{}).name||'Add '+t.t.toLowerCase())}</b>${info?`<span>${info}</span>`:''}${flag||''}</button>${call||''}</div>${acts}</div>`};
+  // Admin: MTA + Insurance
+  const adm=['ta','ins'].map(k=>{const c=C[k]||{};return `<button class="admbtn" data-svc="ct:${k}"><span class="ti" style="background:#0b3d4a"><svg viewBox="0 0 24 24">${CT[k].ic}</svg></span><span><b>${CT[k].t}</b><small>${esc(c.ref?(k==='ta'?'Licence ':'Policy ')+c.ref:c.name||'Tap to add')}</small>${expFlag(c.expiry,k==='ta'?'Expires':'Renewal')}</span></button>`}).join('');
+  const admin=`<div class="dcard"><div class="dsec">Admin</div><div class="bmacts adm">${adm}</div></div>`;
+  const bm=C.bm||{},dl=C.dealer||{};
+  const dflag=dl.nextDate?(()=>{const d=daysTo(dl.nextDate);return d<0?'<em class="bad">Service overdue</em>':d<=30?`<em class="warn">Service in ${d} d</em>`:`<em class="ok">Service ${new Date(dl.nextDate).toLocaleDateString('en-GB')}</em>`})():'';
+  return boat+'<div class="dgrid">'+admin
+    +card('bm','Boat carer',esc(bm.where||''),'',`<div class="bmacts">${Object.entries(BM_ACT).map(([a,[l,i]])=>`<button data-need="bm" data-svc="bm:${a}"><span>${i}</span>${l}</button>`).join('')}</div>`,calls(bm))
+    +card('dealer','Engine dealer',dl.nextHours?'Next service at '+esc(dl.nextHours)+' h':'',dflag,`<div class="bmacts"><button data-need="dealer" data-dash="engine"><span>🔧</span>Request an intervention</button></div>`,calls(dl))
+    +card('prov','Boat service','','',`<div class="bmacts"><button data-need="prov" data-dash="repair"><span>🛠</span>Request an intervention</button></div>`,calls(C.prov))
+    +'</div>'}
 const field=(id,label,type,val,ph)=>`<div><label class="f" for="${id}">${label}</label><input id="${id}" type="${type||'text'}" value="${esc(val||'')}" ${ph?`placeholder="${esc(ph)}"`:''}></div>`;
 function boatEdit(b){const o=D.owner;
   b.innerHTML=`<button class="btn alt" type="button" data-back-svc style="align-self:flex-start">‹ My boat</button><h3 style="margin:0;font-size:22px">My boat</h3>
@@ -1676,7 +1684,7 @@ function boatEdit(b){const o=D.owner;
 function contactEdit(b,k){const t=CT[k],c=D.contacts[k]||{};
   b.innerHTML=`<button class="btn alt" type="button" data-back-svc style="align-self:flex-start">‹ My boat</button><h3 style="margin:0;font-size:22px;color:${t.c}">${t.t}</h3><p class="note" style="margin:0">${t.sub}</p>
   <form id="ctForm" style="display:flex;flex-direction:column;gap:10px">
-    ${field('cName',k==='ta'?'Office or officer':'Company name','text',c.name)}<div class="grid2">${field('cPerson','Contact person','text',c.person)}${field('cPhone','Phone / WhatsApp','tel',c.phone,'e.g. 5 712 3456')}</div>
+    ${field('cName',k==='ta'?'Office or officer':k==='ins'?'Insurance company':'Company name','text',c.name)}<div class="grid2">${field('cPerson','Contact person','text',c.person)}${field('cPhone','Phone / WhatsApp','tel',c.phone,'e.g. 5 712 3456')}</div>
     ${t.fields.map(([f,l,ty,ph])=>field('cf_'+f,l,ty,c[f],ph)).join('')}
     ${field('cNote','Notes','text',c.note)}
     <button class="btn" type="submit" style="min-height:50px">Save</button>${c.name||c.phone?'<button class="btn danger" type="button" id="ctDel">Remove</button>':''}</form>`;
@@ -1742,9 +1750,10 @@ function svcRender(view){
 $('svc').addEventListener('click',e=>{
   if(e.target.closest('[data-home]'))return showHome();
   if(e.target.closest('[data-back-svc]'))return svcRender('menu');
+  const nd=e.target.closest('[data-need]');if(nd&&!(D.contacts[nd.dataset.need]||{}).phone){flash('Add the '+CT[nd.dataset.need].t.toLowerCase()+' and their phone first');return svcRender('ct:'+nd.dataset.need)}
   const sv=e.target.closest('[data-svc]');if(sv)return svcRender(sv.dataset.svc);
   const da=e.target.closest('[data-dash]');if(da){const k=da.dataset.dash==='engine'?'dealer':'prov';svcTarget=waNum((D.contacts[k]||{}).phone);svcRender('tech');
-    if(k==='dealer'&&$('qCat'))$('qCat').value='Engine';const h=document.querySelector('#svcBody h3');if(h)h.textContent=(k==='dealer'?'Engine service':'Repair')+' · '+(D.contacts[k].name||'');return}
+    if(k==='dealer'&&$('qCat'))$('qCat').value='Engine';const h=document.querySelector('#svcBody h3');if(h)h.textContent='Request an intervention · '+(D.contacts[k].name||'');return}
   const t=e.target.closest('[data-req]');if(t)svcRender(t.dataset.req);
 });
 // ---- Charter (v1: request sent to Imersea by WhatsApp; instant booking with operators comes later) ----
