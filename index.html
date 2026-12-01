@@ -183,6 +183,7 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .bmacts{display:flex;gap:8px;flex-wrap:wrap}.bmacts button{flex:1 1 40%;min-height:48px;border-radius:12px;border:2px solid #e6e0d4;background:#faf8f3;font:inherit;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
 .dsec{font-size:12px;text-transform:uppercase;letter-spacing:.05em;opacity:.65;font-weight:700}
 .bmacts.adm .admbtn{flex:1 1 40%;min-height:70px;justify-content:flex-start;text-align:left;gap:8px;padding:8px}.admbtn .ti{width:36px;height:36px;flex:none;border-radius:10px}.admbtn .ti svg{width:20px;height:20px}.admbtn>span:last-child{display:flex;flex-direction:column;font-weight:600}.admbtn small{opacity:.7;font-weight:500;font-size:12px}.admbtn em{font-style:normal;font-size:12px;font-weight:700}.admbtn em.ok{color:#2b9a5f}.admbtn em.warn{color:#c77a00}.admbtn em.bad{color:#e0402a}
+.plist{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pick{min-height:56px;border-radius:12px;border:2px solid #e6e0d4;background:#fff;font:inherit;text-align:left;padding:8px 10px;display:flex;flex-direction:column;justify-content:center}.pick small{opacity:.65;font-size:12px}.pick.on{border-color:#14808f;background:#e8f6f6}
 </style>
 </head>
 <body>
@@ -1650,6 +1651,12 @@ const CT={
   dealer:{t:'Engine dealer',c:'#1e63d6',ic:'<rect x="4" y="7" width="12" height="10" rx="2"/><path d="M16 10h3l2 2v2l-2 2h-3M8 7V4h4v3"/>',sub:'Engine service and warranty',fields:[['nextDate','Next engine service','date'],['nextHours','…or at engine hours','number']]},
   prov:{t:'Boat service',c:'#ff6b4a',ic:'<path d="M14.7 6.3a4 4 0 00-5.4 5.1L3 17.7 6.3 21l6.3-6.3a4 4 0 005.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',sub:'Repairs, electrics, hull, fitting',fields:[]}
 };
+// Known providers in Mauritius. Add a phone number here to fill it in for every user.
+const PROVIDERS={
+  bm:[['Nautic Services'],['Ultimate Boat Services'],['LM Yacht'],['Yacht Management'],['Grand Gaube Boat Park'],['Azuri JPH'],['Azuri La Balise']],
+  dealer:[['Emcar','','Suzuki'],['Espace Marin','','Mercury · Mariner'],['Kalachand','','Yamaha'],['Seco Marine','','Honda'],['Imersea','','Evinrude']],
+  prov:[['Professional Boat Services'],['Nautic Services'],['Imersea'],['Fibre Marine'],['Resiglas'],['Stingray'],['Taylor Smith Ship Yard']]
+};
 const BM_ACT={in:['Launch','⬇'],out:['Retrieve','⬆'],fuel:['Fuel up','⛽'],clean:['Clean','🧽']};
 const waNum=v=>{let d=String(v||'').replace(/\D/g,'');if(d.length===7||d.length===8)d='230'+d;return d};
 const daysTo=iso=>iso?Math.ceil((new Date(iso+'T12:00')-Date.now())/864e5):null;
@@ -1684,11 +1691,13 @@ function boatEdit(b){const o=D.owner;
 function contactEdit(b,k){const t=CT[k],c=D.contacts[k]||{};
   b.innerHTML=`<button class="btn alt" type="button" data-back-svc style="align-self:flex-start">‹ My boat</button><h3 style="margin:0;font-size:22px;color:${t.c}">${t.t}</h3><p class="note" style="margin:0">${t.sub}</p>
   <form id="ctForm" style="display:flex;flex-direction:column;gap:10px">
-    ${field('cName',k==='ta'?'Office or officer':k==='ins'?'Insurance company':'Company name','text',c.name)}<div class="grid2">${field('cPerson','Contact person','text',c.person)}${field('cPhone','Phone / WhatsApp','tel',c.phone,'e.g. 5 712 3456')}</div>
+    ${PROVIDERS[k]?`<label class="f">Choose your ${t.t.toLowerCase()}</label><div class="plist">${PROVIDERS[k].map(([n,ph,br])=>`<button type="button" class="pick ${c.name===n?'on':''}" data-n="${esc(n)}" data-ph="${esc(ph||'')}"><b>${esc(n)}</b>${br?`<small>${esc(br)}</small>`:''}</button>`).join('')}<button type="button" class="pick ${c.name&&!PROVIDERS[k].some(p=>p[0]===c.name)?'on':''}" data-n=""><b>Other</b><small>Type the name</small></button></div>`:''}
+    <div id="cNameRow" ${PROVIDERS[k]&&!(c.name&&!PROVIDERS[k].some(p=>p[0]===c.name))?'hidden':''}>${field('cName',k==='ta'?'Office or officer':k==='ins'?'Insurance company':'Company name','text',c.name)}</div><div class="grid2">${field('cPerson','Contact person','text',c.person)}${field('cPhone','Phone / WhatsApp','tel',c.phone,'e.g. 5 712 3456')}</div>
     ${t.fields.map(([f,l,ty,ph])=>field('cf_'+f,l,ty,c[f],ph)).join('')}
     ${field('cNote','Notes','text',c.note)}
     <button class="btn" type="submit" style="min-height:50px">Save</button>${c.name||c.phone?'<button class="btn danger" type="button" id="ctDel">Remove</button>':''}</form>`;
-  $('ctForm').onsubmit=e=>{e.preventDefault();const g=id=>$(id).value.trim(),n={name:g('cName'),person:g('cPerson'),phone:g('cPhone'),note:g('cNote')};t.fields.forEach(([f])=>n[f]=g('cf_'+f));D.contacts[k]=n;save();svcRender('menu');flash(t.t+' saved')};
+  b.querySelectorAll('.pick').forEach(x=>x.onclick=()=>{b.querySelectorAll('.pick').forEach(y=>y.classList.toggle('on',y===x));$('cNameRow').hidden=!!x.dataset.n;$('cName').value=x.dataset.n;if(!x.dataset.n)$('cName').focus();if(x.dataset.ph&&!$('cPhone').value)$('cPhone').value=x.dataset.ph});
+  $('ctForm').onsubmit=e=>{e.preventDefault();if(PROVIDERS[k]&&!$('cName').value.trim()){flash('Choose a '+t.t.toLowerCase()+' or type a name');return}const g=id=>$(id).value.trim(),n={name:g('cName'),person:g('cPerson'),phone:g('cPhone'),note:g('cNote')};t.fields.forEach(([f])=>n[f]=g('cf_'+f));D.contacts[k]=n;save();svcRender('menu');flash(t.t+' saved')};
   if($('ctDel'))$('ctDel').onclick=()=>{delete D.contacts[k];save();svcRender('menu')}}
 function bmAction(b,a){const c=D.contacts.bm||{},o=D.owner,[l]=BM_ACT[a];
   const now=new Date(),pad=n=>String(n).padStart(2,'0'),today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
