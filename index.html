@@ -187,6 +187,10 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .case{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:#fff;border:0;border-radius:16px;padding:12px 14px;box-shadow:0 2px 10px rgba(11,61,74,.1);font:inherit;color:var(--ink)}.case b{font-size:17px}.case small{opacity:.65}
 .cst{color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px}.logrow{padding:6px 0;border-top:1px solid #eee}.logrow small{opacity:.6}
 .sentok{background:#fff;border-radius:18px;padding:22px 16px;text-align:center;box-shadow:0 2px 10px rgba(11,61,74,.1)}.sentok .big{width:64px;height:64px;border-radius:50%;background:#2b9a5f;color:#fff;font-size:36px;display:grid;place-items:center;margin:0 auto 8px}.sentok h3{margin:0 0 6px;font-size:21px}.sentok p{margin:0;opacity:.8}
+.nbadge{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:#e0402a;color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;padding:0 5px;border:2px solid #fff}.tile .ti{position:relative}
+.nlist{display:flex;flex-direction:column;gap:8px;background:#fff1ec;border-radius:16px;padding:12px}.ncard{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:#fff;border:0;border-left:4px solid #e0402a;border-radius:12px;padding:10px 12px;font:inherit;color:var(--ink)}.ncard small{opacity:.6}
+.case{position:relative}.ndot{position:absolute;top:12px;right:12px;width:12px;height:12px;border-radius:50%;background:#e0402a}
+.logrow.msg div{display:inline-block;padding:8px 12px;border-radius:14px;background:#f1ede4;margin-top:3px}.logrow.msg small{display:block}.logrow.msg.me{text-align:right}.logrow.msg.me div{background:#d9f2ef}
 </style>
 </head>
 <body>
@@ -1637,7 +1641,7 @@ if(D.passages.some(p=>p.exitAlert))setTimeout(()=>loadWx(),1500);
 // Where service requests are sent. Fill in the WhatsApp number (international format, digits only, e.g. 2305xxxxxxx).
 const SERVICE_WHATSAPP='';
 const SERVICE_NAME='Imersea service';
-function showHome(){$('pro').hidden=true;$('home').hidden=false;$('svc').hidden=true;$('chr').hidden=true;$('homeTide').textContent='Tide now '+tidePct()+'%'+(live()?(rising()?' · rising':' · falling'):'')}
+function showHome(){try{badges()}catch(e){}$('pro').hidden=true;$('home').hidden=false;$('svc').hidden=true;$('chr').hidden=true;$('homeTide').textContent='Tide now '+tidePct()+'%'+(live()?(rising()?' · rising':' · falling'):'')}
 function showNav(){$('pro').hidden=true;$('home').hidden=true;$('svc').hidden=true;$('chr').hidden=true;setTimeout(()=>map.invalidateSize(),50);navWarn()}
 function showSvc(view){$('pro').hidden=true;$('home').hidden=true;$('chr').hidden=true;$('svc').hidden=false;$('svc').scrollTop=0;svcRender(view||'menu')}
 function showChr(view){$('pro').hidden=true;$('home').hidden=true;$('svc').hidden=true;$('chr').hidden=false;$('chr').scrollTop=0;chrRender(view||'book')}
@@ -1714,6 +1718,20 @@ function sentScreen(b,to,phone,msg){
   b.innerHTML=`<div class="sentok"><div class="big">✓</div><h3>Request sent to ${esc(to)}</h3><p>It is now in their <b>Professional</b> dashboard. You can follow it in "My requests".</p></div>
   ${phone?`<a class="btn coral" href="https://wa.me/${phone}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" style="min-height:52px;display:grid;place-items:center;text-decoration:none">Also send it on WhatsApp</a>`:'<p class="note">Add their phone number on their card to also send requests by WhatsApp.</p>'}
   <button class="btn alt" type="button" data-back-svc style="min-height:48px">Back to My boat</button>`}
+const tfmt=t=>new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function logRow(l,side){const who=l.by==='owner'?'Owner':l.by==='pro'||!l.by?'Provider':'';const mine=(side==='owner')===(l.by==='owner');
+  return `<div class="logrow ${l.x.startsWith('Status:')?'':'msg '+(mine?'me':'them')}"><small>${tfmt(l.t)}${who&&!l.x.startsWith('Status:')?' · '+who:''}</small><div>${esc(l.x)}</div></div>`}
+function ownerNotifHtml(){const u=unread('owner').slice().reverse();
+  const ask='Notification' in window&&Notification.permission==='default'?`<button class="btn alt" type="button" id="nAsk" style="min-height:44px">🔔 Turn on notifications</button>`:'';
+  return (u.length?`<div class="nlist"><div class="dsec">🔔 ${u.length} new message${u.length>1?'s':''}</div>${u.slice(0,5).map(n=>`<button class="ncard" data-svc="case:${n.case}"><b>${esc(n.from)}</b><span>${esc(n.text)}</span><small>${tfmt(n.t)}</small></button>`).join('')}</div>`:'')+ask}
+function ownerCasesHtml(){const l=D.cases.filter(c=>!String(c.id).startsWith('d')).sort((a,b)=>b.created-a.created).slice(0,8);if(!l.length)return '';
+  return '<h3 style="margin:14px 0 0;font-size:17px">My requests</h3>'+l.map(c=>`<button class="case" data-svc="case:${c.id}">${unread('owner').some(n=>n.case===c.id)?'<i class="ndot"></i>':''}<span class="cst" style="background:${ST[c.status][1]}">${ST[c.status][0]}</span><b>${esc(c.kind)}</b><span>${esc(c.to)}</span><small>sent ${tfmt(c.created)}</small></button>`).join('')}
+function ownerCase(b,c){if(!c)return svcRender('menu');markRead('owner',c.id);
+  b.innerHTML=`<button class="btn alt" type="button" data-back-svc style="align-self:flex-start">‹ My boat</button>
+  <div class="dcard"><span class="cst" style="background:${ST[c.status][1]};align-self:flex-start">${ST[c.status][0]}</span><h3 style="margin:0;font-size:21px">${esc(c.kind)}</h3><div>${esc(c.to)}</div>${c.when?`<small class="note">Wanted: ${esc(c.when)}</small>`:''}</div>
+  <div class="dcard"><small class="note">Messages and updates</small>${[{t:c.created,x:'Status: request sent'},...c.log].map(l=>logRow(l,'owner')).join('')}</div>
+  <div><label class="f" for="oMsg">Message to ${esc(c.to)}</label><div style="display:flex;gap:8px"><input id="oMsg" style="flex:1" placeholder="e.g. I will be there at 9"><button class="btn" type="button" id="oSend">Send</button></div></div>`;
+  $('oSend').onclick=()=>{const v=$('oMsg').value.trim();if(!v)return;c.log.push({t:Date.now(),x:v,by:'owner'});save();notify('pro',c,v);ownerCase(b,c);flash('Message sent to '+c.to)}}
 function bmAction(b,a){const c=D.contacts.bm||{},o=D.owner,[l]=BM_ACT[a];
   const now=new Date(),pad=n=>String(n).padStart(2,'0'),today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
   b.innerHTML=`<button class="btn alt" type="button" data-back-svc style="align-self:flex-start">‹ My boat</button><h3 style="margin:0;font-size:22px;color:#5b21b6">${l}</h3><p class="note" style="margin:0">Sent to ${esc(c.name||'your boat management')} by WhatsApp.</p>
@@ -1728,11 +1746,12 @@ function bmAction(b,a){const c=D.contacts.bm||{},o=D.owner,[l]=BM_ACT[a];
 function svcRender(view){
   const b=$('svcBody'),o=D.owner;
   if(view==='menu'){svcTarget=null;svcTargetName=null;
-    b.innerHTML=dashHtml()+'<h3 style="margin:14px 0 0;font-size:17px">Other requests</h3>'+Object.entries(REQ).map(([k,r])=>`<button class="tile" data-req="${k}"><span class="ti" style="background:${r.c}"><svg viewBox="0 0 24 24">${r.ic}</svg></span><span><b>${r.t}</b><small>${r.sub}</small></span><span class="arr">›</span></button>`).join('')
-      +(D.requests.length?'<h3 style="margin:10px 0 0;font-size:17px">My requests</h3>'+D.requests.slice(-6).reverse().map(q=>`<div class="reqrow"><b>${esc(REQ[q.type].t)}</b><div class="note" style="margin:2px 0 0">${esc(q.date)} · ${esc(q.summary)}</div></div>`).join(''):'');
+    b.innerHTML=ownerNotifHtml()+dashHtml()+'<h3 style="margin:14px 0 0;font-size:17px">Other requests</h3>'+Object.entries(REQ).map(([k,r])=>`<button class="tile" data-req="${k}"><span class="ti" style="background:${r.c}"><svg viewBox="0 0 24 24">${r.ic}</svg></span><span><b>${r.t}</b><small>${r.sub}</small></span><span class="arr">›</span></button>`).join('')
+      +ownerCasesHtml()+(D.requests.length?'<h3 style="margin:10px 0 0;font-size:17px">Other requests sent</h3>'+D.requests.slice(-6).reverse().map(q=>`<div class="reqrow"><b>${esc(REQ[q.type].t)}</b><div class="note" style="margin:2px 0 0">${esc(q.date)} · ${esc(q.summary)}</div></div>`).join(''):'');
     return;
   }
   if(view==='boat')return boatEdit(b);
+  if(view.startsWith('case:'))return ownerCase(b,D.cases.find(c=>c.id===view.slice(5)));
   if(view.startsWith('ct:'))return contactEdit(b,view.slice(3));
   if(view.startsWith('bm:'))return bmAction(b,view.slice(3));
   const r=REQ[view];let extra='';
@@ -1776,6 +1795,7 @@ $('svc').addEventListener('click',e=>{
   if(e.target.closest('[data-home]'))return showHome();
   if(e.target.closest('[data-back-svc]'))return svcRender('menu');
   const nd=e.target.closest('[data-need]');if(nd&&!(D.contacts[nd.dataset.need]||{}).name){flash('Choose your '+CT[nd.dataset.need].t.toLowerCase()+' first');return svcRender('ct:'+nd.dataset.need)}
+  if(e.target.closest('#nAsk'))return askNotif();
   const sv=e.target.closest('[data-svc]');if(sv)return svcRender(sv.dataset.svc);
   const da=e.target.closest('[data-dash]');if(da){const k=da.dataset.dash==='engine'?'dealer':'prov';svcTarget=waNum((D.contacts[k]||{}).phone)||'';svcTargetName=(D.contacts[k]||{}).name;svcRender('tech');
     if(k==='dealer'&&$('qCat'))$('qCat').value='Engine';const h=document.querySelector('#svcBody h3');if(h)h.textContent='Request an intervention · '+(D.contacts[k].name||'');return}
@@ -1838,11 +1858,24 @@ $('chr').addEventListener('click',e=>{
   const t=e.target.closest('[data-chr]');if(t)chrRender(t.dataset.chr);
 });
 
+// ---- Notifications between boat owner and provider (on this phone for now) ----
+D.notifs=D.notifs||[];
+let SWR=null;try{if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').then(r=>SWR=r).catch(()=>{})}catch(e){}
+function sysNotify(title,body){try{if(!('Notification' in window)||Notification.permission!=='granted')return;
+  if(SWR&&SWR.showNotification)SWR.showNotification(title,{body,icon:'icon-192.png',badge:'icon-192.png',tag:'lagon'});else new Notification(title,{body,icon:'icon-192.png'})}catch(e){}}
+function notify(to,c,text){const from=to==='owner'?c.to:(c.boat||'Boat owner');
+  D.notifs.push({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:Date.now(),to,co:c.to,case:c.id,from,text,read:false});save();badges();sysNotify(from,text)}
+const unread=(to,co)=>D.notifs.filter(n=>!n.read&&n.to===to&&(!co||n.co===co));
+function markRead(to,caseId){let ch=0;D.notifs.forEach(n=>{if(!n.read&&n.to===to&&n.case===caseId){n.read=true;ch=1}});if(ch){save();badges()}}
+function badges(){const set=(id,n)=>{const t=$(id);if(!t)return;let bd=t.querySelector('.nbadge');if(!n){if(bd)bd.remove();return}if(!bd){bd=document.createElement('span');bd.className='nbadge';t.querySelector('.ti').appendChild(bd)}bd.textContent=n};
+  set('goSvc',unread('owner').length);set('goPro',D.pro&&D.pro.company?unread('pro',D.pro.company).length:0)}
+function askNotif(){if(!('Notification' in window))return flash('This phone does not support notifications here');Notification.requestPermission().then(p=>{flash(p==='granted'?'Notifications on':'Notifications not allowed');svcRender('menu')})}
+
 // ---- Professional section: a provider sees the requests (cases) sent to it ----
 // For now cases live on this phone: requests sent from "My boat" are filed here under the provider's name.
 // With the online database, each provider will receive them on their own phone.
 D.cases=D.cases||[];D.pro=D.pro||{};
-function addCase(c){D.cases.push(Object.assign({id:'c'+Date.now().toString(36),created:Date.now(),status:'new',boat:D.owner.boat||'',model:D.owner.model||'',reg:D.owner.reg||'',owner:D.owner.name||'',phone:D.owner.phone||'',log:[]},c));save()}
+function addCase(c){D.cases.push(Object.assign({id:'c'+Date.now().toString(36),created:Date.now(),status:'new',boat:D.owner.boat||'',model:D.owner.model||'',reg:D.owner.reg||'',owner:D.owner.name||'',phone:D.owner.phone||'',log:[]},c));save();const nc=D.cases[D.cases.length-1];notify('pro',nc,'New request: '+nc.kind+(nc.when?' · '+nc.when:''))}
 const ST={new:['New','#e0402a'],accepted:['Accepted','#1e63d6'],progress:['In progress','#c77a00'],done:['Done','#2b9a5f'],declined:['Declined','#8a8a8a']};
 const NEXT={new:[['accepted','Accept'],['declined','Decline']],accepted:[['progress','Start work']],progress:[['done','Mark done']],done:[],declined:[]};
 function proCompanies(){const m=new Map();Object.entries(PROVIDERS).forEach(([k,l])=>l.forEach(([n])=>{if(!m.has(n))m.set(n,[]);m.get(n).push(CT[k].t)}));return [...m.entries()]}
@@ -1857,7 +1890,7 @@ function proRender(view){const b=$('proBody'),me=D.pro.company;
   b.innerHTML=`<div class="dboat" style="cursor:default"><div><small>Professional</small><b>${esc(me)}</b><span>${open.length} open request${open.length===1?'':'s'}</span></div>
     <div class="dstats"><span><small>New</small>${cnt('new')}</span><span><small>In progress</small>${cnt('accepted')+cnt('progress')}</span><span><small>Done</small>${cnt('done')}</span><button class="ed" data-pro="setup" style="border:0;background:none;color:#fff;font:inherit">Change ›</button></div></div>
   <div class="seg">${[['open','Open'],['new','New'],['done','Done'],['all','All']].map(([k,l])=>`<button type="button" data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>
-  ${list.length?list.map(c=>`<button class="case" data-pro="case:${c.id}"><span class="cst" style="background:${ST[c.status][1]}">${ST[c.status][0]}</span><b>${esc(c.kind)}</b><span>${esc(c.boat||'Boat')}${c.model?' · '+esc(c.model):''} — ${esc(c.owner||'Owner')}</span><small>${c.when?'For: '+esc(c.when)+' · ':''}received ${new Date(c.created).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small></button>`).join('')
+  ${list.length?list.map(c=>`<button class="case" data-pro="case:${c.id}">${unread('pro',me).some(n=>n.case===c.id)?'<i class="ndot"></i>':''}<span class="cst" style="background:${ST[c.status][1]}">${ST[c.status][0]}</span><b>${esc(c.kind)}</b><span>${esc(c.boat||'Boat')}${c.model?' · '+esc(c.model):''} — ${esc(c.owner||'Owner')}</span><small>${c.when?'For: '+esc(c.when)+' · ':''}received ${new Date(c.created).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small></button>`).join('')
     :`<p class="note">No ${f==='open'?'open ':''}requests yet. Requests appear here when a boat owner chooses ${esc(me)} and sends a request from Boat service.</p>`}
   <button class="btn alt" type="button" data-pro="demo">Add 3 example requests</button>`}
 function proCase(b,c){if(!c)return proRender();
@@ -1868,10 +1901,11 @@ function proCase(b,c){if(!c)return proRender();
   <div class="dcard"><div class="dtop"><div class="dname" style="cursor:default"><small>Boat</small><b>${esc(c.boat||'-')}</b><span>${esc([c.model,c.reg].filter(x=>x).join(' · '))}</span><span>Owner: ${esc(c.owner||'-')}</span></div>
     ${c.phone?`<a class="dcall" href="tel:+${waNum(c.phone)}">📞</a><a class="dcall" href="https://wa.me/${waNum(c.phone)}" target="_blank" rel="noopener">💬</a>`:''}</div></div>
   <div class="bmacts">${NEXT[c.status].map(([k,l])=>`<button data-st="${k}" style="${k==='declined'?'':'border-color:'+ST[k][1]}">${l}</button>`).join('')}</div>
-  <div><label class="f" for="pNote">Add a note (seen in the case history)</label><div style="display:flex;gap:8px"><input id="pNote" style="flex:1" placeholder="e.g. parts ordered, ready Friday"><button class="btn" type="button" id="pAdd">Add</button></div></div>
-  <div class="dcard"><small class="note">History</small>${[{t:c.created,x:'Request received'},...c.log].map(l=>`<div class="logrow"><small>${new Date(l.t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small> ${esc(l.x)}</div>`).join('')}</div>`;
-  b.querySelectorAll('[data-st]').forEach(x=>x.onclick=()=>{c.status=x.dataset.st;c.log.push({t:Date.now(),x:'Status: '+ST[c.status][0]});save();proCase(b,c);flash(ST[c.status][0])});
-  $('pAdd').onclick=()=>{const v=$('pNote').value.trim();if(!v)return;c.log.push({t:Date.now(),x:v});save();proCase(b,c)}}
+  <div><label class="f" for="pNote">Message to the owner</label><div style="display:flex;gap:8px"><input id="pNote" style="flex:1" placeholder="e.g. parts ordered, ready Friday"><button class="btn" type="button" id="pAdd">Send</button></div></div>
+  <div class="dcard"><small class="note">History</small>${[{t:c.created,x:'Request received'},...c.log].map(l=>logRow(l,'pro')).join('')}</div>`;
+  markRead('pro',c.id);
+  b.querySelectorAll('[data-st]').forEach(x=>x.onclick=()=>{c.status=x.dataset.st;c.log.push({t:Date.now(),x:'Status: '+ST[c.status][0],by:'pro'});save();notify('owner',c,c.kind+': '+ST[c.status][0].toLowerCase());proCase(b,c);flash(ST[c.status][0]+' · owner notified')});
+  $('pAdd').onclick=()=>{const v=$('pNote').value.trim();if(!v)return;c.log.push({t:Date.now(),x:v,by:'pro'});save();notify('owner',c,v);proCase(b,c);flash('Message sent to the owner')}}
 $('pro').addEventListener('click',e=>{
   if(e.target.closest('[data-home]'))return showHome();
   const co=e.target.closest('[data-co]');if(co){D.pro.company=co.dataset.co;save();return proRender()}
