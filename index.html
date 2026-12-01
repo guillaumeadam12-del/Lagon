@@ -550,10 +550,25 @@ const PJ=(q)=>[q[1]*104600,q[0]*110540];
 function segX(a,b,c,d){const o=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
   const d1=o(c,d,a),d2=o(c,d,b),d3=o(a,b,c),d4=o(a,b,d);return((d1>0)!==(d2>0))&&((d3>0)!==(d4>0))}
 function inPoly(pt,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>pt[1])!==(b[1]>pt[1])&&pt[0]<(b[0]-a[0])*(pt[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
-function firstHit(line,poly){const L2=line.map(PJ),P=poly.map(PJ);
-  for(let i=0;i<L2.length-1;i++){if(inPoly(L2[i],P))return i;for(let k=0;k<P.length;k++)if(segX(L2[i],L2[i+1],P[k],P[(k+1)%P.length]))return i}
+// Projected polygon + bounding box, cached per zone (zones rarely change; route checks run on every redraw).
+const _PJC=new WeakMap();
+function pjPoly(poly){let c=_PJC.get(poly);if(c&&c.n===poly.length&&c.a===poly[0]&&c.z===poly[poly.length-1])return c;
+  const P=poly.map(PJ);let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;P.forEach(q=>{if(q[0]<x0)x0=q[0];if(q[0]>x1)x1=q[0];if(q[1]<y0)y0=q[1];if(q[1]>y1)y1=q[1]});
+  c={P,b:[x0,y0,x1,y1],n:poly.length,a:poly[0],z:poly[poly.length-1]};_PJC.set(poly,c);return c}
+function firstHit(line,poly){const L2=line.map(PJ),{P,b}=pjPoly(poly);
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;L2.forEach(q=>{if(q[0]<x0)x0=q[0];if(q[0]>x1)x1=q[0];if(q[1]<y0)y0=q[1];if(q[1]>y1)y1=q[1]});
+  if(x1<b[0]||x0>b[2]||y1<b[1]||y0>b[3])return -1;
+  for(let i=0;i<L2.length-1;i++){const s0=L2[i],s1=L2[i+1];
+    if(Math.max(s0[0],s1[0])<b[0]||Math.min(s0[0],s1[0])>b[2]||Math.max(s0[1],s1[1])<b[1]||Math.min(s0[1],s1[1])>b[3])continue;
+    if(inPoly(s0,P))return i;for(let k=0;k<P.length;k++)if(segX(s0,s1,P[k],P[(k+1)%P.length]))return i}
   return inPoly(L2[L2.length-1],P)?L2.length-2:-1}
-function routeIssues(v){
+// routeIssues is called for every route on every redraw: remember the answer until the route, the zones or the tide change.
+const _RIC=new WeakMap();
+const ptsKey=pts=>{let h=pts.length;pts.forEach((p,i)=>{h+=p[0]*(13+i%7)+p[1]*(17+i%5)});return h};
+function zonesKey(){return D.zones.map(z=>z.type+'/'+z.minTide+'/'+z.maxTide+'/'+z.minDepth+'/'+ptsKey(z.points)).join(',')}
+function routeIssues(v){const k=tidePct()+'|'+zonesKey()+'|'+ptsKey(v.points);
+  const c=_RIC.get(v.points);if(c&&c.k===k)return c.r;const r=routeIssues0(v);_RIC.set(v.points,{k,r});return r}
+function routeIssues0(v){
   const out=[];
   D.zones.forEach(z=>{if(z.points.length<3||z.type==='open')return;const i=firstHit(v.points,z.points);if(i<0)return;
     if(hasMinTide(z)||z.type==='shallow'){const s=passStatus(z);if(s.c==='no')out.push({sev:'no',i,txt:`${z.name}: too shallow now (${s.t})`,why:`${z.name} too shallow: ${tideWhy(z)}`});else if(s.c==='unk')out.push({sev:'warn',i,txt:`${z.name}: depth unknown`});return}
@@ -738,7 +753,7 @@ function drawMap(){
     const col=(TYPES[s.type]||TYPES.other)[1];
     tap(L.circleMarker([s.lat,s.lng],{radius:10,color:'#fff',weight:3,fillColor:col,fillOpacity:1}).addTo(layer).bindTooltip(esc(s.name),{className:'lbl',permanent:map.getZoom()>=15,direction:'right',offset:[10,0]}),()=>openSpot(s.id));
   });
-  if(drawing&&drawing.points.length){(drawing.kind==='zone'&&drawing.points.length>2?L.polygon:L.polyline)(drawing.points,{color:'#ff6b4a',weight:4,dashArray:'4 6',fillOpacity:.2,interactive:false}).addTo(layer);drawing.points.forEach(pt=>L.circleMarker(pt,{radius:5,color:'#fff',weight:2,fillColor:'#ff6b4a',fillOpacity:1,interactive:false}).addTo(layer))}
+  drawDrawing();
   const r=rising();$('tideChip').textContent='Tide '+tidePct()+'%'+(r==null?'':r?' ↑':' ↓')+(offsetH&&live()?' · '+hm(nowMs()):'');
 }
 map.on('zoomend',drawMap);
@@ -854,12 +869,16 @@ function stopRecording(){
   if(pts.length<2){flash('Not enough points recorded');return}
   const p={id:uid(),name:'New passage',minDepth:'',notes:'',points:pts};D.passages.push(p);save();drawMap();openPassage(p.id);
 }
+// The shape being drawn has its own layer, so each tap redraws only it, not the whole map.
+let DRL=null;
+function drawDrawing(){if(!DRL)DRL=L.layerGroup().addTo(map);DRL.clearLayers();
+  if(drawing&&drawing.points.length){(drawing.kind==='zone'&&drawing.points.length>2?L.polygon:L.polyline)(drawing.points,{color:'#ff6b4a',weight:4,dashArray:'4 6',fillOpacity:.2,interactive:false}).addTo(DRL);drawing.points.forEach(pt=>L.circleMarker(pt,{radius:5,color:'#fff',weight:2,fillColor:'#ff6b4a',fillOpacity:1,interactive:false}).addTo(DRL))}}
 function mapClick(e){
   if(ancPick){const r=ancPick;ancPick=false;hideBanner();ancDrop([e.latlng.lat,e.latlng.lng],r);return}
   if(pickExit&&!pickExit.pt){exitChoose(pickExit.vid,[e.latlng.lat,e.latlng.lng]);return}
   if(pickFor){TRIP=TRIP||{};TRIP[pickFor]={lat:e.latlng.lat,lng:e.latlng.lng,label:'Point on map'};pickFor=null;hideBanner();openTrip();return}
   if(editing){editing.sel=null;drawMap();editBanner();return}
-  if(drawing){drawing.points.push([e.latlng.lat,e.latlng.lng]);drawMap();return}
+  if(drawing){drawing.points.push([e.latlng.lat,e.latlng.lng]);drawDrawing();return}
   if(placing){const s={id:uid(),name:'New spot',type:'snorkel',lat:e.latlng.lat,lng:e.latlng.lng,notes:''};placing=false;D.spots.push(s);save();drawMap();hideBanner();openSpot(s.id)}
 }
 map.on('click',mapClick);
