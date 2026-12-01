@@ -184,6 +184,8 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .dsec{font-size:12px;text-transform:uppercase;letter-spacing:.05em;opacity:.65;font-weight:700}
 .bmacts.adm .admbtn{flex:1 1 40%;min-height:70px;justify-content:flex-start;text-align:left;gap:8px;padding:8px}.admbtn .ti{width:36px;height:36px;flex:none;border-radius:10px}.admbtn .ti svg{width:20px;height:20px}.admbtn>span:last-child{display:flex;flex-direction:column;font-weight:600}.admbtn small{opacity:.7;font-weight:500;font-size:12px}.admbtn em{font-style:normal;font-size:12px;font-weight:700}.admbtn em.ok{color:#2b9a5f}.admbtn em.warn{color:#c77a00}.admbtn em.bad{color:#e0402a}
 .plist{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pick{min-height:56px;border-radius:12px;border:2px solid #e6e0d4;background:#fff;font:inherit;text-align:left;padding:8px 10px;display:flex;flex-direction:column;justify-content:center}.pick small{opacity:.65;font-size:12px}.pick.on{border-color:#14808f;background:#e8f6f6}
+.case{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:#fff;border:0;border-radius:16px;padding:12px 14px;box-shadow:0 2px 10px rgba(11,61,74,.1);font:inherit;color:var(--ink)}.case b{font-size:17px}.case small{opacity:.65}
+.cst{color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px}.logrow{padding:6px 0;border-top:1px solid #eee}.logrow small{opacity:.6}
 </style>
 </head>
 <body>
@@ -248,9 +250,15 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
     <button class="tile" id="goNav"><span class="ti" style="background:#14808f"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span><span><b>Navigation</b><small>Map, passes, routes and live tide</small></span><span class="arr">›</span></button>
     <button class="tile" id="goSvc"><span class="ti" style="background:#ff6b4a"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 00-5.4 5.1L3 17.7 6.3 21l6.3-6.3a4 4 0 005.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span><span><b>Boat service</b><small>Repairs, advice, out of / into the water</small></span><span class="arr">›</span></button>
     <button class="tile" id="goChr"><span class="ti" style="background:#e0a030"><svg viewBox="0 0 24 24"><path d="M12 3v13"/><path d="M12 4l7 10h-7"/><path d="M12 7l-6 7h6"/><path d="M3 18c3 2 6 2 9 0s6-2 9 0"/></svg></span><span><b>Charter</b><small>Book a boat trip with a skipper</small></span><span class="arr">›</span></button>
+    <button class="tile" id="goPro"><span class="ti" style="background:#0b3d4a"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18"/></svg></span><span><b>Professional</b><small>For boat carers, dealers and services</small></span><span class="arr">›</span></button>
   </div>
   <p class="foot" id="homeTide"></p>
   <div class="devrow"><button class="devsw" id="devBtn" aria-pressed="false">Developer mode: off</button></div>
+</section>
+
+<section id="pro" class="screen" hidden>
+  <div class="shead"><button class="round2" data-home aria-label="Back">‹</button><h2>Professional</h2></div>
+  <div class="sbody" id="proBody"></div>
 </section>
 
 <section id="chr" class="screen" hidden>
@@ -1628,10 +1636,12 @@ if(D.passages.some(p=>p.exitAlert))setTimeout(()=>loadWx(),1500);
 // Where service requests are sent. Fill in the WhatsApp number (international format, digits only, e.g. 2305xxxxxxx).
 const SERVICE_WHATSAPP='';
 const SERVICE_NAME='Imersea service';
-function showHome(){$('home').hidden=false;$('svc').hidden=true;$('chr').hidden=true;$('homeTide').textContent='Tide now '+tidePct()+'%'+(live()?(rising()?' · rising':' · falling'):'')}
-function showNav(){$('home').hidden=true;$('svc').hidden=true;$('chr').hidden=true;setTimeout(()=>map.invalidateSize(),50);navWarn()}
-function showSvc(view){$('home').hidden=true;$('chr').hidden=true;$('svc').hidden=false;$('svc').scrollTop=0;svcRender(view||'menu')}
-function showChr(view){$('home').hidden=true;$('svc').hidden=true;$('chr').hidden=false;$('chr').scrollTop=0;chrRender(view||'book')}
+function showHome(){$('pro').hidden=true;$('home').hidden=false;$('svc').hidden=true;$('chr').hidden=true;$('homeTide').textContent='Tide now '+tidePct()+'%'+(live()?(rising()?' · rising':' · falling'):'')}
+function showNav(){$('pro').hidden=true;$('home').hidden=true;$('svc').hidden=true;$('chr').hidden=true;setTimeout(()=>map.invalidateSize(),50);navWarn()}
+function showSvc(view){$('pro').hidden=true;$('home').hidden=true;$('chr').hidden=true;$('svc').hidden=false;$('svc').scrollTop=0;svcRender(view||'menu')}
+function showChr(view){$('pro').hidden=true;$('home').hidden=true;$('svc').hidden=true;$('chr').hidden=false;$('chr').scrollTop=0;chrRender(view||'book')}
+function showPro(){['home','svc','chr'].forEach(x=>$(x).hidden=true);$('pro').hidden=false;$('pro').scrollTop=0;proRender()}
+$('goPro').onclick=showPro;
 $('goChr').onclick=()=>showChr('book');
 $('goNav').onclick=showNav;$('goSvc').onclick=()=>showSvc('menu');$('homeBtn').onclick=showHome;
 const REQ={
@@ -1643,7 +1653,7 @@ const REQ={
 const svcInput=(id,label,attrs='',val='')=>`<div><label class="f" for="${id}">${label}</label><input id="${id}" ${attrs} value="${esc(val)}"></div>`;
 const svcSelect=(id,label,opts)=>`<div><label class="f" for="${id}">${label}</label><select id="${id}">${opts.map(o=>`<option>${esc(o)}</option>`).join('')}</select></div>`;
 // ---- My boat dashboard: the boat and the four people who look after it ----
-let svcTarget=null;
+let svcTarget=null,svcTargetName=null;
 const CT={
   ta:{t:'MTA',c:'#0b3d4a',ic:'<path d="M4 21h16M6 18V10M10 18V10M14 18V10M18 18V10M3 10l9-6 9 6z"/>',sub:'Mauritius Tourism Authority: licence and permits',fields:[['ref','Licence number'],['expiry','Licence expiry','date']]},
   ins:{t:'Insurance',c:'#0b3d4a',ic:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',sub:'Boat insurance policy',fields:[['ref','Policy number'],['expiry','Policy expiry','date']]},
@@ -1709,10 +1719,10 @@ function bmAction(b,a){const c=D.contacts.bm||{},o=D.owner,[l]=BM_ACT[a];
     <button class="btn coral" type="submit" style="min-height:52px;font-size:17px">Send</button></form>`;
   $('bmForm').onsubmit=e=>{e.preventDefault();const g=id=>$(id)?$(id).value.trim():'';const day=new Date(g('mDate')+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
     const msg=[`Hello${c.person?' '+c.person:''}, ${l.toLowerCase()} please for *${o.boat||'my boat'}*${o.reg?' ('+o.reg+')':''}.`,`When: ${day} at ${g('mTime')}`,g('mQty')&&(a==='fuel'?'Fuel: ':'Cleaning: ')+g('mQty'),g('mNote')&&'Note: '+g('mNote'),'',`${o.name||''} ${o.phone||''}`.trim()].filter(x=>x!==false&&x!==undefined).join('\n').replace(/\n{2,}/g,'\n\n').trim();
-    D.requests.push({type:'out',date:new Date().toLocaleDateString('en-GB'),summary:l+' · '+g('mDate')});save();waOpen(waNum(c.phone),msg);svcRender('menu');flash('Message ready in WhatsApp: press send there')}}
+    D.requests.push({type:'out',date:new Date().toLocaleDateString('en-GB'),summary:l+' · '+g('mDate')});addCase({to:c.name,kind:l,when:g('mDate')+' '+g('mTime'),details:[g('mQty'),g('mNote')].filter(x=>x).join(' · ')});save();waOpen(waNum(c.phone),msg);svcRender('menu');flash('Message ready in WhatsApp: press send there')}}
 function svcRender(view){
   const b=$('svcBody'),o=D.owner;
-  if(view==='menu'){svcTarget=null;
+  if(view==='menu'){svcTarget=null;svcTargetName=null;
     b.innerHTML=dashHtml()+'<h3 style="margin:14px 0 0;font-size:17px">Other requests</h3>'+Object.entries(REQ).map(([k,r])=>`<button class="tile" data-req="${k}"><span class="ti" style="background:${r.c}"><svg viewBox="0 0 24 24">${r.ic}</svg></span><span><b>${r.t}</b><small>${r.sub}</small></span><span class="arr">›</span></button>`).join('')
       +(D.requests.length?'<h3 style="margin:10px 0 0;font-size:17px">My requests</h3>'+D.requests.slice(-6).reverse().map(q=>`<div class="reqrow"><b>${esc(REQ[q.type].t)}</b><div class="note" style="margin:2px 0 0">${esc(q.date)} · ${esc(q.summary)}</div></div>`).join(''):'');
     return;
@@ -1748,7 +1758,7 @@ function svcRender(view){
       gps&&`GPS: https://maps.google.com/?q=${gps[0].toFixed(5)},${gps[1].toFixed(5)}`,g('qTxt')&&'Details: '+g('qTxt'),
       '§',`From: ${D.owner.name||'-'} · ${D.owner.phone||'-'}`,`Boat: ${D.owner.boat||'-'} (${D.owner.model||'-'})`,$('qPh').files.length?`(${$('qPh').files.length} photo(s) to follow in the chat)`:''].filter(x=>x).map(x=>x==='§'?'':x);
     const msg=lines.join('\n').replace(/\n{3,}/g,'\n\n').trim();
-    D.requests.push({type:view,date:new Date().toLocaleDateString('en-GB'),summary:(g('qCat')||'')+(g('qDate')?' · '+g('qDate'):'')});save();
+    D.requests.push({type:view,date:new Date().toLocaleDateString('en-GB'),summary:(g('qCat')||'')+(g('qDate')?' · '+g('qDate'):'')});save();if(svcTargetName)addCase({to:svcTargetName,kind:'Intervention: '+(g('qCat')||r.t),when:g('qUrg')||'',details:[g('qWhere'),g('qTxt')].filter(x=>x).join(' · '),gps:gps});
     const to=svcTarget||SERVICE_WHATSAPP;if(to){const a=document.createElement('a');a.href='https://wa.me/'+to+'?text='+encodeURIComponent(msg);a.target='_blank';a.rel='noopener';a.click();svcRender('menu');flash('Request ready in WhatsApp: press send there');return}
     b.innerHTML=`<button class="btn alt" type="button" data-back-svc style="align-self:flex-start">‹ All services</button><h3 style="margin:0">Request ready</h3>
       <p class="note">Copy it and send it to ${esc(SERVICE_NAME)} by WhatsApp or SMS.</p><textarea id="qOut" rows="12" readonly>${esc(msg)}</textarea>
@@ -1761,7 +1771,7 @@ $('svc').addEventListener('click',e=>{
   if(e.target.closest('[data-back-svc]'))return svcRender('menu');
   const nd=e.target.closest('[data-need]');if(nd&&!(D.contacts[nd.dataset.need]||{}).phone){flash('Add the '+CT[nd.dataset.need].t.toLowerCase()+' and their phone first');return svcRender('ct:'+nd.dataset.need)}
   const sv=e.target.closest('[data-svc]');if(sv)return svcRender(sv.dataset.svc);
-  const da=e.target.closest('[data-dash]');if(da){const k=da.dataset.dash==='engine'?'dealer':'prov';svcTarget=waNum((D.contacts[k]||{}).phone);svcRender('tech');
+  const da=e.target.closest('[data-dash]');if(da){const k=da.dataset.dash==='engine'?'dealer':'prov';svcTarget=waNum((D.contacts[k]||{}).phone);svcTargetName=(D.contacts[k]||{}).name;svcRender('tech');
     if(k==='dealer'&&$('qCat'))$('qCat').value='Engine';const h=document.querySelector('#svcBody h3');if(h)h.textContent='Request an intervention · '+(D.contacts[k].name||'');return}
   const t=e.target.closest('[data-req]');if(t)svcRender(t.dataset.req);
 });
@@ -1821,6 +1831,52 @@ $('chr').addEventListener('click',e=>{
   if(e.target.closest('[data-home]'))return showHome();
   const t=e.target.closest('[data-chr]');if(t)chrRender(t.dataset.chr);
 });
+
+// ---- Professional section: a provider sees the requests (cases) sent to it ----
+// For now cases live on this phone: requests sent from "My boat" are filed here under the provider's name.
+// With the online database, each provider will receive them on their own phone.
+D.cases=D.cases||[];D.pro=D.pro||{};
+function addCase(c){D.cases.push(Object.assign({id:'c'+Date.now().toString(36),created:Date.now(),status:'new',boat:D.owner.boat||'',model:D.owner.model||'',reg:D.owner.reg||'',owner:D.owner.name||'',phone:D.owner.phone||'',log:[]},c));save()}
+const ST={new:['New','#e0402a'],accepted:['Accepted','#1e63d6'],progress:['In progress','#c77a00'],done:['Done','#2b9a5f'],declined:['Declined','#8a8a8a']};
+const NEXT={new:[['accepted','Accept'],['declined','Decline']],accepted:[['progress','Start work']],progress:[['done','Mark done']],done:[],declined:[]};
+function proCompanies(){const m=new Map();Object.entries(PROVIDERS).forEach(([k,l])=>l.forEach(([n])=>{if(!m.has(n))m.set(n,[]);m.get(n).push(CT[k].t)}));return [...m.entries()]}
+function proRender(view){const b=$('proBody'),me=D.pro.company;
+  if(!me||view==='setup'){
+    b.innerHTML=`<div class="chrhero"><b>Professional space</b><small>Choose your company to see the requests boat owners send you.</small></div>
+    <div class="plist">${proCompanies().map(([n,r])=>`<button type="button" class="pick ${me===n?'on':''}" data-co="${esc(n)}"><b>${esc(n)}</b><small>${esc(r.join(' · '))}</small></button>`).join('')}</div>`;return}
+  const mine=D.cases.filter(c=>c.to===me).sort((a,b)=>b.created-a.created),f=D.pro.filter||'open';
+  const cnt=k=>mine.filter(c=>c.status===k).length,open=mine.filter(c=>!['done','declined'].includes(c.status));
+  const list=f==='open'?open:f==='all'?mine:mine.filter(c=>c.status===f);
+  if(view&&view.startsWith('case:'))return proCase(b,mine.find(c=>c.id===view.slice(5)));
+  b.innerHTML=`<div class="dboat" style="cursor:default"><div><small>Professional</small><b>${esc(me)}</b><span>${open.length} open request${open.length===1?'':'s'}</span></div>
+    <div class="dstats"><span><small>New</small>${cnt('new')}</span><span><small>In progress</small>${cnt('accepted')+cnt('progress')}</span><span><small>Done</small>${cnt('done')}</span><button class="ed" data-pro="setup" style="border:0;background:none;color:#fff;font:inherit">Change ›</button></div></div>
+  <div class="seg">${[['open','Open'],['new','New'],['done','Done'],['all','All']].map(([k,l])=>`<button type="button" data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>
+  ${list.length?list.map(c=>`<button class="case" data-pro="case:${c.id}"><span class="cst" style="background:${ST[c.status][1]}">${ST[c.status][0]}</span><b>${esc(c.kind)}</b><span>${esc(c.boat||'Boat')}${c.model?' · '+esc(c.model):''} — ${esc(c.owner||'Owner')}</span><small>${c.when?'For: '+esc(c.when)+' · ':''}received ${new Date(c.created).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small></button>`).join('')
+    :`<p class="note">No ${f==='open'?'open ':''}requests yet. Requests appear here when a boat owner chooses ${esc(me)} and sends a request from Boat service.</p>`}
+  <button class="btn alt" type="button" data-pro="demo">Add 3 example requests</button>`}
+function proCase(b,c){if(!c)return proRender();
+  b.innerHTML=`<button class="btn alt" type="button" data-pro="list" style="align-self:flex-start">‹ All requests</button>
+  <div class="dcard"><span class="cst" style="background:${ST[c.status][1]};align-self:flex-start">${ST[c.status][0]}</span><h3 style="margin:0;font-size:21px">${esc(c.kind)}</h3>
+    ${c.when?`<div><small class="note">Wanted</small><div><b>${esc(c.when)}</b></div></div>`:''}${c.details?`<div><small class="note">Details</small><div>${esc(c.details)}</div></div>`:''}
+    ${c.gps?`<a class="btn alt" href="https://maps.google.com/?q=${c.gps[0]},${c.gps[1]}" target="_blank" rel="noopener">Open boat position</a>`:''}</div>
+  <div class="dcard"><div class="dtop"><div class="dname" style="cursor:default"><small>Boat</small><b>${esc(c.boat||'-')}</b><span>${esc([c.model,c.reg].filter(x=>x).join(' · '))}</span><span>Owner: ${esc(c.owner||'-')}</span></div>
+    ${c.phone?`<a class="dcall" href="tel:+${waNum(c.phone)}">📞</a><a class="dcall" href="https://wa.me/${waNum(c.phone)}" target="_blank" rel="noopener">💬</a>`:''}</div></div>
+  <div class="bmacts">${NEXT[c.status].map(([k,l])=>`<button data-st="${k}" style="${k==='declined'?'':'border-color:'+ST[k][1]}">${l}</button>`).join('')}</div>
+  <div><label class="f" for="pNote">Add a note (seen in the case history)</label><div style="display:flex;gap:8px"><input id="pNote" style="flex:1" placeholder="e.g. parts ordered, ready Friday"><button class="btn" type="button" id="pAdd">Add</button></div></div>
+  <div class="dcard"><small class="note">History</small>${[{t:c.created,x:'Request received'},...c.log].map(l=>`<div class="logrow"><small>${new Date(l.t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small> ${esc(l.x)}</div>`).join('')}</div>`;
+  b.querySelectorAll('[data-st]').forEach(x=>x.onclick=()=>{c.status=x.dataset.st;c.log.push({t:Date.now(),x:'Status: '+ST[c.status][0]});save();proCase(b,c);flash(ST[c.status][0])});
+  $('pAdd').onclick=()=>{const v=$('pNote').value.trim();if(!v)return;c.log.push({t:Date.now(),x:v});save();proCase(b,c)}}
+$('pro').addEventListener('click',e=>{
+  if(e.target.closest('[data-home]'))return showHome();
+  const co=e.target.closest('[data-co]');if(co){D.pro.company=co.dataset.co;save();return proRender()}
+  const fl=e.target.closest('[data-f]');if(fl){D.pro.filter=fl.dataset.f;save();return proRender()}
+  const a=e.target.closest('[data-pro]');if(!a)return;const v=a.dataset.pro;
+  if(v==='demo'){const me=D.pro.company,t=Date.now();
+    [{kind:'Launch',when:'tomorrow 07:30',details:'Guests at 9:00, ice please',boat:'Blue Lagoon',model:'Imersea F28',owner:'J. Martin',phone:'57123456'},
+     {kind:'Intervention: Engine',when:'Soon: this week',details:'Alarm at high revs, 412 h',boat:'Sea Breeze',model:'Bayliner 742',owner:'S. Ramdin',phone:'52001122'},
+     {kind:'Clean',when:'Saturday 14:00',details:'Full clean inside and out',boat:'Dodo',model:'Imersea F20',owner:'P. Li',phone:'59876543',status:'progress'}]
+    .forEach((c,i)=>D.cases.push(Object.assign({id:'d'+(t+i).toString(36),created:t-i*3600e3,status:'new',to:me,reg:'',log:[]},c)));save();flash('3 example requests added');return proRender()}
+  proRender(v==='list'?undefined:v)});
 
 showHome();
 
