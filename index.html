@@ -169,6 +169,9 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .bkbox{border:2px solid #2bb673;border-radius:14px;padding:12px;margin:4px 0 12px;display:flex;flex-direction:column;gap:6px}
 .bkbox.dirty{border-color:#ff6b4a}.bkbox small{opacity:.85}.bkbox .warn{color:#ff6b4a;font-weight:700}
 [data-tab=data].dirty::after{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff6b4a;margin-left:4px;vertical-align:top}
+.chrhero{background:linear-gradient(135deg,#0b3d4a,#14808f);color:#fff;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:4px}.chrhero b{font-size:22px}.chrhero small{opacity:.9;line-height:1.35}
+.trips{display:flex;flex-direction:column;gap:8px}.trip{display:flex;gap:10px;align-items:center;background:#fff;border:2px solid #e6e0d4;border-radius:14px;padding:10px 12px}.trip:has(input:checked){border-color:#e0a030;background:#fff8ea}.trip input{width:20px;height:20px;accent-color:#e0a030}.trip span{display:flex;flex-direction:column}.trip small{opacity:.7}
+.seg{display:flex;gap:6px}.seg button{flex:1;min-height:44px;border-radius:12px;border:2px solid #e6e0d4;background:#fff;font:inherit;font-weight:600}.seg button.on{border-color:#e0a030;background:#fff8ea}
 </style>
 </head>
 <body>
@@ -232,9 +235,15 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
   <div class="tiles">
     <button class="tile" id="goNav"><span class="ti" style="background:#14808f"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span><span><b>Navigation</b><small>Map, passes, routes and live tide</small></span><span class="arr">›</span></button>
     <button class="tile" id="goSvc"><span class="ti" style="background:#ff6b4a"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 00-5.4 5.1L3 17.7 6.3 21l6.3-6.3a4 4 0 005.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span><span><b>Boat service</b><small>Repairs, advice, out of / into the water</small></span><span class="arr">›</span></button>
+    <button class="tile" id="goChr"><span class="ti" style="background:#e0a030"><svg viewBox="0 0 24 24"><path d="M12 3v13"/><path d="M12 4l7 10h-7"/><path d="M12 7l-6 7h6"/><path d="M3 18c3 2 6 2 9 0s6-2 9 0"/></svg></span><span><b>Charter</b><small>Book a boat trip with a skipper</small></span><span class="arr">›</span></button>
   </div>
   <p class="foot" id="homeTide"></p>
   <div class="devrow"><button class="devsw" id="devBtn" aria-pressed="false">Developer mode: off</button></div>
+</section>
+
+<section id="chr" class="screen" hidden>
+  <div class="shead"><button class="round2" data-home aria-label="Back">‹</button><h2>Charter</h2></div>
+  <div class="sbody" id="chrBody"></div>
 </section>
 
 <section id="svc" class="screen" hidden>
@@ -1607,9 +1616,11 @@ if(D.passages.some(p=>p.exitAlert))setTimeout(()=>loadWx(),1500);
 // Where service requests are sent. Fill in the WhatsApp number (international format, digits only, e.g. 2305xxxxxxx).
 const SERVICE_WHATSAPP='';
 const SERVICE_NAME='Imersea service';
-function showHome(){$('home').hidden=false;$('svc').hidden=true;$('homeTide').textContent='Tide now '+tidePct()+'%'+(live()?(rising()?' · rising':' · falling'):'')}
-function showNav(){$('home').hidden=true;$('svc').hidden=true;setTimeout(()=>map.invalidateSize(),50);navWarn()}
-function showSvc(view){$('home').hidden=true;$('svc').hidden=false;$('svc').scrollTop=0;svcRender(view||'menu')}
+function showHome(){$('home').hidden=false;$('svc').hidden=true;$('chr').hidden=true;$('homeTide').textContent='Tide now '+tidePct()+'%'+(live()?(rising()?' · rising':' · falling'):'')}
+function showNav(){$('home').hidden=true;$('svc').hidden=true;$('chr').hidden=true;setTimeout(()=>map.invalidateSize(),50);navWarn()}
+function showSvc(view){$('home').hidden=true;$('chr').hidden=true;$('svc').hidden=false;$('svc').scrollTop=0;svcRender(view||'menu')}
+function showChr(view){$('home').hidden=true;$('svc').hidden=true;$('chr').hidden=false;$('chr').scrollTop=0;chrRender(view||'book')}
+$('goChr').onclick=()=>showChr('book');
 $('goNav').onclick=showNav;$('goSvc').onclick=()=>showSvc('menu');$('homeBtn').onclick=showHome;
 const REQ={
   tech:{t:'Ask for technical intervention',c:'#ff6b4a',ic:'<path d="M14.7 6.3a4 4 0 00-5.4 5.1L3 17.7 6.3 21l6.3-6.3a4 4 0 005.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',sub:'Breakdown, repair, maintenance'},
@@ -1667,6 +1678,63 @@ $('svc').addEventListener('click',e=>{
   if(e.target.closest('[data-back-svc]'))return svcRender('menu');
   const t=e.target.closest('[data-req]');if(t)svcRender(t.dataset.req);
 });
+// ---- Charter (v1: request sent to Imersea by WhatsApp; instant booking with operators comes later) ----
+const TRIPS=[['lagoon','Lagoon trip','Half day · swim, snorkel, sand bank'],['full','Full day','Islands and lunch on board or ashore'],['sunset','Sunset cruise','About 2 hours before sunset'],['islands','Northern islands','Coin de Mire, Ilot Gabriel, Ile Plate'],['snorkel','Snorkelling trip','Best spots with gear on board'],['fishing','Fishing trip','Outside the reef'],['transfer','Boat transfer','From one beach or hotel to another']];
+function chrSend(title,lines,after){const msg=[`*${title}*`,...lines.filter(x=>x)].join('\n');
+  if(SERVICE_WHATSAPP){const a=document.createElement('a');a.href='https://wa.me/'+SERVICE_WHATSAPP+'?text='+encodeURIComponent(msg);a.target='_blank';a.rel='noopener';a.click();chrRender(after);flash('Request ready in WhatsApp: press send there');return}
+  $('chrBody').innerHTML=`<button class="btn alt" type="button" data-chr="${after}" style="align-self:flex-start">‹ Back</button><h3 style="margin:0">Request ready</h3><p class="note">Copy it and send it to ${esc(SERVICE_NAME)} by WhatsApp or SMS.</p><textarea id="cOut" rows="12" readonly>${esc(msg)}</textarea><button class="btn" type="button" id="cCopy">Copy request</button>`;
+  $('cCopy').onclick=async()=>{try{await navigator.clipboard.writeText(msg);flash('Copied')}catch(e){$('cOut').select();flash('Select the text and copy it')}}}
+function chrRender(view){
+  const b=$('chrBody'),o=D.owner;D.charters=D.charters||[];
+  if(view==='operator'){
+    b.innerHTML=`<button class="btn alt" type="button" data-chr="book" style="align-self:flex-start">‹ Book a charter</button>
+    <h3 style="margin:0;font-size:22px;color:#e0a030">List your boat</h3><p class="note">You run charters? Join the app: customers will be able to book your boat when it is free.</p>
+    <form id="opForm" style="display:flex;flex-direction:column;gap:10px">
+      ${svcInput('pCo','Company or skipper name')}${svcInput('pPhone','Phone','type="tel"')}
+      <div class="grid2">${svcInput('pBoat','Boat name')}${svcSelect('pType','Boat type',['Speed boat','Catamaran','Pirogue / traditional','Glass bottom','Yacht','Other'])}</div>
+      <div class="grid2">${svcInput('pCap','Max guests','type="number" min="1" max="200"')}${svcInput('pBase','Base (where you leave from)','placeholder="e.g. Grand Baie"')}</div>
+      <div><label class="f" for="pTrips">Trips you offer</label><textarea id="pTrips" rows="3" placeholder="e.g. half day lagoon, northern islands, sunset…"></textarea></div>
+      ${svcSelect('pLic','Tourism licence',['Yes, licensed','In progress','No'])}
+      <button class="btn coral" type="submit" style="min-height:52px;font-size:17px">Send</button></form>`;
+    $('opForm').onsubmit=e=>{e.preventDefault();const g=id=>$(id).value.trim();
+      chrSend('New charter operator',['Company: '+(g('pCo')||'-'),'Phone: '+(g('pPhone')||'-'),'Boat: '+(g('pBoat')||'-')+' ('+g('pType')+')',g('pCap')&&'Max guests: '+g('pCap'),g('pBase')&&'Base: '+g('pBase'),g('pTrips')&&'Trips: '+g('pTrips'),'Licence: '+g('pLic')],'book')};
+    return}
+  const spots=D.spots.filter(x=>['beach','restaurant','anchorage','other'].includes(x.type)).map(x=>x.name);
+  const now=new Date(),pad=n=>String(n).padStart(2,'0'),today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+  b.innerHTML=`<div class="chrhero"><b>Book a charter</b><small>Tell us what you want, we find you a boat and a skipper. Instant booking with available boats is coming soon.</small></div>
+  <form id="chrForm" style="display:flex;flex-direction:column;gap:10px">
+    <label class="f">What kind of trip?</label>
+    <div class="trips">${TRIPS.map(([k,t,d],i)=>`<label class="trip"><input type="radio" name="trip" value="${k}" ${i?'':'checked'}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}</div>
+    <label class="f">When?</label>
+    <div class="seg" id="cWhen"><button type="button" data-w="now" class="on">As soon as possible</button><button type="button" data-w="date">Choose a date</button></div>
+    <div class="grid2" id="cDateRow" hidden>${svcInput('cDate','Date','type="date" min="'+today+'"',today)}${svcInput('cTime','Time','type="time"','09:00')}</div>
+    <div class="grid2">${svcInput('cPax','Guests','type="number" min="1" max="100"','2')}${svcSelect('cBoat','Boat',['Any boat','Speed boat','Catamaran','Pirogue / traditional','Glass bottom'])}</div>
+    <div><label class="f" for="cFrom">Pick-up</label><select id="cFrom"><option>Grand Baie</option>${spots.map(n=>`<option>${esc(n)}</option>`).join('')}<option value="gps">Where I am now (GPS)</option><option>Other (say in notes)</option></select></div>
+    <div class="note" id="cGpsTxt"></div>
+    <div><label class="f" for="cTxt">Notes</label><textarea id="cTxt" rows="3" placeholder="Hotel name, children on board, lunch, budget…"></textarea></div>
+    <h4 style="margin:6px 0 0">You</h4>
+    <div class="grid2">${svcInput('oName','Your name','autocomplete="name"',o.name)}${svcInput('oPhone','Phone','type="tel" autocomplete="tel"',o.phone)}</div>
+    <button class="btn coral" type="submit" style="min-height:52px;font-size:17px">Request a charter</button>
+    <p class="note">${SERVICE_WHATSAPP?'Opens WhatsApp with your request ready to send.':'Your request will be shown ready to copy (no WhatsApp number set yet).'}</p>
+  </form>
+  ${D.charters.length?'<h3 style="margin:10px 0 0;font-size:17px">My charter requests</h3>'+D.charters.slice(-5).reverse().map(q=>`<div class="reqrow"><b>${esc(q.trip)}</b><div class="note" style="margin:2px 0 0">${esc(q.date)} · ${esc(q.when)} · ${q.pax} guests</div></div>`).join(''):''}
+  <button class="tile" type="button" data-chr="operator" style="margin-top:8px"><span class="ti" style="background:#0b3d4a"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span><b>You run charters?</b><small>List your boat in the app</small></span><span class="arr">›</span></button>`;
+  let when='now',gps=null;
+  $('cWhen').onclick=e=>{const x=e.target.closest('[data-w]');if(!x)return;when=x.dataset.w;$('cWhen').querySelectorAll('button').forEach(y=>y.classList.toggle('on',y===x));$('cDateRow').hidden=when!=='date'};
+  $('cFrom').onchange=()=>{if($('cFrom').value!=='gps'){$('cGpsTxt').textContent='';return}if(!me){startGPS();$('cGpsTxt').textContent='Waiting for GPS… choose again in a few seconds';return}gps=me.slice();$('cGpsTxt').textContent='Position added: '+gps[0].toFixed(5)+', '+gps[1].toFixed(5)};
+  $('chrForm').onsubmit=e=>{e.preventDefault();
+    Object.assign(D.owner,{name:$('oName').value.trim(),phone:$('oPhone').value.trim()});
+    const k=(document.querySelector('[name=trip]:checked')||{}).value,trip=(TRIPS.find(t=>t[0]===k)||TRIPS[0])[1];
+    const wtxt=when==='now'?'As soon as possible':$('cDate').value+' at '+$('cTime').value;
+    const from=$('cFrom').value==='gps'?(gps?`GPS https://maps.google.com/?q=${gps[0].toFixed(5)},${gps[1].toFixed(5)}`:'My position (GPS not ready)'):$('cFrom').value;
+    D.charters.push({trip,when:wtxt,pax:$('cPax').value,date:new Date().toLocaleDateString('en-GB')});save();
+    chrSend('Charter request',['Trip: '+trip,'When: '+wtxt,'Guests: '+$('cPax').value,'Boat: '+$('cBoat').value,'Pick-up: '+from,$('cTxt').value.trim()&&'Notes: '+$('cTxt').value.trim(),'',`From: ${D.owner.name||'-'} · ${D.owner.phone||'-'}`],'book')};
+}
+$('chr').addEventListener('click',e=>{
+  if(e.target.closest('[data-home]'))return showHome();
+  const t=e.target.closest('[data-chr]');if(t)chrRender(t.dataset.chr);
+});
+
 showHome();
 
 drawMap();render();startGPS();loadTide();setInterval(()=>{if(!editing&&!drawing&&!$('modal').classList.contains('open'))refreshTide()},300000);
