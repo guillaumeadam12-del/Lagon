@@ -186,6 +186,7 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .plist{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pick{min-height:56px;border-radius:12px;border:2px solid #e6e0d4;background:#fff;font:inherit;text-align:left;padding:8px 10px;display:flex;flex-direction:column;justify-content:center}.pick small{opacity:.65;font-size:12px}.pick.on{border-color:#14808f;background:#e8f6f6}
 .case{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:#fff;border:0;border-radius:16px;padding:12px 14px;box-shadow:0 2px 10px rgba(11,61,74,.1);font:inherit;color:var(--ink)}.case b{font-size:17px}.case small{opacity:.65}
 .cst{color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px}.logrow{padding:6px 0;border-top:1px solid #eee}.logrow small{opacity:.6}
+.sentok{background:#fff;border-radius:18px;padding:22px 16px;text-align:center;box-shadow:0 2px 10px rgba(11,61,74,.1)}.sentok .big{width:64px;height:64px;border-radius:50%;background:#2b9a5f;color:#fff;font-size:36px;display:grid;place-items:center;margin:0 auto 8px}.sentok h3{margin:0 0 6px;font-size:21px}.sentok p{margin:0;opacity:.8}
 </style>
 </head>
 <body>
@@ -1709,6 +1710,10 @@ function contactEdit(b,k){const t=CT[k],c=D.contacts[k]||{};
   b.querySelectorAll('.pick').forEach(x=>x.onclick=()=>{b.querySelectorAll('.pick').forEach(y=>y.classList.toggle('on',y===x));$('cNameRow').hidden=!!x.dataset.n;$('cName').value=x.dataset.n;if(!x.dataset.n)$('cName').focus();if(x.dataset.ph&&!$('cPhone').value)$('cPhone').value=x.dataset.ph});
   $('ctForm').onsubmit=e=>{e.preventDefault();if(PROVIDERS[k]&&!$('cName').value.trim()){flash('Choose a '+t.t.toLowerCase()+' or type a name');return}const g=id=>$(id).value.trim(),n={name:g('cName'),person:g('cPerson'),phone:g('cPhone'),note:g('cNote')};t.fields.forEach(([f])=>n[f]=g('cf_'+f));D.contacts[k]=n;save();svcRender('menu');flash(t.t+' saved')};
   if($('ctDel'))$('ctDel').onclick=()=>{delete D.contacts[k];save();svcRender('menu')}}
+function sentScreen(b,to,phone,msg){
+  b.innerHTML=`<div class="sentok"><div class="big">✓</div><h3>Request sent to ${esc(to)}</h3><p>It is now in their <b>Professional</b> dashboard. You can follow it in "My requests".</p></div>
+  ${phone?`<a class="btn coral" href="https://wa.me/${phone}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" style="min-height:52px;display:grid;place-items:center;text-decoration:none">Also send it on WhatsApp</a>`:'<p class="note">Add their phone number on their card to also send requests by WhatsApp.</p>'}
+  <button class="btn alt" type="button" data-back-svc style="min-height:48px">Back to My boat</button>`}
 function bmAction(b,a){const c=D.contacts.bm||{},o=D.owner,[l]=BM_ACT[a];
   const now=new Date(),pad=n=>String(n).padStart(2,'0'),today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
   b.innerHTML=`<button class="btn alt" type="button" data-back-svc style="align-self:flex-start">‹ My boat</button><h3 style="margin:0;font-size:22px;color:#5b21b6">${l}</h3><p class="note" style="margin:0">Sent to ${esc(c.name||'your boat management')} by WhatsApp.</p>
@@ -1719,7 +1724,7 @@ function bmAction(b,a){const c=D.contacts.bm||{},o=D.owner,[l]=BM_ACT[a];
     <button class="btn coral" type="submit" style="min-height:52px;font-size:17px">Send</button></form>`;
   $('bmForm').onsubmit=e=>{e.preventDefault();const g=id=>$(id)?$(id).value.trim():'';const day=new Date(g('mDate')+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
     const msg=[`Hello${c.person?' '+c.person:''}, ${l.toLowerCase()} please for *${o.boat||'my boat'}*${o.reg?' ('+o.reg+')':''}.`,`When: ${day} at ${g('mTime')}`,g('mQty')&&(a==='fuel'?'Fuel: ':'Cleaning: ')+g('mQty'),g('mNote')&&'Note: '+g('mNote'),'',`${o.name||''} ${o.phone||''}`.trim()].filter(x=>x!==false&&x!==undefined).join('\n').replace(/\n{2,}/g,'\n\n').trim();
-    D.requests.push({type:'out',date:new Date().toLocaleDateString('en-GB'),summary:l+' · '+g('mDate')});addCase({to:c.name,kind:l,when:g('mDate')+' '+g('mTime'),details:[g('mQty'),g('mNote')].filter(x=>x).join(' · ')});save();waOpen(waNum(c.phone),msg);svcRender('menu');flash('Message ready in WhatsApp: press send there')}}
+    D.requests.push({type:'out',date:new Date().toLocaleDateString('en-GB'),summary:l+' · '+g('mDate')});addCase({to:c.name,kind:l,when:g('mDate')+' '+g('mTime'),details:[g('mQty'),g('mNote')].filter(x=>x).join(' · ')});save();sentScreen(b,c.name,c.phone?waNum(c.phone):'',msg)}}
 function svcRender(view){
   const b=$('svcBody'),o=D.owner;
   if(view==='menu'){svcTarget=null;svcTargetName=null;
@@ -1759,6 +1764,7 @@ function svcRender(view){
       '§',`From: ${D.owner.name||'-'} · ${D.owner.phone||'-'}`,`Boat: ${D.owner.boat||'-'} (${D.owner.model||'-'})`,$('qPh').files.length?`(${$('qPh').files.length} photo(s) to follow in the chat)`:''].filter(x=>x).map(x=>x==='§'?'':x);
     const msg=lines.join('\n').replace(/\n{3,}/g,'\n\n').trim();
     D.requests.push({type:view,date:new Date().toLocaleDateString('en-GB'),summary:(g('qCat')||'')+(g('qDate')?' · '+g('qDate'):'')});save();if(svcTargetName)addCase({to:svcTargetName,kind:'Intervention: '+(g('qCat')||r.t),when:g('qUrg')||'',details:[g('qWhere'),g('qTxt')].filter(x=>x).join(' · '),gps:gps});
+    if(svcTargetName)return sentScreen(b,svcTargetName,svcTarget||'',msg);
     const to=svcTarget||SERVICE_WHATSAPP;if(to){const a=document.createElement('a');a.href='https://wa.me/'+to+'?text='+encodeURIComponent(msg);a.target='_blank';a.rel='noopener';a.click();svcRender('menu');flash('Request ready in WhatsApp: press send there');return}
     b.innerHTML=`<button class="btn alt" type="button" data-back-svc style="align-self:flex-start">‹ All services</button><h3 style="margin:0">Request ready</h3>
       <p class="note">Copy it and send it to ${esc(SERVICE_NAME)} by WhatsApp or SMS.</p><textarea id="qOut" rows="12" readonly>${esc(msg)}</textarea>
@@ -1769,9 +1775,9 @@ function svcRender(view){
 $('svc').addEventListener('click',e=>{
   if(e.target.closest('[data-home]'))return showHome();
   if(e.target.closest('[data-back-svc]'))return svcRender('menu');
-  const nd=e.target.closest('[data-need]');if(nd&&!(D.contacts[nd.dataset.need]||{}).phone){flash('Add the '+CT[nd.dataset.need].t.toLowerCase()+' and their phone first');return svcRender('ct:'+nd.dataset.need)}
+  const nd=e.target.closest('[data-need]');if(nd&&!(D.contacts[nd.dataset.need]||{}).name){flash('Choose your '+CT[nd.dataset.need].t.toLowerCase()+' first');return svcRender('ct:'+nd.dataset.need)}
   const sv=e.target.closest('[data-svc]');if(sv)return svcRender(sv.dataset.svc);
-  const da=e.target.closest('[data-dash]');if(da){const k=da.dataset.dash==='engine'?'dealer':'prov';svcTarget=waNum((D.contacts[k]||{}).phone);svcTargetName=(D.contacts[k]||{}).name;svcRender('tech');
+  const da=e.target.closest('[data-dash]');if(da){const k=da.dataset.dash==='engine'?'dealer':'prov';svcTarget=waNum((D.contacts[k]||{}).phone)||'';svcTargetName=(D.contacts[k]||{}).name;svcRender('tech');
     if(k==='dealer'&&$('qCat'))$('qCat').value='Engine';const h=document.querySelector('#svcBody h3');if(h)h.textContent='Request an intervention · '+(D.contacts[k].name||'');return}
   const t=e.target.closest('[data-req]');if(t)svcRender(t.dataset.req);
 });
