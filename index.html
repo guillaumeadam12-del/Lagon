@@ -191,6 +191,7 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .nlist{display:flex;flex-direction:column;gap:8px;background:#fff1ec;border-radius:16px;padding:12px}.ncard{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:#fff;border:0;border-left:4px solid #e0402a;border-radius:12px;padding:10px 12px;font:inherit;color:var(--ink)}.ncard small{opacity:.6}
 .case{position:relative}.ndot{position:absolute;top:12px;right:12px;width:12px;height:12px;border-radius:50%;background:#e0402a}
 .logrow.msg div{display:inline-block;padding:8px 12px;border-radius:14px;background:#f1ede4;margin-top:3px}.logrow.msg small{display:block}.logrow.msg.me{text-align:right}.logrow.msg.me div{background:#d9f2ef}
+#errbar{position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#a61b1b;color:#fff;padding:10px 12px;border-radius:12px;font:600 13px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 </style>
 </head>
 <body>
@@ -280,6 +281,13 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 <script>
 {
 const KEY='lagon.grandbaie.v14';
+// Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
+window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
+  let d=document.getElementById('errbar');if(!d){d=document.createElement('div');d.id='errbar';d.onclick=()=>d.remove();document.body.appendChild(d)}d.textContent='⚠ Bug: '+m+' (tap to hide)'}catch(e){}};
+  window.addEventListener('error',e=>show((e.message||'error')+(e.lineno?' @'+e.lineno:'')));window.addEventListener('unhandledrejection',e=>show('promise: '+((e.reason&&e.reason.message)||e.reason)));
+  try{ERRS=JSON.parse(localStorage.getItem(KEY+'.errs'))||[]}catch(e){}
+  // Freeze detector: if the page was blocked for more than 2 s, note what screen it was on.
+  let last=Date.now();document.addEventListener('visibilitychange',()=>{last=Date.now()+5000});setInterval(()=>{const n=Date.now(),gap=n-last-1000;last=n;if(gap>2000&&gap<60000&&document.visibilityState==='visible')show('app froze '+(gap/1000).toFixed(1)+' s ('+[...document.querySelectorAll('.screen')].filter(x=>!x.hidden).map(x=>x.id).join(',')+')')},1000)})();
 const TYPES={snorkel:['Snorkel','#1e88e5'],dive:['Dive site','#1e63d6'],sandbank:['Sand bank','#f2c14e'],anchorage:['Anchorage','#7b5cd6'],beach:['Beach','#2bb673'],restaurant:['Restaurant','#ff6b4a'],fishing:['Fishing','#0f7b6c'],kite:['Kite / wing spot','#e83e8c'],coastguard:['Coast guard','#5b21b6'],danger:['Danger','#d93636'],other:['Other','#555']};
 const ZTYPES={nogo:'No-go (reef, coral)',caution:'Careful: rocks (isolated rocks, coral heads)',shallow:'Shallow (depends on tide)',slow:'Slow zone',open:'Open water (on plane)'};
 // Sample data: positions are APPROXIMATE placeholders, to be corrected on the water.
@@ -1307,6 +1315,7 @@ function render(){
     h=`<div class="bkbox ${bkDirty()?'dirty':''}"><b>💾 Backup file</b><small>${(()=>{const b=bkInfo();return b?'Last backup: '+new Date(b.t).toLocaleString()+(bkDirty()?' · <span class="warn">changes not backed up</span>':' · up to date ✓'):'<span class="warn">No backup file yet</span>'})()}</small>
     <div class="btns"><button class="btn" id="bkSave">Save backup file</button><button class="btn alt" id="bkOpen">Open backup file</button></div><input type="file" id="bkFile" accept=".json,application/json" hidden>
     <small>Saves everything (spots, passes, routes, zones, outings) in one file. Keep it in Google Drive, WhatsApp or email. If the phone is wiped, open it here.</small></div>
+    ${ERRS.length?`<div class="dcard"><b>Recent bugs</b><small class="note">Copy and send to Claude</small><textarea rows="4" readonly>${esc(ERRS.join("\n"))}</textarea></div>`:''}
     <p class="note">Your spots and passages are saved on this phone only. Copy them out to keep a backup or send them to Claude.</p>
     <textarea id="json" rows="6" spellcheck="false">${esc(JSON.stringify(D))}</textarea>
     <div class="btns"><button class="btn" id="copyBtn">Copy data</button><button class="btn alt" id="importBtn">Load pasted data</button><button class="btn danger" id="resetBtn">Reset to built-in data</button></div>${(()=>{try{const b=JSON.parse(localStorage.getItem(KEY+'.backup'));return b?`<div class="btns"><button class="btn alt" id="restoreBtn">Undo: restore data from ${new Date(b.t).toLocaleString()} (${b.d.routes?b.d.routes.length:0} routes)</button></div>`:''}catch(e){return ''}})()}
