@@ -200,6 +200,9 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .lboat{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);position:relative;font-size:16px;transition:transform .2s}.lboat.free{background:#2b9a5f}.lboat.soon{background:#d89000}.lboat.sel{transform:scale(1.35);border-color:#ff6b4a}
 .lboat i{position:absolute;bottom:-9px;right:-12px;background:#0b3d4a;color:#fff;font:700 10px system-ui;font-style:normal;border-radius:8px;padding:1px 4px}
 .selboat .btn{min-height:46px}
+.ldive{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:#1e63d6;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);position:relative;font-size:16px;transition:transform .2s}.ldive.sel{transform:scale(1.35);border-color:#ff6b4a}
+.ldive i{position:absolute;bottom:-9px;right:-12px;background:#0b3d4a;color:#fff;font:700 10px system-ui;font-style:normal;border-radius:8px;padding:1px 4px}
+.lwin #dvT{flex:0 0 44px}
 </style>
 </head>
 <body>
@@ -1860,8 +1863,8 @@ function chrRender(view){
     return}
   const spots=D.spots.filter(x=>['beach','restaurant','anchorage','other'].includes(x.type)).map(x=>x.name);
   const now=new Date(),pad=n=>String(n).padStart(2,'0'),today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
-  if(view!=='live'&&!(view&&view.startsWith('lboat:')))liveStop();
-  if(view==='live'||(view&&view.startsWith('lboat:')))return liveRender(b,view);
+  if(view!=='live'&&!(view&&(view.startsWith('lboat:')||view.startsWith('ldive:'))))liveStop();
+  if(view==='live'||(view&&(view.startsWith('lboat:')||view.startsWith('ldive:'))))return liveRender(b,view);
   if(view==='hotels'||(view&&view.startsWith('hotel:'))||(view&&view.startsWith('hbook:')))return hotelsRender(b,view);
   b.innerHTML=chrTabs('book')+`<div class="chrhero"><b>Book a charter</b><small>Tell us what you want, we find you a boat and a skipper. Instant booking with available boats is coming soon.</small></div>
   <form id="chrForm" style="display:flex;flex-direction:column;gap:10px">
@@ -1978,6 +1981,16 @@ function hotelBook(b,arg){const [hid,ms]=arg.split('|'),h=HOTELS.find(x=>x.id===
 const DEMO_OP='Demo Charters';
 const FLEET=[['Lagoon Explorer','Speed boat',8,0],['Blue Marlin','Speed boat',6,0],['Coco Cat','Catamaran',20,30],['Ti Pirog','Pirogue / traditional',6,45],['Sunset Dream','Catamaran',30,60],['Glass Bottom 1','Glass bottom',12,90],['Rapido','Speed boat',10,120],['Dodo Cruiser','Catamaran',25,180],['Ile Plate Express','Speed boat',8,0],['Kalodyne Taxi','Speed boat',6,150]];
 let LIVE=null;
+// Dive centres on the coast with last-minute places for certified divers (demo)
+const CERTS=['Open Water','Advanced','Rescue or higher'];
+const DIVE=[
+  {id:'d1',name:'Demo Dive Centre Grand Baie',lat:-20.00742,lng:57.58046,sites:['Wreck Zone','Coin de Mire','Holt Rocks']},
+  {id:'d2',name:'Demo Dive Centre Pereybère',lat:-19.99418,lng:57.58935,sites:['Pereybère Reef','Stella Maru wreck','Coin de Mire']},
+  {id:'d3',name:'Demo Dive Centre Cap Malheureux',lat:-19.98566,lng:57.62254,sites:['Gunner\'s Quoin','Flat Island drop-off','Gabriel Island']},
+  {id:'d4',name:'Demo Dive Centre Roche Noire',lat:-20.09520,lng:57.70960,sites:['Chrystal Blue','Roche Noire caves','Poudre d\'Or reef']}];
+function diveSlots(c){const t=new Date();t.setMinutes(0,0,0);const base=t.getTime(),i=+c.id.slice(1);
+  return [1,3,5].map((h,k)=>{const lv=(i+k)%3;return {id:c.id+'s'+k,ms:base+(h+i%2)*3600e3,site:c.sites[k],level:lv,depth:[18,30,40][lv],seats:(i*3+k*2)%5}}).filter(x=>x.seats>0)}
+
 function liveStop(){if(LIVE){clearInterval(LIVE.t);try{LIVE.m.remove()}catch(e){}LIVE=null}}
 function fleetInit(){if(window._fleet)return window._fleet;const R=D.routes.filter(r=>r.variants[0]&&r.variants[0].points.length>4);let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
   window._fleet=FLEET.map(([name,type,cap,inMin],i)=>{const r=R[Math.floor(rnd()*R.length)],pts=r.variants[0].points;return {id:'b'+i,name,type,cap,inMin,pts,pos:rnd()*(pts.length-1),dir:rnd()<.5?1:-1,kn:type==='Catamaran'?8:type.startsWith('Pirogue')?6:type==='Glass bottom'?5:18}});return window._fleet}
@@ -1989,17 +2002,31 @@ function liveRender(b,view){
   const F=fleetInit(),win=D.charterWin||60,sel=view&&view.startsWith('lboat:')?view.slice(6):(LIVE&&LIVE.sel)||null;
   const list=F.filter(x=>x.inMin<=win).map(x=>({x,eta:etaMin(x)})).sort((a,c)=>a.eta-c.eta);
   if(!LIVE||!document.getElementById('chrMap')){liveStop();
-    b.innerHTML=chrTabs('live')+`<div class="livemap"><div id="chrMap"></div><div class="lwin">${[[0,'Now'],[60,'1 h'],[120,'2 h'],[240,'4 h']].map(([m,l])=>`<button type="button" data-win="${m}" class="${win===m?'on':''}">${l}</button>`).join('')}</div></div>
-      <div id="liveList"></div><p class="note">Demo: boats, positions and operators are simulated. Pick-up is ${me?'your GPS position':'your home port ('+esc(homePort().label)+')'}.</p>`;
+    b.innerHTML=chrTabs('live')+`<div class="livemap"><div id="chrMap"></div><div class="lwin">${[[0,'Now'],[60,'1 h'],[120,'2 h'],[240,'4 h']].map(([m,l])=>`<button type="button" data-win="${m}" class="${win===m?'on':''}">${l}</button>`).join('')}<button type="button" id="dvT" class="${D.diveOn!==false?'on':''}" title="Dive centres">🤿</button></div></div>
+      <div id="liveList"></div><p class="note">Demo: boats, dive centres, positions and operators are simulated. Pick-up is ${me?'your GPS position':'your home port ('+esc(homePort().label)+')'}.</p>`;
     const m=L.map('chrMap',{zoomControl:false,attributionControl:false}).setView(pickupPt(),13);
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18}).addTo(m);
     L.circleMarker(pickupPt(),{radius:9,color:'#fff',weight:3,fillColor:'#1e63d6',fillOpacity:1}).addTo(m).bindTooltip(me?'You':'Pick-up',{permanent:true,direction:'top',offset:[0,-8]});
     LIVE={m,mk:{},sel:null,t:setInterval(()=>{F.forEach(x=>{x.pos+=x.dir*0.12*(x.kn/10);if(x.pos<=0||x.pos>=x.pts.length-1){x.dir*=-1;x.pos=Math.max(0,Math.min(x.pts.length-1,x.pos))}if(LIVE.mk[x.id])LIVE.mk[x.id].setLatLng(boatAt(x))})},1000)};
-    b.querySelector('.lwin').onclick=e=>{const w=e.target.closest('[data-win]');if(!w)return;D.charterWin=+w.dataset.win;save();b.querySelectorAll('.lwin button').forEach(y=>y.classList.toggle('on',y===w));liveRender(b,'live')};
+    $('dvT').onclick=()=>{D.diveOn=D.diveOn===false;save();$('dvT').classList.toggle('on',D.diveOn!==false);liveRender(b,'live')};
+    b.querySelector('.lwin').onclick=e=>{const w=e.target.closest('[data-win]');if(!w)return;D.charterWin=+w.dataset.win;save();b.querySelectorAll('.lwin [data-win]').forEach(y=>y.classList.toggle('on',y===w));liveRender(b,'live')};
     setTimeout(()=>m.invalidateSize(),100)}
   LIVE.sel=sel;
   Object.values(LIVE.mk).forEach(k=>k.remove());LIVE.mk={};
   list.forEach(({x})=>{LIVE.mk[x.id]=L.marker(boatAt(x),{icon:boatIcon(x,x.id===sel),zIndexOffset:x.id===sel?1000:0}).addTo(LIVE.m).on('click',()=>liveRender(b,'lboat:'+x.id))});
+  const dives=D.diveOn===false?[]:DIVE.map(c=>({c,sl:diveSlots(c).filter(x=>x.ms-Date.now()<=Math.max(win,60)*6e4+3600e3)})).filter(x=>x.sl.length);
+  dives.forEach(({c,sl})=>{LIVE.mk[c.id]=L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="ldive ${view==='ldive:'+c.id?'sel':''}"><span>🤿</span><i>${sl.reduce((a,x)=>a+x.seats,0)}</i></div>`}),zIndexOffset:500}).addTo(LIVE.m).on('click',()=>liveRender(b,'ldive:'+c.id))});
+  if(view&&view.startsWith('ldive:')){const c=DIVE.find(x=>x.id===view.slice(6)),sl=diveSlots(c),cert=D.owner.cert;LIVE.m.panTo([c.lat,c.lng]);
+    $('liveList').innerHTML=`<div class="dcard"><div class="dtop"><span style="font-size:30px">🤿</span><div class="dname" style="cursor:default"><small>Dive centre · last-minute places</small><b>${esc(c.name)}</b><span>For certified divers. Bring your card and logbook.</span></div></div>
+      <div><label class="f" for="dvCert">My certification</label><select id="dvCert"><option value="">Choose…</option>${CERTS.map((x,i)=>`<option value="${i}" ${cert===String(i)?'selected':''}>${x}</option>`).join('')}</select></div>
+      ${sl.map(x=>{const ok=cert!==undefined&&cert!==''&&+cert>=x.level;return `<div class="dayrow ${ok?'':'no'}"><span class="dchip ${ok?'ok':'warn'}" style="min-width:52px">${hm(x.ms)}</span><div><b>${esc(x.site)}</b><div class="note" style="margin:0">${x.depth} m max · ${CERTS[x.level]}${x.level?'+':''} · ${x.seats} place${x.seats>1?'s':''} left</div></div>${ok?`<button class="btn" type="button" data-dslot="${x.id}">Book</button>`:''}</div>`}).join('')}
+      ${cert===undefined||cert===''?'<p class="note">Choose your certification to see which dives you can join.</p>':''}
+      <button class="btn alt" type="button" data-chr="live">See all</button></div>`;
+    $('dvCert').onchange=e=>{D.owner.cert=e.target.value;save();liveRender(b,view)};
+    $('liveList').querySelectorAll('[data-dslot]').forEach(x=>x.onclick=()=>{const t=sl.find(y=>y.id===x.dataset.dslot);
+      addCase({to:c.name,kind:'Dive: '+t.site+' · '+hm(t.ms),when:'Today '+hm(t.ms)+' (be there 30 min before)',details:'Certified diver: '+CERTS[+D.owner.cert]+' · 1 place'});
+      $('liveList').innerHTML=`<div class="sentok"><div class="big">✓</div><h3>Dive requested</h3><p>${esc(t.site)} at ${hm(t.ms)} with ${esc(c.name)}. The centre confirms and checks your certification on arrival.</p></div><button class="btn alt" type="button" data-chr="live" style="min-height:48px">Back to the map</button>`});
+    return}
   const L2=$('liveList'),s2=list.find(y=>y.x.id===sel);
   if(s2){const x=s2.x;LIVE.m.panTo(boatAt(x));
     L2.innerHTML=`<div class="dcard selboat"><div class="dtop"><span style="font-size:30px">⛵</span><div class="dname" style="cursor:default"><small>${esc(x.type)} · up to ${x.cap} guests</small><b>${esc(x.name)}</b><span>${x.inMin?'Free in '+(x.inMin<60?x.inMin+' min':Math.round(x.inMin/60)+' h'):'Free now'} · pick-up in about <b>${s2.eta} min</b></span></div></div>
@@ -2007,7 +2034,7 @@ function liveRender(b,view){
       <button class="btn coral" type="button" id="lbGo" style="min-height:52px;font-size:17px">Request ${esc(x.name)}</button><button class="btn alt" type="button" data-chr="live">See all boats</button></div>`;
     $('lbGo').onclick=()=>{const p=pickupPt();addCase({to:DEMO_OP,kind:'Charter: '+x.name+' · '+$('lbDur').value,when:'Pick-up in about '+s2.eta+' min',details:$('lbPax').value+' guests · pick-up '+p[0].toFixed(5)+', '+p[1].toFixed(5),gps:p});
       L2.innerHTML=`<div class="sentok"><div class="big">✓</div><h3>${esc(x.name)} requested</h3><p>The skipper confirms in a moment. You get a notification with the pick-up time.</p></div><button class="btn alt" type="button" data-chr="live" style="min-height:48px">Back to the map</button>`}}
-  else L2.innerHTML=`<h3 style="margin:6px 0 0;font-size:17px">${list.length} boat${list.length===1?'':'s'} free ${win?'within '+(win<60?win+' min':win/60+' h'):'now'}</h3>`+list.map(({x,eta})=>`<button class="case" data-chr="lboat:${x.id}"><span class="cst" style="background:${x.inMin?'#d89000':'#2b9a5f'}">${x.inMin?'In '+(x.inMin<60?x.inMin+' min':Math.round(x.inMin/60)+' h'):'Free now'}</span><b>${esc(x.name)}</b><span>${esc(x.type)} · up to ${x.cap} guests</span><small>Pick-up in about ${eta} min</small></button>`).join('')}
+  else L2.innerHTML=`<h3 style="margin:6px 0 0;font-size:17px">${list.length} boat${list.length===1?'':'s'} free ${win?'within '+(win<60?win+' min':win/60+' h'):'now'}</h3>`+list.map(({x,eta})=>`<button class="case" data-chr="lboat:${x.id}"><span class="cst" style="background:${x.inMin?'#d89000':'#2b9a5f'}">${x.inMin?'In '+(x.inMin<60?x.inMin+' min':Math.round(x.inMin/60)+' h'):'Free now'}</span><b>${esc(x.name)}</b><span>${esc(x.type)} · up to ${x.cap} guests</span><small>Pick-up in about ${eta} min</small></button>`).join('')+(dives.length?`<h3 style="margin:10px 0 0;font-size:17px">🤿 Dive centres with last-minute places</h3>`+dives.map(({c,sl})=>`<button class="case" data-chr="ldive:${c.id}"><span class="cst" style="background:#1e63d6">Next dive ${hm(sl[0].ms)}</span><b>${esc(c.name)}</b><span>${sl.map(x=>esc(x.site)).join(' · ')}</span><small>${sl.reduce((a,x)=>a+x.seats,0)} places left today · certified divers</small></button>`).join(''):'')}
 
 // ---- Professional section: a provider sees the requests (cases) sent to it ----
 // For now cases live on this phone: requests sent from "My boat" are filed here under the provider's name.
@@ -2016,7 +2043,7 @@ D.cases=D.cases||[];D.pro=D.pro||{};
 function addCase(c){D.cases.push(Object.assign({id:'c'+Date.now().toString(36),created:Date.now(),status:'new',boat:D.owner.boat||'',model:D.owner.model||'',reg:D.owner.reg||'',owner:D.owner.name||'',phone:D.owner.phone||'',log:[]},c));save();const nc=D.cases[D.cases.length-1];notify('pro',nc,'New request: '+nc.kind+(nc.when?' · '+nc.when:''))}
 const ST={new:['New','#e0402a'],accepted:['Accepted','#1e63d6'],progress:['In progress','#c77a00'],done:['Done','#2b9a5f'],declined:['Declined','#8a8a8a']};
 const NEXT={new:[['accepted','Accept'],['declined','Decline']],accepted:[['progress','Start work']],progress:[['done','Mark done']],done:[],declined:[]};
-function proCompanies(){const m=new Map();Object.entries(PROVIDERS).forEach(([k,l])=>l.forEach(([n])=>{if(!m.has(n))m.set(n,[]);m.get(n).push(CT[k].t)}));m.set(DEMO_OP,['Charter operator (demo)']);HOTELS.forEach(h=>{if(!m.has(h.name))m.set(h.name,[]);m.get(h.name).push('Hotel: stays and mooring')});return [...m.entries()]}
+function proCompanies(){const m=new Map();Object.entries(PROVIDERS).forEach(([k,l])=>l.forEach(([n])=>{if(!m.has(n))m.set(n,[]);m.get(n).push(CT[k].t)}));m.set(DEMO_OP,['Charter operator (demo)']);DIVE.forEach(c=>m.set(c.name,['Dive centre (demo)']));HOTELS.forEach(h=>{if(!m.has(h.name))m.set(h.name,[]);m.get(h.name).push('Hotel: stays and mooring')});return [...m.entries()]}
 function proRender(view){const b=$('proBody'),me=D.pro.company;
   if(!me||view==='setup'){
     b.innerHTML=`<div class="chrhero"><b>Professional space</b><small>Choose your company to see the requests boat owners send you.</small></div>
