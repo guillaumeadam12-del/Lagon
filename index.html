@@ -192,6 +192,9 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .case{position:relative}.ndot{position:absolute;top:12px;right:12px;width:12px;height:12px;border-radius:50%;background:#e0402a}
 .logrow.msg div{display:inline-block;padding:8px 12px;border-radius:14px;background:#f1ede4;margin-top:3px}.logrow.msg small{display:block}.logrow.msg.me{text-align:right}.logrow.msg.me div{background:#d9f2ef}
 #errbar{position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#a61b1b;color:#fff;padding:10px 12px;border-radius:12px;font:600 13px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.dstrip{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}.dchip{display:inline-flex;flex-direction:column;align-items:center;min-width:36px;padding:3px 4px;border-radius:8px;font-weight:800;color:#fff;font-size:14px}.dchip small{font-size:10px;font-weight:600;opacity:.9}
+.dchip.ok{background:#2b9a5f}.dchip.warn{background:#d89000}.dchip.no{background:#c9c3b6}
+.dayrow{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 2px 8px rgba(11,61,74,.08)}.dayrow>div{flex:1}.dayrow .btn{min-height:40px;padding:0 14px}.dayrow.no{opacity:.7}
 </style>
 </head>
 <body>
@@ -1852,7 +1855,8 @@ function chrRender(view){
     return}
   const spots=D.spots.filter(x=>['beach','restaurant','anchorage','other'].includes(x.type)).map(x=>x.name);
   const now=new Date(),pad=n=>String(n).padStart(2,'0'),today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
-  b.innerHTML=`<div class="chrhero"><b>Book a charter</b><small>Tell us what you want, we find you a boat and a skipper. Instant booking with available boats is coming soon.</small></div>
+  if(view==='hotels'||(view&&view.startsWith('hotel:'))||(view&&view.startsWith('hbook:')))return hotelsRender(b,view);
+  b.innerHTML=chrTabs('book')+`<div class="chrhero"><b>Book a charter</b><small>Tell us what you want, we find you a boat and a skipper. Instant booking with available boats is coming soon.</small></div>
   <form id="chrForm" style="display:flex;flex-direction:column;gap:10px">
     <label class="f">What kind of trip?</label>
     <div class="trips">${TRIPS.map(([k,t,d],i)=>`<label class="trip"><input type="radio" name="trip" value="${k}" ${i?'':'checked'}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}</div>
@@ -1899,6 +1903,70 @@ function badges(){const set=(id,n)=>{const t=$(id);if(!t)return;let bd=t.querySe
   set('goSvc',unread('owner').length);set('goPro',D.pro&&D.pro.company?unread('pro',D.pro.company).length:0)}
 function askNotif(){if(!('Notification' in window))return flash('This phone does not support notifications here');Notification.requestPermission().then(p=>{flash(p==='granted'?'Notifications on':'Notifications not allowed');svcRender('menu')})}
 
+// ---- Hotel stays by boat (demo): the owner takes his own boat to a partner hotel, the hotel anchors it ----
+const HOTELS=[
+  {id:'h1',name:'Azuri Resort',area:'Roche Noire, north-east',lat:-20.094479,lng:57.712067,moor:'The hotel boat boy meets you at the lagoon entrance, takes the boat to a mooring buoy and brings you ashore.'},
+  {id:'h2',name:'Zilwa Attitude',area:'Calodyne, north',lat:-20.00304,lng:57.650145,moor:'Anchoring in front of the hotel in the Calodyne lagoon. The beach team takes your lines and watches the boat.'},
+  {id:'h3',name:'Club Med La Pointe aux Canonniers',area:'Pointe aux Canonniers, north-west',lat:-20.005444,lng:57.550668,moor:'Mooring in the hotel lagoon. The nautical centre picks you up from the boat.'}
+];
+const OKWIND=18,OKSWELL=1.5;let HC={};
+function chrTabs(on){return `<div class="seg" style="margin-bottom:4px"><button type="button" data-chr="book" class="${on==='book'?'on':''}">Book a charter</button><button type="button" data-chr="hotels" class="${on==='hotels'?'on':''}">Hotel stays by boat</button></div>`}
+function homePort(){const id=D.owner.home||'xfhwuio';const sp=D.spots.find(x=>x.id===id)||D.spots[0];return {lat:sp.lat,lng:sp.lng,label:sp.name,id:sp.id}}
+function hotelTrip(h){const a=homePort(),k=a.id+'>'+h.id+'>'+D.routes.length+'>'+D.passages.length;if(HC[k])return HC[k];
+  let r=null;try{const L=planTrips(a,{lat:h.lat,lng:h.lng,label:h.name,id:h.id});r={list:L,best:L[0]||null}}catch(e){r={list:[],best:null}}HC[k]=r;return r}
+function dayPlan(h,day){const t=hotelTrip(h),b=t.best;if(!b)return {st:'no',why:'No route drawn to this hotel yet'};
+  let wx=null,st='ok',why=[];
+  if(day.w){wx=day.w;if(wx.wmax>OKWIND+6||(wx.smax!=null&&wx.smax>OKSWELL+1)){st='no';why.push('Too windy: '+Math.round(wx.wmax)+' kn')}
+    else if(wx.wmax>OKWIND||(wx.smax!=null&&wx.smax>OKSWELL)){st='warn';why.push('Fresh: '+Math.round(wx.wmax)+' kn'+(wx.smax!=null?', swell '+wx.smax.toFixed(1)+' m':''))}}
+  else why.push('Weather not loaded');
+  let dep=null;if(live()){for(let ms=Math.max(day.ms+7*3600e3,Math.ceil((Date.now()+30*6e4)/9e5)*9e5);ms<=day.ms+16*3600e3;ms+=15*6e4)if(tidePct(ms)>=b.req&&tidePct(ms+b.cost*6e4)>=b.req){dep=ms;break}
+    if(dep==null){st='no';why.push(day.ms+16*3600e3<Date.now()?'Too late today':'Tide too low in daytime (needs '+b.req+'%)')}}
+  else why.push('Tide not loaded');
+  return {st,why,dep,arr:dep?dep+b.cost*6e4:null}}
+function sevenDays(){const out=[],d0=new Date();d0.setHours(0,0,0,0);let F=null;try{F=FC?fcDays():null}catch(e){}
+  for(let i=0;i<7;i++){const ms=d0.getTime()+i*864e5,w=F&&F.find(x=>Math.abs(x.ms-ms)<6*3600e3);out.push({ms,w})}return out}
+const dname=ms=>{const d=new Date(ms),t=new Date();t.setHours(0,0,0,0);const i=Math.round((ms-t)/864e5);return i===0?'Today':i===1?'Tomorrow':d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric'})};
+const ICO={ok:'✓',warn:'⚠',no:'✗'};
+function hotelsRender(b,view){
+  if(!FC&&!window._fcAsked){window._fcAsked=1;loadForecast().then(()=>{HC={};if(!$('chr').hidden)hotelsRender($('chrBody'),view)}).catch(()=>{})}
+  const days=sevenDays(),home=homePort();
+  if(view.startsWith('hbook:'))return hotelBook(b,view.slice(6));
+  if(view.startsWith('hotel:'))return hotelDetail(b,HOTELS.find(h=>h.id===view.slice(6)),days);
+  const sugg=[];HOTELS.forEach(h=>days.forEach(d=>{const p=dayPlan(h,d);if(p.st==='ok')sugg.push({h,d,p})}));
+  b.innerHTML=chrTabs('hotels')+`<div class="chrhero"><b>Hotel stays by boat</b><small>Go to a partner hotel with your own boat. The hotel takes care of anchoring it while you stay. The trip is planned with your routes, the tide and the weather.</small></div>
+  <div><label class="f" for="hHome">My boat leaves from</label><select id="hHome">${D.spots.map(sp=>`<option value="${sp.id}" ${sp.id===home.id?'selected':''}>${esc(sp.name)}</option>`).join('')}</select></div>
+  <h3 style="margin:8px 0 0;font-size:17px">Suggested in the coming days</h3>
+  ${sugg.length?sugg.slice(0,3).map(x=>`<button class="case" data-chr="hotel:${x.h.id}"><span class="cst" style="background:#2b9a5f">${dname(x.d.ms)}</span><b>${esc(x.h.name)}</b><span>Leave ${x.p.dep?hm(x.p.dep):'—'} · ${fmtMin(hotelTrip(x.h).best.cost)} by boat${x.d.w?' · wind '+Math.round(x.d.w.wmax)+' kn':''}</span></button>`).join('')
+    :`<p class="note">${FC&&live()?'No good day in the next 7 days with the routes drawn so far.':'Loading weather and tide… suggestions appear once they are in.'}</p>`}
+  <h3 style="margin:8px 0 0;font-size:17px">Partner hotels <small class="note">(demo)</small></h3>
+  ${HOTELS.map(h=>{const t=hotelTrip(h);return `<button class="case" data-chr="hotel:${h.id}"><b>${esc(h.name)}</b><span>${esc(h.area)}</span><small>${t.best?fmtMin(t.best.cost)+' from '+esc(home.label)+(t.best.req?' · needs '+t.best.req+'% tide':''):'No route drawn from '+esc(home.label)+' yet'}</small>
+    <div class="dstrip">${days.map(d=>{const p=dayPlan(h,d);return `<span class="dchip ${p.st}"><small>${dname(d.ms).slice(0,3)}</small>${ICO[p.st]}</span>`}).join('')}</div></button>`}).join('')}
+  <p class="note">Demo: these hotels are not partners yet. ✓ good day · ⚠ fresh conditions · ✗ not advised (wind, swell or tide).</p>`;
+  $('hHome').onchange=e=>{D.owner.home=e.target.value;save();HC={};hotelsRender(b,'hotels')}}
+function hotelDetail(b,h,days){if(!h)return hotelsRender(b,'hotels');const t=hotelTrip(h),home=homePort();
+  b.innerHTML=`<button class="btn alt" type="button" data-chr="hotels" style="align-self:flex-start">‹ Hotels</button>
+  <div class="chrhero"><b>${esc(h.name)}</b><small>${esc(h.area)}</small></div>
+  <div class="dcard"><small class="note">Your boat on arrival</small><div>${esc(h.moor)}</div></div>
+  <div class="dcard"><small class="note">Trip from ${esc(home.label)}</small>${t.best?`<b>${fmtMin(t.best.cost)} · ${(t.best.len/1852).toFixed(1)} NM</b><div style="font-size:14px">${t.best.legs.filter(l=>l.kind!=='hop').map(l=>esc(l.name)).join(' → ')}</div>${t.best.req?`<div class="note">Needs ${t.best.req}% tide or more</div>`:''}${t.best.warn.slice(0,3).map(w=>`<div class="iss" style="color:#8a4b00"><b>•</b>${esc(w)}</div>`).join('')}
+    <button class="btn alt" type="button" id="hMap">Show the trip on the map</button>`:'<div class="note">No route connects your departure point to this hotel yet. Draw one in developer mode.</div>'}</div>
+  <h3 style="margin:6px 0 0;font-size:17px">Next 7 days</h3>
+  ${days.map(d=>{const p=dayPlan(h,d);return `<div class="dayrow ${p.st}"><span class="dchip ${p.st}">${ICO[p.st]}</span><div><b>${dname(d.ms)}</b>${p.dep?` · leave <b>${hm(p.dep)}</b>, arrive ${hm(p.arr)}`:''}<div class="note" style="margin:0">${d.w?'Wind '+Math.round(d.w.wmin)+'–'+Math.round(d.w.wmax)+' kn'+(d.w.smax!=null?' · swell '+d.w.smax.toFixed(1)+' m':''):''}${p.why.length?' · '+esc(p.why.join(' · ')):''}</div></div>${p.st!=='no'?`<button class="btn" type="button" data-chr="hbook:${h.id}|${d.ms}">Book</button>`:''}</div>`}).join('')}`;
+  if($('hMap'))$('hMap').onclick=()=>{TRIP={a:home,b:{lat:h.lat,lng:h.lng,label:h.name,id:h.id},results:t.list,sel:0};showNav();setTimeout(()=>ACTIONS.tripShow(0),300)}}
+function hotelBook(b,arg){const [hid,ms]=arg.split('|'),h=HOTELS.find(x=>x.id===hid),day=+ms,p=dayPlan(h,{ms:day,w:(sevenDays().find(d=>d.ms===day)||{}).w}),o=D.owner;
+  const iso=new Date(day);const ds=iso.getFullYear()+'-'+String(iso.getMonth()+1).padStart(2,'0')+'-'+String(iso.getDate()).padStart(2,'0');
+  b.innerHTML=`<button class="btn alt" type="button" data-chr="hotel:${h.id}" style="align-self:flex-start">‹ ${esc(h.name)}</button><h3 style="margin:0;font-size:22px">Stay + mooring</h3>
+  <form id="hbForm" style="display:flex;flex-direction:column;gap:10px">
+    <div class="grid2">${field('hbDate','Arrival day','date',ds)}${field('hbTime','Arrival by boat','time',p.arr?hm(p.arr):'11:00')}</div>
+    <div class="grid2">${field('hbN','Nights','number','1')}${field('hbG','Guests','number','2')}</div>
+    ${field('hbBoat','Boat','text',[o.boat,o.model,o.len?o.len+' m':''].filter(x=>x).join(' · '),'Boat name, model, length')}
+    ${field('hbNote','Note for the hotel','text','','e.g. late check-out, dinner booking')}
+    <div class="grid2">${field('hbName','Your name','text',o.name)}${field('hbPh','Phone','tel',o.phone)}</div>
+    <button class="btn coral" type="submit" style="min-height:52px;font-size:17px">Send booking request</button></form>`;
+  $('hbForm').onsubmit=e=>{e.preventDefault();const g=id=>$(id).value.trim();Object.assign(o,{name:g('hbName'),phone:g('hbPh')});
+    addCase({to:h.name,kind:'Stay + mooring',when:g('hbDate')+' arriving by boat '+g('hbTime'),details:g('hbN')+' night(s) · '+g('hbG')+' guests · '+g('hbBoat')+(g('hbNote')?' · '+g('hbNote'):'')});
+    b.innerHTML=`<div class="sentok"><div class="big">✓</div><h3>Request sent to ${esc(h.name)}</h3><p>The hotel confirms the room and your mooring in its <b>Professional</b> space. You get a notification when it answers.</p></div>
+    <button class="btn alt" type="button" data-chr="hotels" style="min-height:48px">Back to hotels</button>`}}
+
 // ---- Professional section: a provider sees the requests (cases) sent to it ----
 // For now cases live on this phone: requests sent from "My boat" are filed here under the provider's name.
 // With the online database, each provider will receive them on their own phone.
@@ -1906,7 +1974,7 @@ D.cases=D.cases||[];D.pro=D.pro||{};
 function addCase(c){D.cases.push(Object.assign({id:'c'+Date.now().toString(36),created:Date.now(),status:'new',boat:D.owner.boat||'',model:D.owner.model||'',reg:D.owner.reg||'',owner:D.owner.name||'',phone:D.owner.phone||'',log:[]},c));save();const nc=D.cases[D.cases.length-1];notify('pro',nc,'New request: '+nc.kind+(nc.when?' · '+nc.when:''))}
 const ST={new:['New','#e0402a'],accepted:['Accepted','#1e63d6'],progress:['In progress','#c77a00'],done:['Done','#2b9a5f'],declined:['Declined','#8a8a8a']};
 const NEXT={new:[['accepted','Accept'],['declined','Decline']],accepted:[['progress','Start work']],progress:[['done','Mark done']],done:[],declined:[]};
-function proCompanies(){const m=new Map();Object.entries(PROVIDERS).forEach(([k,l])=>l.forEach(([n])=>{if(!m.has(n))m.set(n,[]);m.get(n).push(CT[k].t)}));return [...m.entries()]}
+function proCompanies(){const m=new Map();Object.entries(PROVIDERS).forEach(([k,l])=>l.forEach(([n])=>{if(!m.has(n))m.set(n,[]);m.get(n).push(CT[k].t)}));HOTELS.forEach(h=>{if(!m.has(h.name))m.set(h.name,[]);m.get(h.name).push('Hotel: stays and mooring')});return [...m.entries()]}
 function proRender(view){const b=$('proBody'),me=D.pro.company;
   if(!me||view==='setup'){
     b.innerHTML=`<div class="chrhero"><b>Professional space</b><small>Choose your company to see the requests boat owners send you.</small></div>
