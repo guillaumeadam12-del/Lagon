@@ -195,6 +195,11 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .dstrip{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}.dchip{display:inline-flex;flex-direction:column;align-items:center;min-width:36px;padding:3px 4px;border-radius:8px;font-weight:800;color:#fff;font-size:14px}.dchip small{font-size:10px;font-weight:600;opacity:.9}
 .dchip.ok{background:#2b9a5f}.dchip.warn{background:#d89000}.dchip.no{background:#c9c3b6}
 .dayrow{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 2px 8px rgba(11,61,74,.08)}.dayrow>div{flex:1}.dayrow .btn{min-height:40px;padding:0 14px}.dayrow.no{opacity:.7}
+.livemap{position:relative;border-radius:16px;overflow:hidden;box-shadow:0 2px 10px rgba(11,61,74,.15)}#chrMap{height:46vh;min-height:280px}
+.lwin{position:absolute;top:8px;left:8px;right:8px;z-index:500;display:flex;gap:6px}.lwin button{flex:1;min-height:38px;border-radius:999px;border:0;background:rgba(255,255,255,.92);font:inherit;font-weight:700;box-shadow:0 1px 6px rgba(0,0,0,.2)}.lwin button.on{background:#0b3d4a;color:#fff}
+.lboat{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);position:relative;font-size:16px;transition:transform .2s}.lboat.free{background:#2b9a5f}.lboat.soon{background:#d89000}.lboat.sel{transform:scale(1.35);border-color:#ff6b4a}
+.lboat i{position:absolute;bottom:-9px;right:-12px;background:#0b3d4a;color:#fff;font:700 10px system-ui;font-style:normal;border-radius:8px;padding:1px 4px}
+.selboat .btn{min-height:46px}
 </style>
 </head>
 <body>
@@ -1672,13 +1677,13 @@ if(D.passages.some(p=>p.exitAlert))setTimeout(()=>loadWx(),1500);
 // Where service requests are sent. Fill in the WhatsApp number (international format, digits only, e.g. 2305xxxxxxx).
 const SERVICE_WHATSAPP='';
 const SERVICE_NAME='Imersea service';
-function showHome(){try{badges()}catch(e){}$('pro').hidden=true;$('home').hidden=false;$('svc').hidden=true;$('chr').hidden=true;$('homeTide').textContent='Tide now '+tidePct()+'%'+(live()?(rising()?' · rising':' · falling'):'')}
+function showHome(){try{liveStop()}catch(e){}try{badges()}catch(e){}$('pro').hidden=true;$('home').hidden=false;$('svc').hidden=true;$('chr').hidden=true;$('homeTide').textContent='Tide now '+tidePct()+'%'+(live()?(rising()?' · rising':' · falling'):'')}
 function showNav(){$('pro').hidden=true;$('home').hidden=true;$('svc').hidden=true;$('chr').hidden=true;setTimeout(()=>map.invalidateSize(),50);navWarn()}
 function showSvc(view){$('pro').hidden=true;$('home').hidden=true;$('chr').hidden=true;$('svc').hidden=false;$('svc').scrollTop=0;svcRender(view||'menu')}
 function showChr(view){$('pro').hidden=true;$('home').hidden=true;$('svc').hidden=true;$('chr').hidden=false;$('chr').scrollTop=0;chrRender(view||'book')}
 function showPro(){['home','svc','chr'].forEach(x=>$(x).hidden=true);$('pro').hidden=false;$('pro').scrollTop=0;proRender()}
 $('goPro').onclick=showPro;
-$('goChr').onclick=()=>showChr('book');
+$('goChr').onclick=()=>showChr('live');
 $('goNav').onclick=showNav;$('goSvc').onclick=()=>showSvc('menu');$('homeBtn').onclick=showHome;
 const REQ={
   tech:{t:'Ask for technical intervention',c:'#ff6b4a',ic:'<path d="M14.7 6.3a4 4 0 00-5.4 5.1L3 17.7 6.3 21l6.3-6.3a4 4 0 005.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',sub:'Breakdown, repair, maintenance'},
@@ -1855,6 +1860,8 @@ function chrRender(view){
     return}
   const spots=D.spots.filter(x=>['beach','restaurant','anchorage','other'].includes(x.type)).map(x=>x.name);
   const now=new Date(),pad=n=>String(n).padStart(2,'0'),today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+  if(view!=='live'&&!(view&&view.startsWith('lboat:')))liveStop();
+  if(view==='live'||(view&&view.startsWith('lboat:')))return liveRender(b,view);
   if(view==='hotels'||(view&&view.startsWith('hotel:'))||(view&&view.startsWith('hbook:')))return hotelsRender(b,view);
   b.innerHTML=chrTabs('book')+`<div class="chrhero"><b>Book a charter</b><small>Tell us what you want, we find you a boat and a skipper. Instant booking with available boats is coming soon.</small></div>
   <form id="chrForm" style="display:flex;flex-direction:column;gap:10px">
@@ -1910,7 +1917,7 @@ const HOTELS=[
   {id:'h3',name:'Club Med La Pointe aux Canonniers',area:'Pointe aux Canonniers, north-west',lat:-20.005444,lng:57.550668,moor:'Mooring in the hotel lagoon. The nautical centre picks you up from the boat.'}
 ];
 const OKWIND=18,OKSWELL=1.5;let HC={};
-function chrTabs(on){return `<div class="seg" style="margin-bottom:4px"><button type="button" data-chr="book" class="${on==='book'?'on':''}">Book a charter</button><button type="button" data-chr="hotels" class="${on==='hotels'?'on':''}">Hotel stays by boat</button></div>`}
+function chrTabs(on){return `<div class="seg" style="margin-bottom:4px">${[['live','Boats now'],['book','Request'],['hotels','Hotel stays']].map(([k,l])=>`<button type="button" data-chr="${k}" class="${on===k?'on':''}">${l}</button>`).join('')}</div>`}
 function homePort(){const id=D.owner.home||'xfhwuio';const sp=D.spots.find(x=>x.id===id)||D.spots[0];return {lat:sp.lat,lng:sp.lng,label:sp.name,id:sp.id}}
 function hotelTrip(h){const a=homePort(),k=a.id+'>'+h.id+'>'+D.routes.length+'>'+D.passages.length;if(HC[k])return HC[k];
   let r=null;try{const L=planTrips(a,{lat:h.lat,lng:h.lng,label:h.name,id:h.id});r={list:L,best:L[0]||null}}catch(e){r={list:[],best:null}}HC[k]=r;return r}
@@ -1967,6 +1974,41 @@ function hotelBook(b,arg){const [hid,ms]=arg.split('|'),h=HOTELS.find(x=>x.id===
     b.innerHTML=`<div class="sentok"><div class="big">✓</div><h3>Request sent to ${esc(h.name)}</h3><p>The hotel confirms the room and your mooring in its <b>Professional</b> space. You get a notification when it answers.</p></div>
     <button class="btn alt" type="button" data-chr="hotels" style="min-height:48px">Back to hotels</button>`}}
 
+// ---- Charter "Boats now" (demo): an Uber-like map of charter boats free now and in the next hours ----
+const DEMO_OP='Demo Charters';
+const FLEET=[['Lagoon Explorer','Speed boat',8,0],['Blue Marlin','Speed boat',6,0],['Coco Cat','Catamaran',20,30],['Ti Pirog','Pirogue / traditional',6,45],['Sunset Dream','Catamaran',30,60],['Glass Bottom 1','Glass bottom',12,90],['Rapido','Speed boat',10,120],['Dodo Cruiser','Catamaran',25,180],['Ile Plate Express','Speed boat',8,0],['Kalodyne Taxi','Speed boat',6,150]];
+let LIVE=null;
+function liveStop(){if(LIVE){clearInterval(LIVE.t);try{LIVE.m.remove()}catch(e){}LIVE=null}}
+function fleetInit(){if(window._fleet)return window._fleet;const R=D.routes.filter(r=>r.variants[0]&&r.variants[0].points.length>4);let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
+  window._fleet=FLEET.map(([name,type,cap,inMin],i)=>{const r=R[Math.floor(rnd()*R.length)],pts=r.variants[0].points;return {id:'b'+i,name,type,cap,inMin,pts,pos:rnd()*(pts.length-1),dir:rnd()<.5?1:-1,kn:type==='Catamaran'?8:type.startsWith('Pirogue')?6:type==='Glass bottom'?5:18}});return window._fleet}
+function boatAt(b){const i=Math.floor(b.pos),f=b.pos-i,a=b.pts[i],c=b.pts[Math.min(i+1,b.pts.length-1)];return [a[0]+(c[0]-a[0])*f,a[1]+(c[1]-a[1])*f]}
+function pickupPt(){return me?me.slice():[ (D.spots.find(x=>x.id===(D.owner.home||'xfhwuio'))||D.spots[0]).lat,(D.spots.find(x=>x.id===(D.owner.home||'xfhwuio'))||D.spots[0]).lng]}
+function etaMin(b){const p=pickupPt(),q=boatAt(b),d=map.distance(p,q);return Math.max(b.inMin,Math.round(d/1852/b.kn*60))+5}
+function boatIcon(b,sel){const free=b.inMin===0;return L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="lboat ${free?'free':'soon'} ${sel?'sel':''}"><span>⛵</span>${free?'':`<i>${b.inMin<60?b.inMin+'′':Math.round(b.inMin/60)+'h'}</i>`}</div>`})}
+function liveRender(b,view){
+  const F=fleetInit(),win=D.charterWin||60,sel=view&&view.startsWith('lboat:')?view.slice(6):(LIVE&&LIVE.sel)||null;
+  const list=F.filter(x=>x.inMin<=win).map(x=>({x,eta:etaMin(x)})).sort((a,c)=>a.eta-c.eta);
+  if(!LIVE||!document.getElementById('chrMap')){liveStop();
+    b.innerHTML=chrTabs('live')+`<div class="livemap"><div id="chrMap"></div><div class="lwin">${[[0,'Now'],[60,'1 h'],[120,'2 h'],[240,'4 h']].map(([m,l])=>`<button type="button" data-win="${m}" class="${win===m?'on':''}">${l}</button>`).join('')}</div></div>
+      <div id="liveList"></div><p class="note">Demo: boats, positions and operators are simulated. Pick-up is ${me?'your GPS position':'your home port ('+esc(homePort().label)+')'}.</p>`;
+    const m=L.map('chrMap',{zoomControl:false,attributionControl:false}).setView(pickupPt(),13);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18}).addTo(m);
+    L.circleMarker(pickupPt(),{radius:9,color:'#fff',weight:3,fillColor:'#1e63d6',fillOpacity:1}).addTo(m).bindTooltip(me?'You':'Pick-up',{permanent:true,direction:'top',offset:[0,-8]});
+    LIVE={m,mk:{},sel:null,t:setInterval(()=>{F.forEach(x=>{x.pos+=x.dir*0.12*(x.kn/10);if(x.pos<=0||x.pos>=x.pts.length-1){x.dir*=-1;x.pos=Math.max(0,Math.min(x.pts.length-1,x.pos))}if(LIVE.mk[x.id])LIVE.mk[x.id].setLatLng(boatAt(x))})},1000)};
+    b.querySelector('.lwin').onclick=e=>{const w=e.target.closest('[data-win]');if(!w)return;D.charterWin=+w.dataset.win;save();b.querySelectorAll('.lwin button').forEach(y=>y.classList.toggle('on',y===w));liveRender(b,'live')};
+    setTimeout(()=>m.invalidateSize(),100)}
+  LIVE.sel=sel;
+  Object.values(LIVE.mk).forEach(k=>k.remove());LIVE.mk={};
+  list.forEach(({x})=>{LIVE.mk[x.id]=L.marker(boatAt(x),{icon:boatIcon(x,x.id===sel),zIndexOffset:x.id===sel?1000:0}).addTo(LIVE.m).on('click',()=>liveRender(b,'lboat:'+x.id))});
+  const L2=$('liveList'),s2=list.find(y=>y.x.id===sel);
+  if(s2){const x=s2.x;LIVE.m.panTo(boatAt(x));
+    L2.innerHTML=`<div class="dcard selboat"><div class="dtop"><span style="font-size:30px">⛵</span><div class="dname" style="cursor:default"><small>${esc(x.type)} · up to ${x.cap} guests</small><b>${esc(x.name)}</b><span>${x.inMin?'Free in '+(x.inMin<60?x.inMin+' min':Math.round(x.inMin/60)+' h'):'Free now'} · pick-up in about <b>${s2.eta} min</b></span></div></div>
+      <div class="grid2">${field('lbPax','Guests','number','2')}${svcSelect('lbDur','For',['1 hour','2 hours','Half day','Full day','Sunset'])}</div>
+      <button class="btn coral" type="button" id="lbGo" style="min-height:52px;font-size:17px">Request ${esc(x.name)}</button><button class="btn alt" type="button" data-chr="live">See all boats</button></div>`;
+    $('lbGo').onclick=()=>{const p=pickupPt();addCase({to:DEMO_OP,kind:'Charter: '+x.name+' · '+$('lbDur').value,when:'Pick-up in about '+s2.eta+' min',details:$('lbPax').value+' guests · pick-up '+p[0].toFixed(5)+', '+p[1].toFixed(5),gps:p});
+      L2.innerHTML=`<div class="sentok"><div class="big">✓</div><h3>${esc(x.name)} requested</h3><p>The skipper confirms in a moment. You get a notification with the pick-up time.</p></div><button class="btn alt" type="button" data-chr="live" style="min-height:48px">Back to the map</button>`}}
+  else L2.innerHTML=`<h3 style="margin:6px 0 0;font-size:17px">${list.length} boat${list.length===1?'':'s'} free ${win?'within '+(win<60?win+' min':win/60+' h'):'now'}</h3>`+list.map(({x,eta})=>`<button class="case" data-chr="lboat:${x.id}"><span class="cst" style="background:${x.inMin?'#d89000':'#2b9a5f'}">${x.inMin?'In '+(x.inMin<60?x.inMin+' min':Math.round(x.inMin/60)+' h'):'Free now'}</span><b>${esc(x.name)}</b><span>${esc(x.type)} · up to ${x.cap} guests</span><small>Pick-up in about ${eta} min</small></button>`).join('')}
+
 // ---- Professional section: a provider sees the requests (cases) sent to it ----
 // For now cases live on this phone: requests sent from "My boat" are filed here under the provider's name.
 // With the online database, each provider will receive them on their own phone.
@@ -1974,7 +2016,7 @@ D.cases=D.cases||[];D.pro=D.pro||{};
 function addCase(c){D.cases.push(Object.assign({id:'c'+Date.now().toString(36),created:Date.now(),status:'new',boat:D.owner.boat||'',model:D.owner.model||'',reg:D.owner.reg||'',owner:D.owner.name||'',phone:D.owner.phone||'',log:[]},c));save();const nc=D.cases[D.cases.length-1];notify('pro',nc,'New request: '+nc.kind+(nc.when?' · '+nc.when:''))}
 const ST={new:['New','#e0402a'],accepted:['Accepted','#1e63d6'],progress:['In progress','#c77a00'],done:['Done','#2b9a5f'],declined:['Declined','#8a8a8a']};
 const NEXT={new:[['accepted','Accept'],['declined','Decline']],accepted:[['progress','Start work']],progress:[['done','Mark done']],done:[],declined:[]};
-function proCompanies(){const m=new Map();Object.entries(PROVIDERS).forEach(([k,l])=>l.forEach(([n])=>{if(!m.has(n))m.set(n,[]);m.get(n).push(CT[k].t)}));HOTELS.forEach(h=>{if(!m.has(h.name))m.set(h.name,[]);m.get(h.name).push('Hotel: stays and mooring')});return [...m.entries()]}
+function proCompanies(){const m=new Map();Object.entries(PROVIDERS).forEach(([k,l])=>l.forEach(([n])=>{if(!m.has(n))m.set(n,[]);m.get(n).push(CT[k].t)}));m.set(DEMO_OP,['Charter operator (demo)']);HOTELS.forEach(h=>{if(!m.has(h.name))m.set(h.name,[]);m.get(h.name).push('Hotel: stays and mooring')});return [...m.entries()]}
 function proRender(view){const b=$('proBody'),me=D.pro.company;
   if(!me||view==='setup'){
     b.innerHTML=`<div class="chrhero"><b>Professional space</b><small>Choose your company to see the requests boat owners send you.</small></div>
