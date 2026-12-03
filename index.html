@@ -184,6 +184,7 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .dname em{font-style:normal;font-size:13px;font-weight:700;margin-top:2px}.dname em.ok{color:#2b9a5f}.dname em.warn{color:#c77a00}.dname em.bad{color:#e0402a}
 .dcall{width:44px;height:44px;border-radius:50%;background:#f1ede4;display:grid;place-items:center;text-decoration:none;font-size:20px}
 .bmacts{display:flex;gap:8px;flex-wrap:wrap}.bmacts button{flex:1 1 40%;min-height:48px;border-radius:12px;border:2px solid #e6e0d4;background:#faf8f3;font:inherit;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
+.wgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wst{background:#f6f2ea;border-radius:12px;padding:8px 10px;border-left:5px solid #2b9a5f}.wst.warn{border-color:#e0a030}.wst.bad{border-color:#d93636;background:#fdecea}.wst small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;opacity:.65;font-weight:700}.wst b{display:block;font-size:17px}.wst span{font-size:12.5px;color:var(--muted)}.demo{background:#e0a030;color:#fff;border-radius:6px;padding:1px 6px;font-size:10px;margin-left:6px;vertical-align:2px}.wev{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #eee;font-size:14px}.wev i{font-style:normal;font-size:18px}.wev small{color:var(--muted);white-space:nowrap}
 .dsec{font-size:12px;text-transform:uppercase;letter-spacing:.05em;opacity:.65;font-weight:700}
 .bmacts.adm .admbtn{flex:1 1 40%;min-height:70px;justify-content:flex-start;text-align:left;gap:8px;padding:8px}.admbtn .ti{width:36px;height:36px;flex:none;border-radius:10px}.admbtn .ti svg{width:20px;height:20px}.admbtn>span:last-child{display:flex;flex-direction:column;font-weight:600}.admbtn small{opacity:.7;font-weight:500;font-size:12px}.admbtn em{font-style:normal;font-size:12px;font-weight:700}.admbtn em.ok{color:#2b9a5f}.admbtn em.warn{color:#c77a00}.admbtn em.bad{color:#e0402a}
 .plist{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pick{min-height:56px;border-radius:12px;border:2px solid #e6e0d4;background:#fff;font:inherit;text-align:left;padding:8px 10px;display:flex;flex-direction:column;justify-content:center}.pick small{opacity:.65;font-size:12px}.pick.on{border-color:#14808f;background:#e8f6f6}
@@ -1929,7 +1930,7 @@ function dashHtml(){const o=D.owner,C=D.contacts;
   const admin=`<div class="dcard"><div class="dsec">Admin</div><div class="bmacts adm">${adm}</div></div>`;
   const bm=C.bm||{},dl=C.dealer||{};
   const dflag=dl.nextDate?(()=>{const d=daysTo(dl.nextDate);return d<0?'<em class="bad">Service overdue</em>':d<=30?`<em class="warn">Service in ${d} d</em>`:`<em class="ok">Service ${new Date(dl.nextDate).toLocaleDateString('en-GB')}</em>`})():'';
-  return boat+'<div class="dgrid">'+admin
+  return boat+watchCardHtml()+'<div class="dgrid">'+admin
     +card('bm','Boat carer',esc(bm.where||''),'',`<div class="bmacts">${Object.entries(BM_ACT).map(([a,[l,i]])=>`<button data-need="bm" data-svc="bm:${a}"><span>${i}</span>${l}</button>`).join('')}</div>`+caseBox('bm'),calls(bm))
     +card('dealer','Engine dealer',dl.nextHours?'Next service at '+esc(dl.nextHours)+' h':'',dflag,`<div class="bmacts"><button data-need="dealer" data-dash="dealer"><span>🔧</span>New case</button></div>`+caseBox('dealer'),calls(dl))
     +card('prov','Boat service','','',`<div class="bmacts"><button data-need="prov" data-dash="prov"><span>🛠</span>New case</button></div>`+caseBox('prov'),calls(C.prov))
@@ -1965,7 +1966,7 @@ function logRow(l,side){const who=l.by==='owner'?'Owner':l.by==='pro'||!l.by?'Pr
   return `<div class="logrow ${l.x.startsWith('Status:')?'':'msg '+(mine?'me':'them')}"><small>${tfmt(l.t)}${who&&!l.x.startsWith('Status:')?' · '+who:''}</small><div>${esc(l.x)}</div></div>`}
 function ownerNotifHtml(){const u=unread('owner').slice().reverse();
   const ask='Notification' in window&&Notification.permission==='default'?`<button class="btn alt" type="button" id="nAsk" style="min-height:44px">🔔 Turn on notifications</button>`:'';
-  return (u.length?`<div class="nlist"><div class="dsec">🔔 ${u.length} new message${u.length>1?'s':''}</div>${u.slice(0,5).map(n=>`<button class="ncard" data-svc="case:${n.case}"><b>${esc(n.from)}</b><span>${esc(n.text)}</span><small>${tfmt(n.t)}</small></button>`).join('')}</div>`:'')+ask}
+  return (u.length?`<div class="nlist"><div class="dsec">🔔 ${u.length} new message${u.length>1?'s':''}</div>${u.slice(0,5).map(n=>`<button class="ncard" data-svc="${n.view||'case:'+n.case}"><b>${esc(n.from)}</b><span>${esc(n.text)}</span><small>${tfmt(n.t)}</small></button>`).join('')}</div>`:'')+ask}
 function ownerCasesHtml(){const l=D.cases.filter(c=>!String(c.id).startsWith('d')).sort((a,b)=>b.created-a.created).slice(0,8);if(!l.length)return '';
   return '<h3 style="margin:14px 0 0;font-size:17px">My requests</h3>'+l.map(c=>`<button class="case" data-svc="case:${c.id}">${unread('owner').some(n=>n.case===c.id)?'<i class="ndot"></i>':''}<span class="cst" style="background:${ST[c.status][1]}">${ST[c.status][0]}</span><b>${esc(c.kind)}</b><span>${esc(c.to)}</span><small>sent ${tfmt(c.created)}</small></button>`).join('')}
 function ownerCase(b,c){if(!c)return svcRender('menu');markRead('owner',c.id);
@@ -1988,11 +1989,13 @@ function bmAction(b,a){const c=D.contacts.bm||{},o=D.owner,[l]=BM_ACT[a];
 function svcRender(view){
   const b=$('svcBody'),o=D.owner;
   if(view==='menu'){svcTarget=null;svcTargetName=null;svcTargetKey=null;
+    setTimeout(watchMini,0);
     b.innerHTML=ownerNotifHtml()+dashHtml()+'<h3 style="margin:14px 0 0;font-size:17px">Other requests</h3>'+Object.entries(REQ).map(([k,r])=>`<button class="tile" data-req="${k}"><span class="ti" style="background:${r.c}"><svg viewBox="0 0 24 24">${r.ic}</svg></span><span><b>${r.t}</b><small>${r.sub}</small></span><span class="arr">›</span></button>`).join('')
       +ownerCasesHtml()+(D.requests.length?'<h3 style="margin:10px 0 0;font-size:17px">Other requests sent</h3>'+D.requests.slice(-6).reverse().map(q=>`<div class="reqrow"><b>${esc(REQ[q.type].t)}</b><div class="note" style="margin:2px 0 0">${esc(q.date)} · ${esc(q.summary)}</div></div>`).join(''):'');
     return;
   }
   if(view==='boat')return boatEdit(b);
+  if(view==='watch')return watchView(b);
   if(view.startsWith('case:'))return ownerCase(b,D.cases.find(c=>c.id===view.slice(5)));
   if(view.startsWith('ct:'))return contactEdit(b,view.slice(3));
   if(view.startsWith('bm:'))return bmAction(b,view.slice(3));
@@ -2038,6 +2041,7 @@ $('svc').addEventListener('click',e=>{
   if(e.target.closest('[data-back-svc]'))return svcRender('menu');
   const nd=e.target.closest('[data-need]');if(nd&&!(D.contacts[nd.dataset.need]||{}).name){flash('Choose your '+CT[nd.dataset.need].t.toLowerCase()+' first');return svcRender('ct:'+nd.dataset.need)}
   if(e.target.closest('#nAsk'))return askNotif();
+  const ws=e.target.closest('[data-wsim]');if(ws){watchSim(ws.dataset.wsim);flash(ws.dataset.wsim==='reset'?'Back to normal':'Test alarm sent');return svcRender(ws.dataset.wsim==='reset'?'watch':'menu')}
   const sv=e.target.closest('[data-svc]');if(sv)return svcRender(sv.dataset.svc);
   const da=e.target.closest('[data-dash]');if(da){const k={engine:'dealer',repair:'prov'}[da.dataset.dash]||da.dataset.dash;svcTargetKey=k;svcTarget=waNum((D.contacts[k]||{}).phone)||'';svcTargetName=(D.contacts[k]||{}).name;svcRender('tech');
     if($('qCat'))$('qCat').value=k==='dealer'?'Engine':k==='elec'?'Electrical / batteries':$('qCat').value;const h=document.querySelector('#svcBody h3');if(h)h.textContent='New case · '+(D.contacts[k].name||'');return}
@@ -2308,6 +2312,66 @@ function charterPro(b,view){const o=opInit(),tab=D.pro.ctab||'today',mine=D.case
 // For now cases live on this phone: requests sent from "My boat" are filed here under the provider's name.
 // With the online database, each provider will receive them on their own phone.
 D.cases=D.cases||[];D.pro=D.pro||{};
+// ---- Boat watch (demo): what a Teltonika FMC230 on the boat would send through a Traccar server ----
+// Real version: tracker inputs = bilge pump 1 & 2 (digital), battery (analog), GPS. The server sends the same events this demo makes up.
+function watchData(){if(!D.watch){const g=homeSpot()||{lat:-20.0051,lng:57.5749};const now=Date.now(),ev=[];
+    [[-47,32],[-41,28],[-35,35],[-29,30],[-23,27],[-17,33],[-11,29],[-5.5,31],[-2,34]].forEach(([h,d])=>ev.push({t:now+h*36e5,k:'pump',dur:d}));
+    ev.push({t:now-26*36e5,k:'trip',text:'Trip: 2 h 10, 14.2 NM, back at the mooring'});
+    D.watch={mooring:[g.lat,g.lng],radius:80,maxRuns:8,maxRun:60,battMin:12,night:[20,6],autoCase:true,events:ev,sim:null}}
+  return D.watch}
+function watchState(){const W=watchData(),now=Date.now(),s=W.sim||{};const sw=Math.sin(now/7e5)*25,sw2=Math.cos(now/9e5)*18; // swinging on the mooring
+  const pos=s.pos||[W.mooring[0]+sw2/111000,W.mooring[1]+sw/104000],dist=map.distance(pos,W.mooring),batt=s.batt??+(12.62+Math.sin(now/5e6)*.06).toFixed(2);
+  const runs=W.events.filter(e=>e.k==='pump'&&e.t>now-864e5),last=W.events.filter(e=>e.k==='pump').sort((a,b)=>b.t-a.t)[0];
+  const pumpBad=runs.length>W.maxRuns||(last&&last.dur>W.maxRun&&now-last.t<36e5),pumpWarn=runs.length>W.maxRuns*.7;
+  return{W,pos,dist,batt,runs,last,pumpBad,pumpWarn,away:dist>W.radius,battBad:batt<W.battMin,battWarn:batt<W.battMin+.3,seen:s.seen||now-90e3}}
+const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
+function watchCardHtml(){const S=watchState(),alert=S.pumpBad||S.away||S.battBad;
+  const st=(cls,lbl,big,sub)=>`<div class="wst ${cls}"><small>${lbl}</small><b>${big}</b><span>${sub}</span></div>`;
+  return `<div class="dcard" style="margin-bottom:10px${alert?';box-shadow:0 0 0 3px #d93636':''}"><div style="display:flex;justify-content:space-between;align-items:center"><div class="dsec">📡 My boat live<span class="demo">DEMO</span></div><small class="note">updated ${ago(S.seen)}</small></div>
+  <div id="bwMini" style="height:140px;border-radius:12px;overflow:hidden" data-svc="watch"></div>
+  <div class="wgrid">${st(S.away?'bad':'',  'Position',S.away?`${(S.dist/1000).toFixed(2)} km away`:'On the mooring',S.away?'⚠ Out of its zone':`${Math.round(S.dist)} m from the buoy`)}
+  ${st(S.battBad?'bad':S.battWarn?'warn':'','Battery',S.batt.toFixed(1)+' V',S.battBad?'⚠ Low':'Good')}
+  ${st(S.pumpBad?'bad':S.pumpWarn?'warn':'','Bilge pump',`${S.runs.length} run${S.runs.length===1?'':'s'} / 24 h`,S.last?`last ${S.last.dur>=90?Math.round(S.last.dur/60)+' min':S.last.dur+' s'}, ${ago(S.last.t)}`:'no run')}
+  ${st('','Engine','Off',(()=>{const t=S.W.events.filter(e=>e.k==='trip').sort((a,b)=>b.t-a.t)[0];return t?'last trip '+ago(t.t):'—'})())}</div>
+  <div class="bmacts"><button data-svc="watch"><span>🗺</span>Open</button><button data-wsim="pump"><span>💧</span>Test pump alarm</button><button data-wsim="theft"><span>🚨</span>Test theft</button><button data-wsim="batt"><span>🔋</span>Test battery</button></div></div>`}
+let bwMap=null;
+function watchMini(big){const el=$(big?'bwBig':'bwMini');if(!el)return;if(bwMap){bwMap.remove();bwMap=null}const S=watchState();
+  bwMap=L.map(el,big?{zoomControl:true,attributionControl:false}:{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,touchZoom:false,boxZoom:false,keyboard:false,tap:false});
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18}).addTo(bwMap);
+  L.circle(S.W.mooring,{radius:S.W.radius,color:'#fff',weight:2,dashArray:'5 5',fillOpacity:.08,interactive:false}).addTo(bwMap);
+  if(big){const tr=S.W.sim&&S.W.sim.track;if(tr)L.polyline(tr,{color:'#ff3b3b',weight:4}).addTo(bwMap)}
+  L.marker(S.pos,{icon:L.divIcon({className:'',html:`<div style="width:26px;height:26px;border-radius:50%;background:${S.away?'#d93636':'#1e63d6'};border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-size:13px">⛵</div>`,iconSize:[26,26],iconAnchor:[13,13]}),interactive:false}).addTo(bwMap);
+  if(S.away)bwMap.fitBounds([S.pos,S.W.mooring],{padding:[30,30]});else bwMap.setView(S.W.mooring,big?17:16);
+  if(!big)bwMap.on('click',()=>svcRender('watch'))}
+function watchView(b){const S=watchState(),W=S.W,num=(id,l,v,st)=>`<div><label class="f" for="${id}">${l}</label><input id="${id}" type="number" inputmode="decimal" step="${st||1}" value="${v}"></div>`;
+  const ic={pump:'💧',trip:'⛵',alarm:'🚨',batt:'🔋',ok:'✅'};
+  b.innerHTML=`<button class="btn alt" data-back-svc style="margin-bottom:10px">‹ Back</button>
+  <div class="dsec">📡 My boat live<span class="demo">DEMO</span></div>
+  <div id="bwBig" style="height:280px;border-radius:14px;overflow:hidden;margin:8px 0"></div>
+  ${S.W.sim?'<button class="btn" data-wsim="reset" style="width:100%;margin-bottom:10px">✅ Clear the test – back to normal</button>':''}
+  <div class="dcard"><div class="dsec">Events</div>${W.events.slice().sort((a,b)=>b.t-a.t).slice(0,14).map(e=>`<div class="wev"><i>${ic[e.k]||'•'}</i><div style="flex:1">${e.k==='pump'?`Bilge pump ran ${e.dur>=90?Math.round(e.dur/60)+' min':e.dur+' s'}`:esc(e.text)}</div><small>${new Date(e.t).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'})}</small></div>`).join('')}</div>
+  <div class="dcard" style="margin-top:10px"><div class="dsec">Alerts</div>
+  <div class="grid2">${num('wR','Mooring zone radius (m)',W.radius,10)}${num('wB','Battery low below (V)',W.battMin,.1)}</div>
+  <div class="grid2">${num('wN','Pump: alert above (runs / 24 h)',W.maxRuns)}${num('wL','Pump: alert if one run is longer than (s)',W.maxRun,5)}</div>
+  <div class="grid2">${num('wF','Night watch from (h)',W.night[0])}${num('wT','to (h)',W.night[1])}</div>
+  <label class="f" style="display:flex;gap:10px;align-items:center"><input id="wC" type="checkbox" style="width:22px;height:22px"${W.autoCase?' checked':''}><span>On an alarm, open an urgent case with my boat carer${(D.contacts.bm||{}).name?' ('+esc(D.contacts.bm.name)+')':' (choose one in the dashboard)'}</span></label>
+  <button class="btn" id="wSave" style="width:100%;margin-top:10px">Save</button></div>
+  <p class="note" style="margin-top:10px">Demo data. The real service: a Teltonika FMC230 on the boat (GPS, 4G, bilge pumps and battery wired in) sends to a Traccar server, and this screen reads from it.</p>`;
+  $('wSave').onclick=()=>{const v=id=>+$(id).value;Object.assign(W,{radius:v('wR')||80,battMin:v('wB')||12,maxRuns:v('wN')||6,maxRun:v('wL')||60,night:[v('wF'),v('wT')],autoCase:$('wC').checked});save();flash('Alerts saved');watchView(b)};
+  setTimeout(()=>watchMini(true),0)}
+function watchAlarm(kind,text){const W=watchData();W.events.push({t:Date.now(),k:kind==='pump'?'pump':kind==='batt'?'batt':'alarm',dur:kind==='pump'?W.sim.dur:undefined,text});
+  let cid='';const bm=D.contacts.bm||{};
+  if(W.autoCase&&bm.name){addCase({to:bm.name,kind:'🚨 Boat alarm: '+{pump:'bilge pump',theft:'boat moved',batt:'low battery'}[kind],when:'Now – urgent',details:text+` · Position: https://maps.google.com/?q=${W.sim.pos?W.sim.pos.join(','):W.mooring.join(',')}`});cid=D.cases[D.cases.length-1].id}
+  D.notifs.push({id:'n'+Date.now().toString(36),t:Date.now(),to:'owner',co:'',case:cid,view:'watch',from:'📡 Boat watch',text:text+(cid?' · '+bm.name+' alerted':''),read:false});
+  save();badges();sysNotify('📡 Boat watch',text);if(navigator.vibrate)navigator.vibrate([400,150,400,150,400])}
+function watchSim(k){const W=watchData();
+  if(k==='reset'){W.sim=null;W.events.push({t:Date.now(),k:'ok',text:'Back to normal'});save();return}
+  W.sim=W.sim||{};
+  if(k==='pump'){W.sim.dur=260;watchAlarm('pump',`Bilge pump has been running for 4 min 20 s (limit ${W.maxRun} s). Water may be coming in.`)}
+  if(k==='theft'){const m=W.mooring,tr=[];for(let i=0;i<=12;i++)tr.push([m[0]-i*.0007+Math.sin(i)*.0002,m[1]-i*.0009]);W.sim.track=tr;W.sim.pos=tr[tr.length-1];
+    const d=map.distance(m,W.sim.pos);watchAlarm('theft',`Boat left its mooring zone: ${(d/1000).toFixed(1)} km away, moving 6 kn, engine off.`)}
+  if(k==='batt'){W.sim.batt=11.6;watchAlarm('batt',`Battery at 11.6 V (alert below ${W.battMin} V). The pump may stop working.`)}
+  W.sim.seen=Date.now();save()}
 function addCase(c){D.cases.push(Object.assign({id:'c'+Date.now().toString(36),created:Date.now(),status:'new',boat:D.owner.boat||'',model:D.owner.model||'',reg:D.owner.reg||'',owner:D.owner.name||'',phone:D.owner.phone||'',log:[]},c));save();const nc=D.cases[D.cases.length-1];notify('pro',nc,'New request: '+nc.kind+(nc.when?' · '+nc.when:''))}
 const ST={new:['New','#e0402a'],accepted:['Accepted','#1e63d6'],progress:['In progress','#c77a00'],done:['Done','#2b9a5f'],declined:['Declined','#8a8a8a']};
 const NEXT={new:[['accepted','Accept'],['declined','Decline']],accepted:[['progress','Start work']],progress:[['done','Mark done']],done:[],declined:[]};
