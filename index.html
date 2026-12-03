@@ -1801,11 +1801,12 @@ function navDashRender(){const b=$('navBody'),now=nowMs(),pct=tidePct(),r=rising
     <div class="dcard"><div class="nlbl">Wind &amp; swell</div>${wn?`<div class="nbig">${Math.round((wn.w.s+(wn.w.g??wn.w.s))/2)} kn</div>
       <div class="note">from ${compass(wn.w.d)} · gusts ${Math.round(wn.w.g)}${wn.sw?`<br>Swell ${wn.sw.h.toFixed(1)} m from ${compass(wn.sw.d)}`:''}</div>`:'<div class="note">Loading… (needs internet)</div>'}</div>
   </div>
+  <div class="dcard" style="margin-top:10px" id="sugCard">${sugHtml()}</div>
   ${navWeekHtml()}
   <div class="dcard" style="margin-top:10px"><div class="nlbl">Sun</div><div class="note" style="font-size:15px">🌅 ${hm(sun.rise)} · 🌇 ${hm(sun.set)}</div></div>
   <div class="dcard" style="margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="nlbl">Passes now</div><div class="note">🟢 ${n[0]} · 🟡 ${n[1]} · 🔴 ${n[2]}</div></div>
     ${P.length?P.map(x=>`<div class="prow" data-np="${x.p.id}"><span style="font-size:18px">${x.c?dot(x.c.lvl):'⚪'}</span><b>${esc(x.p.name)}</b><span class="st ${x.s.c}">${x.s.t}</span></div>`).join(''):'<p class="note">No pass with a weather check yet.</p>'}</div>`;
-  $('navOpen').onclick=showNav;
+  $('navOpen').onclick=showNav;sugBind();sugRun();
   if($('dPreset'))$('dPreset').onclick=()=>openPlan('','stunning');if($('dPlanNew'))$('dPlanNew').onclick=()=>openPlan('');
   b.querySelectorAll('[data-dplan]').forEach(el=>el.onclick=()=>openPlan(el.dataset.dplan));
   b.querySelectorAll('[data-wk]').forEach(el=>el.onclick=()=>{fcOpen=+el.dataset.wk;showNav();setTimeout(()=>{const t=document.querySelector('[data-tab=weather]');if(t)t.click()},150)});
@@ -1820,6 +1821,51 @@ function navDashRender(){const b=$('navBody'),now=nowMs(),pct=tidePct(),r=rising
   if(typeof me!=='undefined'&&me){L.circleMarker(me,{radius:7,weight:3,color:'#fff',fillColor:'#1e63d6',fillOpacity:1,interactive:false}).addTo(navMini);pts.push(me)}
   if(pts.length)navMini.fitBounds(pts,{padding:[20,20],maxZoom:14});else navMini.setView(map.getCenter(),12);
   navMini.on('click',showNav)}
+// ---- Suggested trips from the home base: when the tide allows each destination, today (or tomorrow) ----
+let SUG={key:null,res:{},busy:false};
+function homeSpot(){const id=D.settings.home;return D.spots.find(s=>s.id===id)||D.spots.find(s=>/^grand ba(y|ie)$/i.test(s.name.trim()))||D.spots.find(s=>/grand ba/i.test(s.name))||D.spots[0]}
+try{const c=JSON.parse(localStorage.getItem(KEY+'.sug')||'null');if(c&&c.key)SUG=c}catch(e){}
+function sugKey(){const h=homeSpot();return (h&&h.id)+'|'+dataSig()}
+function tideWins(req,max,day0){ // windows of daylight where req <= tide% <= max, on the day starting at day0 (local midnight)
+  const su=sunTimes(day0+12*36e5),from=Math.max(su.rise,day0===dayStart(nowMs())?nowMs():0),to=su.set,out=[];let a=null;
+  for(let ms=Math.ceil(from/9e5)*9e5;ms<=to;ms+=9e5){const p=tidePct(ms),ok=p>=req&&p<=max;if(ok&&a==null)a=ms;if((!ok||ms+9e5>to)&&a!=null){if(ms-a>=36e5)out.push({a,b:ms});a=null}}
+  return out}
+const dayStart=ms=>{const d=new Date(ms);d.setHours(0,0,0,0);return d.getTime()};
+function sugCalc(sp){const h=homeSpot();if(!h||sp.id===h.id)return null;
+  let T=[];try{T=planTrips({lat:h.lat,lng:h.lng,label:h.name,id:h.id},{lat:sp.lat,lng:sp.lng,label:sp.name,id:sp.id})}catch(e){T=[]}
+  if(!T.length)return{none:true};
+  T.forEach(t=>{t.max=Math.min(100,...t.legs.map(l=>l.max??100));t.req=Math.max(t.req,hasMinTide(sp)?+sp.minTide:0)});
+  const best=T.slice().sort((x,y)=>(x.req-y.req)||(x.cost-y.cost))[0]; // the way that needs the least tide
+  return{req:best.req,max:best.max,cost:best.cost,via:best.legs.filter(l=>l.kind!=='hop').map(l=>l.name),idx:T.indexOf(best)}}
+function sugHtml(){const h=homeSpot();if(!h)return '<div class="nlbl">Suggested trips</div><p class="note">Add spots first.</p>';
+  const opts=D.spots.map(s=>`<option value="${s.id}"${s.id===h.id?' selected':''}>${esc(s.name)}</option>`).join('');
+  const head=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="nlbl">Trips by the tide</div><select id="sugHome" style="width:auto;max-width:60%;padding:4px 8px;font-size:14px">${opts}</select></div>`;
+  if(!live())return head+'<p class="note">Needs the live tide.</p>';
+  const R=SUG.key===sugKey()?SUG.res:{},rows=[],today=dayStart(nowMs()),tmw=today+864e5;
+  D.spots.forEach(sp=>{if(sp.id===h.id)return;const r=R[sp.id];if(r===undefined){rows.push({sp,w:null,o:9e15,t:'…'});return}if(!r||r.none)return;
+    const dep=d=>tideWins(r.req,r.max,d).map(v=>({a:v.a,b:Math.floor((v.b-r.cost*6e4)/3e5)*3e5})).filter(v=>v.b-v.a>=15*6e4); // leave early enough to arrive before the tide drops
+    let w=dep(today),when='Today';if(!w.length){w=dep(tmw);when='Tomorrow'}
+    rows.push({sp,r,w,when,o:w.length?(when==='Today'?0:1e13)+w[0].a:9e14})});
+  rows.sort((a,b)=>a.o-b.o);
+  const pending=rows.some(x=>x.t==='…');
+  return head+`<p class="note" style="margin:2px 0 6px">From <b>${esc(h.name)}</b>, in daylight: when to leave so the tide is right all the way.</p>`+
+    (!pending&&rows.length===0&&Object.keys(R).length?`<p class="note">No route of yours starts near <b>${esc(h.name)}</b>. Choose another start above, or draw a route from there.</p>`:'')+
+    rows.filter(x=>x.t!=='…').slice(0,SUG.all?99:6).map(x=>{const nowIn=x.when==='Today'&&x.w.some(v=>v.a<=nowMs()+9e5&&v.b>nowMs());
+      return `<div class="prow" data-sug="${x.sp.id}" style="flex-wrap:wrap"><span style="font-size:18px">${!x.w.length?'⛔':nowIn?'🟢':'🕒'}</span><b>${esc(x.sp.name)}</b>
+      <span class="note">${fmtMin(x.r.cost)}</span>
+      <div style="width:100%;font-size:15px">${x.w.length?`${x.when}, leave <b>${x.w.map(v=>hm(v.a)+'–'+hm(v.b)).join(', ')}</b>`:'<span class="note">Not in daylight today or tomorrow</span>'}${x.r.req>0?` <span class="note">· needs ${x.r.req}%${x.r.max<100?'–'+x.r.max+'%':''} tide</span>`:' <span class="note">· any tide</span>'}</div></div>`}).join('')+
+    (!SUG.all&&rows.filter(x=>x.t!=='…').length>6?`<button class="btn alt" id="sugAll" style="margin-top:8px;width:100%">Show all ${rows.filter(x=>x.t!=='…').length} destinations</button>`:'')+
+    (pending?'<p class="note">Working out the routes…</p>':'')+(D.spots.length>1?'':'<p class="note">No other spots.</p>')}
+function sugBind(){if($('sugAll'))$('sugAll').onclick=()=>{SUG.all=true;$('sugCard').innerHTML=sugHtml();sugBind()};const sel=$('sugHome');if(sel)sel.onchange=()=>{D.settings.home=sel.value;save();$('sugCard').innerHTML=sugHtml();sugBind();sugRun()};
+  document.querySelectorAll('[data-sug]').forEach(el=>el.onclick=()=>{const h=homeSpot(),sp=D.spots.find(s=>s.id===el.dataset.sug);
+    TRIP={a:{lat:h.lat,lng:h.lng,label:h.name,id:h.id},b:{lat:sp.lat,lng:sp.lng,label:sp.name,id:sp.id}};TRIP.results=planTrips(TRIP.a,TRIP.b);
+    const k=(SUG.res[sp.id]||{}).idx||0;showNav();setTimeout(()=>{if(TRIP.results.length)ACTIONS.tripShow(Math.min(k,TRIP.results.length-1))},200)})}
+function sugRun(){if(SUG.busy||!live())return;const key=sugKey();if(SUG.key!==key){SUG={key,res:{},busy:false}}
+  const todo=D.spots.filter(s=>SUG.res[s.id]===undefined&&s.id!==(homeSpot()||{}).id);if(!todo.length)return;
+  SUG.busy=true;let i=0;const step=()=>{if(SUG.key!==key){SUG.busy=false;return}const sp=todo[i++];SUG.res[sp.id]=sugCalc(sp);
+    if(i%4===0&&i<todo.length&&!$('navd').hidden&&$('sugCard')){$('sugCard').innerHTML=sugHtml();sugBind()}
+    if(i<todo.length)setTimeout(step,0);else{SUG.busy=false;try{localStorage.setItem(KEY+'.sug',JSON.stringify({key:SUG.key,res:SUG.res}))}catch(e){}if(!$('navd').hidden&&$('sugCard')){$('sugCard').innerHTML=sugHtml();sugBind()}}};
+  setTimeout(step,30)}
 $('navd').addEventListener('click',e=>{if(e.target.closest('[data-home]'))return showHome()});
 const REQ={
   tech:{t:'Ask for technical intervention',c:'#ff6b4a',ic:'<path d="M14.7 6.3a4 4 0 00-5.4 5.1L3 17.7 6.3 21l6.3-6.3a4 4 0 005.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',sub:'Breakdown, repair, maintenance'},
