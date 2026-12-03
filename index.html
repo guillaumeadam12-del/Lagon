@@ -164,7 +164,7 @@ body.navmode #ancBtn,body.navmode #ancInfo,body.previewmode #ancBtn,body.preview
 .top{overflow-x:auto;scrollbar-width:none}.top::-webkit-scrollbar{display:none}.top .chip{flex:0 0 auto;white-space:nowrap}
 body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .tabs{gap:2px}
 .exitmk2{cursor:pointer;width:30px;height:30px;border-radius:50%;color:#fff;font:900 18px/26px Barlow,sans-serif;text-align:center;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}
-.exitmk2.ok{background:#1b9e4b}.exitmk2.no{background:#d93636;animation:exitp 1.4s infinite}.exitmk2.unk{background:#777}
+.exitmk2.ok{background:#1b9e4b}.exitmk2.warn{background:#f5b40b;color:#2a1a00;border-radius:6px;transform:rotate(45deg)}.exitmk2.warn span{display:inline-block;transform:rotate(-45deg)}.exitmk2.no{background:#d93636;animation:exitp 1.4s infinite}.exitmk2.unk{background:#777}
 @keyframes exitp{50%{box-shadow:0 0 0 7px rgba(217,54,54,.35)}}
 .bkbox{border:2px solid #2bb673;border-radius:14px;padding:12px;margin:4px 0 12px;display:flex;flex-direction:column;gap:6px}
 .bkbox.dirty{border-color:#ff6b4a}.bkbox small{opacity:.85}.bkbox .warn{color:#ff6b4a;font-weight:700}
@@ -402,7 +402,7 @@ let WX=null,wxMode=null,wxOff=0,wxLayer=null;
 const compass=d=>['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(((d%360)+360)%360/22.5)%16];
 async function loadWx(){
   WXG=wxGrid();const sig=WXG.map(p=>p.join(',')).join(';');
-  try{const c=JSON.parse(localStorage.getItem(KEY+'.wx')||'null');if(c&&c.sig===sig&&c.days===7&&Date.now()-c.at<3600e3){WX=c;if(D.passages.some(p=>p.exitAlert))setTimeout(drawMap,0);return true}}catch(e){}
+  try{const c=JSON.parse(localStorage.getItem(KEY+'.wx')||'null');if(c&&c.sig===sig&&c.days===7&&Date.now()-c.at<3600e3){WX=c;if(D.passages.some(wxOn))setTimeout(drawMap,0);return true}}catch(e){}
   const la=WXG.map(p=>p[0]).join(','),lo=WXG.map(p=>p[1]).join(','),q=`latitude=${la}&longitude=${lo}&timezone=Indian%2FMauritius&timeformat=unixtime&forecast_days=7`;
   try{
     const [w,m]=await Promise.all([fetch(`https://api.open-meteo.com/v1/forecast?${q}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn`).then(r=>r.json()),
@@ -412,7 +412,7 @@ async function loadWx(){
       wind:W.map(o=>o.hourly.time.map((_,i)=>({s:o.hourly.wind_speed_10m[i],d:o.hourly.wind_direction_10m[i],g:o.hourly.wind_gusts_10m[i]}))),
       swell:WXG.map((_,k)=>{const o=M[k];if(!o||!o.hourly)return null;return o.hourly.time.map((_,i)=>{const h=o.hourly.swell_wave_height[i]!=null?o.hourly.swell_wave_height[i]:o.hourly.wave_height[i],d=o.hourly.swell_wave_direction[i]!=null?o.hourly.swell_wave_direction[i]:o.hourly.wave_direction[i];return h==null?null:{h,d,p:o.hourly.swell_wave_period[i]}})})};
     try{localStorage.setItem(KEY+'.wx',JSON.stringify(WX))}catch(e){}
-    if(D.passages.some(p=>p.exitAlert))drawMap();
+    if(D.passages.some(wxOn))drawMap();
     return true;
   }catch(e){flash('Wind and swell unavailable (no internet?)');return false}
 }
@@ -712,14 +712,10 @@ function drawMap(){
     }else L.polyline(p.points,{color:'#fff',weight:ed?12:9,opacity:.7,interactive:false}).addTo(layer);
     const pm=p.points[Math.floor(p.points.length/2)];
     if(s.c==='no'&&!ed)[p.points[0],p.points[p.points.length-1]].forEach(q=>tapPop(L.marker(q,{icon:L.divIcon({className:'',html:'<div class="warnmk">!</div>',iconSize:[26,26],iconAnchor:[13,13]}),title:'Why?'}).addTo(layer),()=>popAt(q,p.name+': too shallow',[tideWhy(p)].concat(p.alwaysSlow?['Slow speed anytime once passable']:[]),'#a61b1b')));
-    if(p.exitAlert&&!ed&&p.points.length>1){ // exit check at the lagoon entrance: can we go out now?
-      const q=passEnds(p).lag,c=exitCheck(p,nowMs()),cls=!c?'unk':c.ok?'ok':'no';
-      tapPop(L.marker(q,{zIndexOffset:500,icon:L.divIcon({className:'',html:`<div class="exitmk2 ${cls}">${!c?'?':c.ok?'✓':'!'}</div>`,iconSize:[30,30],iconAnchor:s.c==='no'?[-4,15]:[15,15]}),title:'Go out?'}).addTo(layer),
-        ()=>popAt(q,p.name+': going out to sea',!c?['Wind and swell not loaded yet (needs internet).']:[
-          c.ok?'✓ OK to go out now':'✗ Not recommended to go out now',
-          `Wind ${Math.round(c.w.s)} kn from ${compass(c.w.d)} (max ${p.exitMaxWind||'–'})${c.wOk?' ✓':' ✗'} · gusts ${Math.round(c.w.g)} kn`,
-          c.sw?`Swell ${c.sw.h.toFixed(1)} m from ${compass(c.sw.d)}${c.sw.p?' · '+Math.round(c.sw.p)+' s':''} (max ${p.exitMaxSwell||'–'})${c.sOk?' ✓':' ✗'}`:'',
-          'Tide: '+passStatus(p).t].filter(Boolean),!c?'#555':c.ok?'#1b7a3d':'#c81414'));
+    if(wxOn(p)&&!ed){ // weather check at the lagoon end: green / yellow / red
+      const q=passEnds(p).lag,c=exitCheck(p,nowMs()),L0=c?LVL[c.lvl]:null;
+      tapPop(L.marker(q,{zIndexOffset:500,icon:L.divIcon({className:'',html:`<div class="exitmk2 ${c?L0.c:'unk'}"><span>${c?L0.i:'?'}</span></div>`,iconSize:[30,30],iconAnchor:s.c==='no'?[-4,15]:[15,15]}),title:'Weather'}).addTo(layer),
+        ()=>popAt(q,p.name+': weather now',!c?['Wind and swell not loaded yet (needs internet).']:[L0.i+' '+L0.t].concat(exitLines(p,c),['Tide: '+passStatus(p).t]).filter(Boolean),!c?'#555':L0.col));
     }
     else if(p.alwaysSlow&&map.getZoom()>=15&&!ed)tapPop(L.marker(pm,{icon:L.divIcon({className:'',html:'<span class="spd">SLOW</span>',iconSize:null,iconAnchor:[18,24]})}).addTo(layer),()=>popAt(pm,p.name+': slow speed',['Slow speed anytime on this pass',hasMinTide(p)?tideWhy(p):''].filter(Boolean),'#8a4b00'));
     for(let i=0;i<p.points.length-1;i++){
@@ -802,16 +798,29 @@ map.on('dragstart',()=>{follow=false;$('locBtn').classList.remove('on')});
 
 // ---- Exit alert on passes: is the weather OK to go out to sea through this pass? ----
 function passEnds(p){const a=p.points[0],b=p.points[p.points.length-1];return p.lagoonEnd==='end'?{lag:b,sea:a}:{lag:a,sea:b}}
-function exitCheck(p,ms){ // wind & swell near the pass (from the weather layer data), compared to the limits set on the pass
+// Weather check on passes: each parameter has a yellow (from) and red (from) threshold, set per pass or as default
+const WXLIM_DEF={wind:[15,25],gust:[22,32],swell:[1,1.8]};
+const WXP={wind:{n:'Wind',u:'kn',st:1},gust:{n:'Gusts',u:'kn',st:1},swell:{n:'Swell',u:'m',st:.1}};
+const LVL=[{c:'ok',i:'✓',t:'Good conditions',col:'#1b7a3d'},{c:'warn',i:'!',t:'Be careful',col:'#a66a00'},{c:'no',i:'✗',t:'Not recommended',col:'#c81414'}];
+function wxOn(p){return p.wxCheck!==false&&p.points.length>1}
+function defLim(){return Object.assign({},WXLIM_DEF,(D.settings&&D.settings.wxLim)||{})}
+function passLim(p){const g=defLim(),o=p.lim||{},r={};
+  for(const k in WXP)r[k]=o[k]||g[k];
+  if(!o.wind&&p.exitMaxWind!==''&&p.exitMaxWind!=null)r.wind=[+p.exitMaxWind,+p.exitMaxWind+10]; // older passes: "max wind" becomes the yellow threshold
+  if(!o.swell&&p.exitMaxSwell!==''&&p.exitMaxSwell!=null)r.swell=[+p.exitMaxSwell,+(+p.exitMaxSwell+.7).toFixed(1)];
+  return r}
+const lvlOf=(v,l)=>v==null?0:v>=l[1]?2:v>=l[0]?1:0;
+function exitCheck(p,ms){ // wind, gusts & swell near the sea side of the pass, compared to the pass thresholds
   if(!WX||!WX.t)return null;const now=ms||Date.now();let i=WX.t.findIndex(t=>t>now-1800e3);if(i<0)return null;
   const q=passEnds(p).sea;let w=null,sw=null,dw=Infinity,ds=Infinity;
   WXG.forEach((g,k)=>{const d=map.distance(q,g),a=WX.wind[k]&&WX.wind[k][i],b=WX.swell[k]&&WX.swell[k][i];if(a&&d<dw){dw=d;w=a}if(b&&d<ds){ds=d;sw=b}});
-  if(!w)return null;const mw=p.exitMaxWind,mh=p.exitMaxSwell;
-  const wOk=mw===''||mw==null||w.s<=+mw,sOk=!sw||mh===''||mh==null||sw.h<=+mh;
-  return{ok:wOk&&sOk,w,sw,wOk,sOk}}
+  if(!w)return null;const L=passLim(p),lv={wind:lvlOf(w.s,L.wind),gust:lvlOf(w.g,L.gust),swell:sw?lvlOf(sw.h,L.swell):0};
+  const lvl=Math.max(lv.wind,lv.gust,lv.swell);
+  return{lvl,ok:lvl===0,w,sw,lv,L,wOk:lv.wind<2,sOk:lv.swell<2}}
+function exitLines(p,c){const ic=n=>['🟢','🟡','🔴'][n],f=(k,v,d)=>`${ic(c.lv[k])} ${WXP[k].n} ${v.toFixed(d)} ${WXP[k].u} <span class="note">(🟡 ${c.L[k][0]} · 🔴 ${c.L[k][1]})</span>`;
+  return [f('wind',c.w.s,0)+` from ${compass(c.w.d)}`,f('gust',c.w.g,0),c.sw?f('swell',c.sw.h,1)+` from ${compass(c.sw.d)}${c.sw.p?' · '+Math.round(c.sw.p)+' s':''}`:'']}
 function exitCheckHtml(p,ms){const c=exitCheck(p,ms);if(!c)return '<span class="note">Wind/swell not loaded yet (needs internet).</span>';
-  const ic=b=>b?'✓':'✗';
-  return `<b style="color:${c.ok?'#1b7a3d':'#c81414'}">${c.ok?'✓ OK to go out':'✗ Not recommended to go out'}</b><br>Wind ${Math.round(c.w.s)} kn from ${compass(c.w.d)} (max ${p.exitMaxWind||'–'}) ${ic(c.wOk)} · gusts ${Math.round(c.w.g)} kn${c.sw?`<br>Swell ${c.sw.h.toFixed(1)} m from ${compass(c.sw.d)}${c.sw.p?' · '+Math.round(c.sw.p)+' s':''} (max ${p.exitMaxSwell||'–'}) ${ic(c.sOk)}`:''}`}
+  const L0=LVL[c.lvl];return `<b style="color:${L0.col}">${L0.i} ${L0.t}</b><br>`+exitLines(p,c).filter(Boolean).join('<br>')}
 // approaching a pass from the lagoon side -> show the check once
 const exitSeen={};let exitLoading=false;
 function passCheck(pos){
@@ -821,8 +830,8 @@ function passCheck(pos){
     if(d>600)st.done=false;
     if(!st.done&&d<250&&dsea>d&&d<st.prev-3){st.done=true;
       const c=exitCheck(p),s=passStatus(p);
-      modal(`<h2>${c?(c.ok?'✓':'⚠'):'⚠'} Going out by ${esc(p.name)}</h2><p>${exitCheckHtml(p)}</p><p>Tide: <span class="st ${s.c}">${s.t}</span></p>${p.notes?`<p class="note">${esc(p.notes)}</p>`:''}<div class="btns"><button class="btn" data-a="close">OK</button></div>`);
-      if(navigator.vibrate)navigator.vibrate(c&&c.ok?[200]:[400,200,400,200,400])}
+      modal(`<h2>${c?LVL[c.lvl].i:'⚠'} Going out by ${esc(p.name)}</h2><p>${exitCheckHtml(p)}</p><p>Tide: <span class="st ${s.c}">${s.t}</span></p>${p.notes?`<p class="note">${esc(p.notes)}</p>`:''}<div class="btns"><button class="btn" data-a="close">OK</button></div>`);
+      if(navigator.vibrate)navigator.vibrate(!c||c.lvl===2?[400,200,400,200,400]:c.lvl===1?[300,150,300]:[200])}
     st.prev=d})}
 
 // ---- Anchor alarm ----
@@ -1043,10 +1052,14 @@ function openPassage(id){
   <label class="f" for="pD">Or: shallowest depth at lowest tide (m)</label><input id="pD" type="number" step="0.1" inputmode="decimal" value="${esc(p.minDepth)}">
   <label class="f" style="display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #cfc6b4;border-radius:10px;padding:12px;margin-top:12px"><input id="pSlow" type="checkbox" style="width:22px;height:22px"${p.alwaysSlow?' checked':''}> Slow speed anytime</label>
   <div style="background:#fff;border:1px solid #cfc6b4;border-radius:10px;padding:12px;margin-top:12px">
-    <label class="f" style="display:flex;gap:10px;align-items:center;margin:0"><input id="pXA" type="checkbox" style="width:22px;height:22px"${p.exitAlert?' checked':''}><span><b>⚠ Exit alert (lagoon → open sea)</b><br><span class="note">Warns boats heading out through this pass if wind or swell is too strong</span></span></label>
-    ${p.exitAlert?`<p style="margin:8px 0 0">${exitCheckHtml(p)}</p>`:''}
-    <label class="f" for="pXS">Lagoon side is the</label><select id="pXS"><option value="start"${p.lagoonEnd!=='end'?' selected':''}>Start of the line (first point drawn)</option><option value="end"${p.lagoonEnd==='end'?' selected':''}>End of the line (last point drawn)</option></select>
-    <div class="grid2"><div><label class="f" for="pXW">Wind at most (kn)</label><input id="pXW" type="number" inputmode="decimal" value="${esc(p.exitMaxWind??20)}"></div><div><label class="f" for="pXH">Swell at most (m)</label><input id="pXH" type="number" step="0.1" inputmode="decimal" value="${esc(p.exitMaxSwell??1.5)}"></div></div>
+    <label class="f" style="display:flex;gap:10px;align-items:center;margin:0"><input id="pWC" type="checkbox" style="width:22px;height:22px"${p.wxCheck!==false?' checked':''}><span><b>Weather check</b><br><span class="note">🟢 / 🟡 / 🔴 on the map from the wind, gusts and swell forecast</span></span></label>
+    ${p.wxCheck!==false?`<p style="margin:8px 0 0">${exitCheckHtml(p)}</p>`:''}
+    <table style="width:100%;border-collapse:collapse;margin-top:8px"><tr><th></th><th style="text-align:left">🟡 Yellow from</th><th style="text-align:left">🔴 Red from</th></tr>
+    ${Object.keys(WXP).map(k=>{const l=passLim(p)[k];return `<tr><td style="padding-right:6px"><b>${WXP[k].n}</b><br><span class="note">${WXP[k].u}</span></td><td><input id="pL_${k}0" type="number" step="${WXP[k].st}" inputmode="decimal" value="${l[0]}"></td><td><input id="pL_${k}1" type="number" step="${WXP[k].st}" inputmode="decimal" value="${l[1]}"></td></tr>`}).join('')}</table>
+    <p class="note" style="margin:6px 0 0">Below yellow = 🟢 green. Defaults: wind ${defLim().wind.join('/')} kn, gusts ${defLim().gust.join('/')} kn, swell ${defLim().swell.join('/')} m.</p>
+    <div class="btns" style="margin-top:6px"><button class="btn alt" data-a="limDefault" data-id="${p.id}">Use these for all passes</button><button class="btn alt" data-a="limReset" data-id="${p.id}">Back to defaults</button></div>
+    <label class="f" for="pXS">Sea side / lagoon side: the lagoon is at the</label><select id="pXS"><option value="start"${p.lagoonEnd!=='end'?' selected':''}>Start of the line (first point drawn)</option><option value="end"${p.lagoonEnd==='end'?' selected':''}>End of the line (last point drawn)</option></select>
+    <label class="f" style="display:flex;gap:10px;align-items:center"><input id="pXA" type="checkbox" style="width:22px;height:22px"${p.exitAlert?' checked':''}><span>Pop-up alert when heading out to sea through this pass</span></label>
   </div>
   <label class="f" for="pW">Channel width (m)</label><input id="pW" type="number" step="1" min="4" inputmode="numeric" value="${esc(p.width||15)}">
   <label class="f" for="pO">Notes (marks, what to line up, dangers)</label><textarea id="pO" rows="4">${esc(p.notes)}</textarea>
@@ -1056,7 +1069,14 @@ function openPassage(id){
   <button class="btn danger" data-a="delPass" data-id="${p.id}">Delete</button>
   <button class="btn alt" data-a="close">Close</button></div>`);
 }
-ACTIONS.savePass=id=>{const p=D.passages.find(x=>x.id===id);p.name=$('pN').value.trim()||'Passage';p.exitAlert=$('pXA').checked;p.lagoonEnd=$('pXS').value;p.exitMaxWind=$('pXW').value===''?'':+$('pXW').value;p.exitMaxSwell=$('pXH').value===''?'':+$('pXH').value;if(p.exitAlert&&!WX)loadWx();const v=$('pD').value;p.minDepth=v===''?'':+v;p.notes=$('pO').value;{const t=$('pMT').value;p.minTide=t===''?'':Math.max(0,Math.min(100,+t))}p.width=Math.max(4,+$('pW').value||15);p.alwaysSlow=$('pSlow').checked;save();drawMap();render();closeModal()};
+function readLim(p){const g=defLim(),o={};
+  for(const k in WXP){let y=parseFloat($('pL_'+k+'0').value),r=parseFloat($('pL_'+k+'1').value);if(isNaN(y)||isNaN(r))continue;if(r<y)[y,r]=[r,y];
+    if(y!==g[k][0]||r!==g[k][1])o[k]=[y,r]}
+  p.lim=o;delete p.exitMaxWind;delete p.exitMaxSwell}
+ACTIONS.limDefault=id=>{const p=D.passages.find(x=>x.id===id);readLim(p);const L=passLim(p);D.settings.wxLim={wind:L.wind,gust:L.gust,swell:L.swell};
+  D.passages.forEach(q=>{q.lim={};delete q.exitMaxWind;delete q.exitMaxSwell});save();drawMap();openPassage(id);flash('Thresholds applied to all passes')};
+ACTIONS.limReset=id=>{const p=D.passages.find(x=>x.id===id);p.lim={};delete p.exitMaxWind;delete p.exitMaxSwell;save();drawMap();openPassage(id)};
+ACTIONS.savePass=id=>{const p=D.passages.find(x=>x.id===id);p.name=$('pN').value.trim()||'Passage';p.exitAlert=$('pXA').checked;p.lagoonEnd=$('pXS').value;p.wxCheck=$('pWC').checked;readLim(p);if(wxOn(p)&&!WX)loadWx();const v=$('pD').value;p.minDepth=v===''?'':+v;p.notes=$('pO').value;{const t=$('pMT').value;p.minTide=t===''?'':Math.max(0,Math.min(100,+t))}p.width=Math.max(4,+$('pW').value||15);p.alwaysSlow=$('pSlow').checked;save();drawMap();render();closeModal()};
 function openRoute(id){
   const r=D.routes.find(x=>x.id===id);if(!r)return;const act=pickVariant(r),pct=tidePct(),ch=nextVariantChange(r);
   const all=r.variants.flatMap(v=>v.points);if(all.length)map.fitBounds(all,{padding:[40,40],maxZoom:16});
@@ -1384,7 +1404,7 @@ function render(){
 function backupData(why){try{localStorage.setItem(KEY+'.backup',JSON.stringify({t:Date.now(),why,d:D}))}catch(e){}}
 ACTIONS.restoreBackup=()=>{try{const b=JSON.parse(localStorage.getItem(KEY+'.backup'));const cur=D;D=b.d;localStorage.setItem(KEY+'.backup',JSON.stringify({t:Date.now(),why:'before restore',d:cur}));save();drawMap();render();closeModal();flash('Previous data restored')}catch(e){flash('No backup found')}};
 ACTIONS.doReset=()=>{backupData('before reset');D=JSON.parse(JSON.stringify(SAMPLE));save();drawMap();render();closeModal()};
-function passList(){return D.passages.map(p=>{const s=passStatus(p);return `<div class="row" data-pass="${p.id}"><div class="t"><b>${esc(p.name)}</b><small>${p.alwaysSlow?'Slow speed · ':''}${hasMinTide(p)?'Recommended from '+p.minTide+'% tide':p.minDepth===''?'Set its minimum tide or depth':'Min '+p.minDepth+' m at low tide'+(s.w!=null?' · '+s.w.toFixed(2)+' m now':'')}</small></div><span class="st ${s.c}">${s.t}</span></div>`}).join('')}
+function passList(){return D.passages.map(p=>{const s=passStatus(p);return `<div class="row" data-pass="${p.id}"><div class="t"><b>${esc(p.name)}</b><small>${p.alwaysSlow?'Slow speed · ':''}${hasMinTide(p)?'Recommended from '+p.minTide+'% tide':p.minDepth===''?'Set its minimum tide or depth':'Min '+p.minDepth+' m at low tide'+(s.w!=null?' · '+s.w.toFixed(2)+' m now':'')}</small></div>${(()=>{const c=wxOn(p)&&exitCheck(p);return c?`<span title="Weather" style="font-size:18px;margin-right:6px">${['🟢','🟡','🔴'][c.lvl]}</span>`:''})()}<span class="st ${s.c}">${s.t}</span></div>`}).join('')}
 function tideCurve(){
   if(!live())return'';const W=320,H=56,from=Date.now()-2*3600e3,to=Date.now()+24*3600e3;
   const lo=Math.min(...TIDE.h),hi=Math.max(...TIDE.h),X=ms=>((ms-from)/(to-from)*W).toFixed(1),Y=v=>(H-6-(v-lo)/(hi-lo||1)*(H-14)).toFixed(1);
@@ -1411,7 +1431,7 @@ function sunLine(){const now=nowMs(),s=sunToday(now);
 function tripExitWarn(r){return r.legs.filter(l=>l.kind==='pass').map(l=>{const p=D.passages.find(x=>x.id===l.uid);if(!p||!p.exitAlert)return '';
   const e=passEnds(p);if(map.distance(l.pts[0],e.lag)>map.distance(l.pts[l.pts.length-1],e.lag))return ''; // going in, not out
   const c=exitCheck(p);if(!c)return '';
-  return `<div style="margin-top:4px;font-size:13px;background:${c.ok?'#1b7a3d':'#c81414'};color:#fff;border-radius:8px;padding:3px 8px;display:inline-block">${c.ok?'✓':'⚠'} Out by ${esc(p.name)}: wind ${Math.round(c.w.s)} kn${c.sw?', swell '+c.sw.h.toFixed(1)+' m':''}${c.ok?'':' – not recommended'}</div>`}).join('')}
+  const L0=LVL[c.lvl];return `<div style="margin-top:4px;font-size:13px;background:${['#1b7a3d','#f5b40b','#c81414'][c.lvl]};color:${c.lvl===1?'#2a1a00':'#fff'};border-radius:8px;padding:3px 8px;display:inline-block">${L0.i} Out by ${esc(p.name)}: wind ${Math.round(c.w.s)} kn, gusts ${Math.round(c.w.g)}${c.sw?', swell '+c.sw.h.toFixed(1)+' m':''}${c.lvl?' – '+L0.t.toLowerCase():''}</div>`}).join('')}
 function sunWarn(arriveMs){const s=sunToday(arriveMs);return arriveMs>s.set&&arriveMs<s.set+10*36e5?`<div style="margin-top:4px;font-size:13px;background:#a64b00;color:#fff;border-radius:8px;padding:3px 8px;display:inline-block">🌇 Arrives after sunset (${hm(s.set)})</div>`:''}
 // reminder while navigating: 30 min before sunset, and at sunset
 let sunWarned={};
@@ -1683,7 +1703,7 @@ setDev(DEV);
 bkDot();
 if(window._mergedNew)setTimeout(()=>flash(window._mergedNew+' new built-in item(s) added: routes, passes or spots'),800);
 if(DEV&&!D.settings.routesOn){D.settings.routesOn=true;save();routesChipUpdate();drawMap()}
-if(D.passages.some(p=>p.exitAlert))setTimeout(()=>loadWx(),1500);
+if(D.passages.some(wxOn))setTimeout(()=>loadWx(),1500);setInterval(()=>{if(WX&&Date.now()-WX.at>3600e3&&D.passages.some(wxOn))loadWx()},6e5);
 
 // ---- Home & Boat service ----
 // Where service requests are sent. Fill in the WhatsApp number (international format, digits only, e.g. 2305xxxxxxx).
