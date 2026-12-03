@@ -799,8 +799,10 @@ map.on('dragstart',()=>{follow=false;$('locBtn').classList.remove('on')});
 // ---- Exit alert on passes: is the weather OK to go out to sea through this pass? ----
 function passEnds(p){const a=p.points[0],b=p.points[p.points.length-1];return p.lagoonEnd==='end'?{lag:b,sea:a}:{lag:a,sea:b}}
 // Weather check on passes: each parameter has a yellow (from) and red (from) threshold, set per pass or as default
-const WXLIM_DEF={wind:[15,25],gust:[22,32],swell:[1,1.8]};
-const WXP={wind:{n:'Wind',u:'kn',st:1},gust:{n:'Gusts',u:'kn',st:1},swell:{n:'Swell',u:'m',st:.1}};
+const WXLIM_DEF={wind:[15,25],swell:[1,1.8]};
+const DIR_TOL=15,DIR_HARD=.7; // within ±15° of the pass's bad direction → limits 30% lower
+const WXP={wind:{n:'Wind',u:'kn',st:1,h:'average of wind and gusts'},swell:{n:'Swell',u:'m',st:.1,h:''}};
+const angDiff=(a,b)=>Math.abs(((a-b)%360+540)%360-180);
 const LVL=[{c:'ok',i:'✓',t:'Good conditions',col:'#1b7a3d'},{c:'warn',i:'!',t:'Be careful',col:'#a66a00'},{c:'no',i:'✗',t:'Not recommended',col:'#c81414'}];
 function wxOn(p){return p.wxCheck!==false&&p.points.length>1}
 function defLim(){return Object.assign({},WXLIM_DEF,(D.settings&&D.settings.wxLim)||{})}
@@ -814,11 +816,33 @@ function exitCheck(p,ms){ // wind, gusts & swell near the sea side of the pass, 
   if(!WX||!WX.t)return null;const now=ms||Date.now();let i=WX.t.findIndex(t=>t>now-1800e3);if(i<0)return null;
   const q=passEnds(p).sea;let w=null,sw=null,dw=Infinity,ds=Infinity;
   WXG.forEach((g,k)=>{const d=map.distance(q,g),a=WX.wind[k]&&WX.wind[k][i],b=WX.swell[k]&&WX.swell[k][i];if(a&&d<dw){dw=d;w=a}if(b&&d<ds){ds=d;sw=b}});
-  if(!w)return null;const L=passLim(p),lv={wind:lvlOf(w.s,L.wind),gust:lvlOf(w.g,L.gust),swell:sw?lvlOf(sw.h,L.swell):0};
-  const lvl=Math.max(lv.wind,lv.gust,lv.swell);
-  return{lvl,ok:lvl===0,w,sw,lv,L,wOk:lv.wind<2,sOk:lv.swell<2}}
+  if(!w)return null;const L0=passLim(p),wv=(w.s+(w.g??w.s))/2,dir=p.dir||{},hit={},L={};
+  hit.wind=dir.wind!=null&&w.d!=null&&angDiff(w.d,dir.wind)<=DIR_TOL;hit.swell=!!sw&&dir.swell!=null&&sw.d!=null&&angDiff(sw.d,dir.swell)<=DIR_TOL;
+  for(const k in WXP)L[k]=hit[k]?L0[k].map(x=>+(x*DIR_HARD).toFixed(k==='swell'?2:1)):L0[k];
+  const lv={wind:lvlOf(wv,L.wind),swell:sw?lvlOf(sw.h,L.swell):0};
+  const lvl=Math.max(lv.wind,lv.swell);
+  return{lvl,ok:lvl===0,w,wv,sw,lv,L,hit,wOk:lv.wind<2,sOk:lv.swell<2}}
 function exitLines(p,c){const ic=n=>['🟢','🟡','🔴'][n],f=(k,v,d)=>`${ic(c.lv[k])} ${WXP[k].n} ${v.toFixed(d)} ${WXP[k].u} <span class="note">(🟡 ${c.L[k][0]} · 🔴 ${c.L[k][1]})</span>`;
-  return [f('wind',c.w.s,0)+` from ${compass(c.w.d)}`,f('gust',c.w.g,0),c.sw?f('swell',c.sw.h,1)+` from ${compass(c.sw.d)}${c.sw.p?' · '+Math.round(c.sw.p)+' s':''}`:'']}
+  const hd=k=>c.hit[k]?` <b style="color:#c81414">· bad direction, limits −30%</b>`:'';
+  return [f('wind',c.wv,0)+` from ${compass(c.w.d)} <span class="note">(wind ${Math.round(c.w.s)}, gusts ${Math.round(c.w.g)})</span>`+hd('wind'),c.sw?f('swell',c.sw.h,1)+` from ${compass(c.sw.d)}${c.sw.p?' · '+Math.round(c.sw.p)+' s':''}`+hd('swell'):'']}
+// direction knob: tap or drag to point at the bad direction ("from"); the shaded wedge is ±15°
+function knobSvg(v){const R=46,c=55,pt=(a,r)=>[c+r*Math.sin(a*Math.PI/180),c-r*Math.cos(a*Math.PI/180)];
+  let t='';['N','E','S','W'].forEach((l,i)=>{const[x,y]=pt(i*90,R-16);t+=`<text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="700" fill="#5b6f73">${l}</text>`});
+  for(let a=0;a<360;a+=22.5){const[x1,y1]=pt(a,R),[x2,y2]=pt(a,R-(a%90?3:6));t+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#9aa" stroke-width="1.5"/>`}
+  let w='';if(v!=null){const[a1,b1]=pt(v-DIR_TOL,R),[a2,b2]=pt(v+DIR_TOL,R),[nx,ny]=pt(v,R-4);
+    w=`<path d="M${c} ${c}L${a1} ${b1}A${R} ${R} 0 0 1 ${a2} ${b2}Z" fill="#ff3b3b" opacity=".35"/><line x1="${c}" y1="${c}" x2="${nx}" y2="${ny}" stroke="#c81414" stroke-width="4" stroke-linecap="round"/>`}
+  return `<svg viewBox="0 0 110 110" width="110" height="110"><circle cx="${c}" cy="${c}" r="${R}" fill="#fff" stroke="#cfc6b4" stroke-width="2"/>${w}${t}<circle cx="${c}" cy="${c}" r="5" fill="#14808f"/></svg>`}
+function knobHtml(k,v){return `<div style="text-align:center"><div class="note" style="font-weight:700">${WXP[k].n} from</div>
+  <div class="knob" id="kn_${k}" data-v="${v??''}" style="touch-action:none;cursor:pointer;display:inline-block">${knobSvg(v)}</div>
+  <div id="knl_${k}" style="font-weight:700">${v==null?'Off':compass(v)+' '+v+'°'}</div>
+  <button class="btn alt" style="padding:4px 10px;font-size:13px;margin-top:4px" data-a="knobOff" data-id="${k}">Off</button></div>`}
+function knobSet(el,v){el.dataset.v=v==null?'':v;el.innerHTML=knobSvg(v);const k=el.id.slice(3),l=$('knl_'+k);if(l)l.textContent=v==null?'Off':compass(v)+' '+v+'°'}
+function knobAt(el,e){const r=el.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;if(Math.hypot(x,y)<8)return;
+  knobSet(el,(Math.round(((Math.atan2(x,-y)*180/Math.PI)+360)%360/5)*5)%360)}
+let knobDrag=null;
+document.addEventListener('pointerdown',e=>{const el=e.target.closest&&e.target.closest('.knob');if(!el)return;e.preventDefault();knobDrag=el;knobAt(el,e)});
+document.addEventListener('pointermove',e=>{if(knobDrag)knobAt(knobDrag,e)});
+document.addEventListener('pointerup',()=>knobDrag=null);document.addEventListener('pointercancel',()=>knobDrag=null);
 function exitCheckHtml(p,ms){const c=exitCheck(p,ms);if(!c)return '<span class="note">Wind/swell not loaded yet (needs internet).</span>';
   const L0=LVL[c.lvl];return `<b style="color:${L0.col}">${L0.i} ${L0.t}</b><br>`+exitLines(p,c).filter(Boolean).join('<br>')}
 // approaching a pass from the lagoon side -> show the check once
@@ -1056,7 +1080,9 @@ function openPassage(id){
     ${p.wxCheck!==false?`<p style="margin:8px 0 0">${exitCheckHtml(p)}</p>`:''}
     <table style="width:100%;border-collapse:collapse;margin-top:8px"><tr><th></th><th style="text-align:left">🟡 Yellow from</th><th style="text-align:left">🔴 Red from</th></tr>
     ${Object.keys(WXP).map(k=>{const l=passLim(p)[k];return `<tr><td style="padding-right:6px"><b>${WXP[k].n}</b><br><span class="note">${WXP[k].u}</span></td><td><input id="pL_${k}0" type="number" step="${WXP[k].st}" inputmode="decimal" value="${l[0]}"></td><td><input id="pL_${k}1" type="number" step="${WXP[k].st}" inputmode="decimal" value="${l[1]}"></td></tr>`}).join('')}</table>
-    <p class="note" style="margin:6px 0 0">Below yellow = 🟢 green. Defaults: wind ${defLim().wind.join('/')} kn, gusts ${defLim().gust.join('/')} kn, swell ${defLim().swell.join('/')} m.</p>
+    <p class="note" style="margin:6px 0 0">Below yellow = 🟢 green. Wind = average of wind and gusts. Defaults: wind ${defLim().wind.join('/')} kn, swell ${defLim().swell.join('/')} m.</p>
+    <p style="margin:10px 0 2px"><b>Bad direction</b> <span class="note">– when the wind or swell comes from within ±${DIR_TOL}° of it, the limits are 30% lower. Tap or drag the dial.</span></p>
+    <div style="display:flex;justify-content:space-around;gap:8px">${knobHtml('wind',(p.dir||{}).wind)}${knobHtml('swell',(p.dir||{}).swell)}</div>
     <div class="btns" style="margin-top:6px"><button class="btn alt" data-a="limDefault" data-id="${p.id}">Use these for all passes</button><button class="btn alt" data-a="limReset" data-id="${p.id}">Back to defaults</button></div>
     <label class="f" for="pXS">Sea side / lagoon side: the lagoon is at the</label><select id="pXS"><option value="start"${p.lagoonEnd!=='end'?' selected':''}>Start of the line (first point drawn)</option><option value="end"${p.lagoonEnd==='end'?' selected':''}>End of the line (last point drawn)</option></select>
     <label class="f" style="display:flex;gap:10px;align-items:center"><input id="pXA" type="checkbox" style="width:22px;height:22px"${p.exitAlert?' checked':''}><span>Pop-up alert when heading out to sea through this pass</span></label>
@@ -1072,9 +1098,11 @@ function openPassage(id){
 function readLim(p){const g=defLim(),o={};
   for(const k in WXP){let y=parseFloat($('pL_'+k+'0').value),r=parseFloat($('pL_'+k+'1').value);if(isNaN(y)||isNaN(r))continue;if(r<y)[y,r]=[r,y];
     if(y!==g[k][0]||r!==g[k][1])o[k]=[y,r]}
-  p.lim=o;delete p.exitMaxWind;delete p.exitMaxSwell}
-ACTIONS.limDefault=id=>{const p=D.passages.find(x=>x.id===id);readLim(p);const L=passLim(p);D.settings.wxLim={wind:L.wind,gust:L.gust,swell:L.swell};
+  p.lim=o;delete p.exitMaxWind;delete p.exitMaxSwell;
+  const d={};for(const k in WXP){const kn=$('kn_'+k);if(kn&&kn.dataset.v!=='')d[k]=+kn.dataset.v}p.dir=d}
+ACTIONS.limDefault=id=>{const p=D.passages.find(x=>x.id===id);readLim(p);const L=passLim(p);D.settings.wxLim={wind:L.wind,swell:L.swell};
   D.passages.forEach(q=>{q.lim={};delete q.exitMaxWind;delete q.exitMaxSwell});save();drawMap();openPassage(id);flash('Thresholds applied to all passes')};
+ACTIONS.knobOff=k=>{const kn=$('kn_'+k);if(kn)knobSet(kn,null)};
 ACTIONS.limReset=id=>{const p=D.passages.find(x=>x.id===id);p.lim={};delete p.exitMaxWind;delete p.exitMaxSwell;save();drawMap();openPassage(id)};
 ACTIONS.savePass=id=>{const p=D.passages.find(x=>x.id===id);p.name=$('pN').value.trim()||'Passage';p.exitAlert=$('pXA').checked;p.lagoonEnd=$('pXS').value;p.wxCheck=$('pWC').checked;readLim(p);if(wxOn(p)&&!WX)loadWx();const v=$('pD').value;p.minDepth=v===''?'':+v;p.notes=$('pO').value;{const t=$('pMT').value;p.minTide=t===''?'':Math.max(0,Math.min(100,+t))}p.width=Math.max(4,+$('pW').value||15);p.alwaysSlow=$('pSlow').checked;save();drawMap();render();closeModal()};
 function openRoute(id){
