@@ -175,6 +175,7 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .dboat{display:flex;flex-direction:column;gap:10px;text-align:left;border:0;border-radius:18px;padding:16px;color:#fff;background:linear-gradient(135deg,#0b3d4a,#14808f);font:inherit;box-shadow:0 2px 10px rgba(11,61,74,.2)}
 .dboat small{opacity:.8;text-transform:uppercase;letter-spacing:.05em;font-size:12px}.dboat b{display:block;font-size:24px}.dboat div>span{opacity:.9}
 .dstats{display:flex;gap:16px;align-items:flex-end}.dstats span{display:flex;flex-direction:column;font-weight:700}.dstats .ed{margin-left:auto;opacity:.85;font-weight:600}
+.wkstrip{display:flex;gap:6px;overflow-x:auto;margin-top:6px;padding-bottom:4px}.wkday{flex:0 0 74px;display:flex;flex-direction:column;align-items:center;gap:3px;background:#f6f2ea;border-radius:12px;padding:8px 4px;cursor:pointer;position:relative;border:2px solid transparent}.wkday.good{border-color:#3ecf6e;background:#eafaf0}.wkday .ic{font-size:24px}.wkday small{font-size:12px;color:var(--muted);font-weight:700}.wkday .chip2{font-size:12px;padding:1px 6px}.wkok{position:absolute;top:2px;right:6px;color:#1b9e4b;font-weight:900}
 .ngrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.ngrid .dcard{margin:0}.nbig{font-size:30px;font-weight:800;color:var(--deep);line-height:1.1}.nlbl{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.prow{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid #eee;cursor:pointer}.prow:last-child{border-bottom:0}.prow b{flex:1}
 .dgrid{display:flex;flex-direction:column;gap:10px;margin-top:4px}.dcard{background:#fff;border-radius:16px;padding:12px;box-shadow:0 2px 10px rgba(11,61,74,.1);display:flex;flex-direction:column;gap:10px}
 .dtop{display:flex;align-items:center;gap:10px}.dname{flex:1;display:flex;flex-direction:column;align-items:flex-start;border:0;background:none;text-align:left;font:inherit;color:var(--ink);padding:0}
@@ -530,14 +531,17 @@ function weatherBlock(){
 // ---- Outings: conditions you set (wind, swell, tide, hours) -> which days of the week they are possible ----
 function planWindows(pl,d){ // d = one forecast day; returns possible time windows [{a,b}] in hours
   const ok=hr=>{const h=d.all.find(x=>x.hr===hr);if(!h)return false;
-    if(pl.maxWind!==''&&pl.maxWind!=null&&h.s>+pl.maxWind)return false;
+    if(pl.maxWind!==''&&pl.maxWind!=null&&(h.s+(h.g??h.s))/2>+pl.maxWind)return false;
+    if(pl.sky&&pl.sky!=='any'&&h.wc!=null&&h.wc>SKY[pl.sky].max)return false;
+    if(pl.maxRain!==''&&pl.maxRain!=null&&h.pp!=null&&h.pp>+pl.maxRain)return false;
     if(pl.maxSwell!==''&&pl.maxSwell!=null&&h.sw&&h.sw.h>+pl.maxSwell)return false;
     if(pl.minTide!==''&&pl.minTide!=null){if(!live())return false;if(tidePct(h.ms)<+pl.minTide)return false}
     return true};
   const out=[];let a=null;const from=+pl.from||0,to=+pl.to||24;
   for(let hr=from;hr<=to;hr++){if(hr<to&&ok(hr)){if(a==null)a=hr}else{if(a!=null&&hr-a>=(+pl.minHours||1))out.push({a,b:hr});a=null}}
   return out}
-function planCond(pl){return [pl.maxWind!==''&&pl.maxWind!=null?`wind ≤ ${pl.maxWind} kn`:'',pl.maxSwell!==''&&pl.maxSwell!=null?`swell ≤ ${pl.maxSwell} m`:'',pl.minTide!==''&&pl.minTide!=null?`tide ≥ ${pl.minTide}%`:'',`${pl.from}h–${pl.to}h`,`at least ${pl.minHours||1} h`].filter(Boolean).join(' · ')}
+const SKY={any:{t:'Any sky',max:99},fair:{t:'Sun or a few clouds 🌤️',max:2},sun:{t:'Sunny only ☀️',max:1},dry:{t:'Cloudy is fine, no rain ☁️',max:3}};
+function planCond(pl){return [pl.sky&&pl.sky!=='any'?SKY[pl.sky].t:'',pl.maxRain!==''&&pl.maxRain!=null?`rain ≤ ${pl.maxRain}%`:'',pl.maxWind!==''&&pl.maxWind!=null?`wind ≤ ${pl.maxWind} kn`:'',pl.maxSwell!==''&&pl.maxSwell!=null?`swell ≤ ${pl.maxSwell} m`:'',pl.minTide!==''&&pl.minTide!=null?`tide ≥ ${pl.minTide}%`:'',`${pl.from}h–${pl.to}h`,`at least ${pl.minHours||1} h`].filter(Boolean).join(' · ')}
 const wnd=w=>`${String(w.a).padStart(2,'0')}h–${String(w.b).padStart(2,'0')}h`;
 function plansBlock(days){
   const P=D.plans||[];
@@ -547,12 +551,14 @@ function plansBlock(days){
       <div class="l note">${esc(planCond(pl))}${pl.spot?` · to ${esc((D.spots.find(s=>s.id===pl.spot)||{}).name||'')}`:''}</div>
       ${res.length?`<div class="l">${res.map(x=>`<span class="chip2" style="background:#d9f5e2;margin:2px 4px 2px 0">✓ ${x.k===0?'Today':x.k===1?'Tomorrow':new Date(x.d.ms).toLocaleDateString('en-GB',{weekday:'short',day:'numeric'})} ${x.w.map(wnd).join(', ')}</span>`).join('')}</div>`:''}</div>`}).join('')+
   `<div class="btns" style="margin:4px 0 10px"><button class="btn alt" id="planNew">+ New outing</button></div>`}
-function openPlan(id){const pl=(D.plans||[]).find(x=>x.id===id)||{id:'',name:'',spot:'',maxWind:12,maxSwell:'',minTide:'',from:11,to:15,minHours:2};
+const PLAN_PRESETS={stunning:{name:'Stunning weather & best tide',spot:'',sky:'fair',maxRain:20,maxWind:12,maxSwell:1.2,minTide:60,from:9,to:16,minHours:2}};
+function openPlan(id,preset){const pl=(D.plans||[]).find(x=>x.id===id)||Object.assign({id:'',name:'',spot:'',sky:'any',maxRain:'',maxWind:12,maxSwell:'',minTide:'',from:11,to:15,minHours:2},PLAN_PRESETS[preset]||{});
   const num=(i,l,v,st)=>`<div><label class="f" for="${i}">${l}</label><input id="${i}" type="number" inputmode="decimal" step="${st||1}" value="${v??''}"></div>`;
   modal(`<h2>${id?'Edit outing':'New outing'}</h2>
   <label class="f" for="plN">Name</label><input id="plN" value="${esc(pl.name)}" placeholder="Lunch at Zurich">
   <label class="f" for="plS">Destination (optional)</label><select id="plS"><option value="">—</option>${D.spots.map(s=>`<option value="${s.id}"${s.id===pl.spot?' selected':''}>${esc(s.name)}</option>`).join('')}</select>
-  <div class="grid2">${num('plW','Wind at most (kn)',pl.maxWind)}${num('plSw','Swell at most (m)',pl.maxSwell,0.1)}</div>
+  <div class="grid2"><div><label class="f" for="plSky">Sky</label><select id="plSky">${Object.entries(SKY).map(([k,v])=>`<option value="${k}"${(pl.sky||'any')===k?' selected':''}>${v.t}</option>`).join('')}</select></div>${num('plR','Rain chance at most (%)',pl.maxRain,5)}</div>
+  <div class="grid2">${num('plW','Wind at most (kn, avg with gusts)',pl.maxWind)}${num('plSw','Swell at most (m)',pl.maxSwell,0.1)}</div>
   <div class="grid2">${num('plT','Tide at least (%)',pl.minTide)}${num('plH','For at least (hours)',pl.minHours)}</div>
   <div class="grid2">${num('plF','Between (hour)',pl.from)}${num('plTo','And (hour)',pl.to)}</div>
   <p class="note">Leave a box empty to ignore it. Example: wind at most 12 kn, tide at least 60%, between 11 and 15, for at least 2 hours.</p>
@@ -1160,9 +1166,9 @@ function openVariant(vid){
 const clampPct=x=>x===''?'':Math.max(0,Math.min(100,+x));
 ACTIONS.openVar=id=>openVariant(id);
 ACTIONS.planSave=id=>{const v=i=>$(i).value.trim();D.plans=D.plans||[];let pl=D.plans.find(x=>x.id===id);if(!pl){pl={id:uid()};D.plans.push(pl)}
-  Object.assign(pl,{name:v('plN')||'Outing',spot:v('plS'),maxWind:v('plW'),maxSwell:v('plSw'),minTide:v('plT'),minHours:v('plH')||1,from:+v('plF')||0,to:+v('plTo')||24});
-  save();closeModal();render();flash('Outing saved')};
-ACTIONS.planDel=id=>{D.plans=(D.plans||[]).filter(x=>x.id!==id);save();closeModal();render()};
+  Object.assign(pl,{name:v('plN')||'Outing',spot:v('plS'),sky:v('plSky'),maxRain:v('plR'),maxWind:v('plW'),maxSwell:v('plSw'),minTide:v('plT'),minHours:v('plH')||1,from:+v('plF')||0,to:+v('plTo')||24});
+  save();closeModal();render();if(!$('navd').hidden)navDashRender();flash('Outing saved')};
+ACTIONS.planDel=id=>{D.plans=(D.plans||[]).filter(x=>x.id!==id);save();closeModal();render();if(!$('navd').hidden)navDashRender()};
 let pickExit=null;
 ACTIONS.addExit=id=>{ACTIONS.saveVar(id,true);const{r,v}=findVariant(id);pickExit={vid:id};closeModal();
   $('sheet').classList.add('min');sizeSheet();map.fitBounds(v.points,{paddingTopLeft:[30,140],paddingBottomRight:[70,$('sheet').offsetHeight+30]});drawMap();
@@ -1762,7 +1768,21 @@ $('goNav').onclick=showNavDash;$('goSvc').onclick=()=>showSvc('menu');$('homeBtn
 // ---- Navigation dashboard: map preview + tide, weather and passes at a glance ----
 let navMini=null;
 function showNavDash(){['home','svc','chr','pro'].forEach(x=>$(x).hidden=true);$('navd').hidden=false;$('navd').scrollTop=0;navDashRender();
-  if(!WX&&D.passages.some(wxOn))loadWx().then(()=>{if(!$('navd').hidden)navDashRender()})}
+  if(!WX&&D.passages.some(wxOn))loadWx().then(()=>{if(!$('navd').hidden)navDashRender()});
+  if(!FC||Date.now()-FC.at>3600e3)loadForecast().then(()=>{if(!$('navd').hidden)navDashRender()}).catch(()=>{})}
+function navWeekHtml(){if(!FC)return '<div class="dcard" style="margin-top:10px"><div class="nlbl">7-day forecast</div><p class="note">Loading… (needs internet)</p></div>';
+  const days=fcDays(),P=D.plans||[],dn=(d,k)=>k===0?'Today':k===1?'Tmrw':new Date(d.ms).toLocaleDateString('en-GB',{weekday:'short'});
+  const avg=d=>{const a=d.all.filter(h=>h.hr>=6&&h.hr<=18);return a.length?Math.round(Math.max(...a.map(h=>(h.s+(h.g??h.s))/2))):'–'};
+  return `<div class="dcard" style="margin-top:10px"><div class="nlbl">7-day forecast${FC.near?' · '+esc(FC.near):''}</div>
+  <div class="wkstrip">${days.map((d,k)=>{const ok=P.filter(pl=>planWindows(pl,d).length);return `<div class="wkday${ok.length?' good':''}" data-wk="${k}"><small>${dn(d,k)}</small><span class="ic">${WCODE(d.wc)}</span><b>${Math.round(d.tmax)}°</b>
+    <span class="chip2" style="background:${wxColor(avg(d),'wind')}">${avg(d)} kn</span>${d.smax!=null?`<span class="chip2" style="background:${wxColor(d.smax,'swell')}">${d.smax.toFixed(1)} m</span>`:''}<small>💧${d.pp??'–'}%</small>${ok.length?'<span class="wkok">✓</span>':''}</div>`}).join('')}</div>
+  <p class="note" style="margin:4px 0 0">Daytime 6h–18h · wind = average with gusts · ✓ = one of your outings works</p></div>
+  <div class="dcard" style="margin-top:10px"><div class="nlbl">My outings</div>
+  ${P.length?P.map(pl=>{const res=days.map((d,k)=>({k,d,w:planWindows(pl,d)})).filter(x=>x.w.length);
+    return `<div class="prow" data-dplan="${pl.id}" style="flex-wrap:wrap"><span style="font-size:18px">${res.length?'✅':'⏸️'}</span><b>${esc(pl.name)}</b><span class="note">${res.length?res.length+' day'+(res.length>1?'s':''):'not this week'}</span>
+      <div style="width:100%" class="note">${esc(planCond(pl))}</div>
+      ${res.length?`<div style="width:100%">${res.map(x=>`<span class="chip2" style="background:#d9f5e2;margin:3px 4px 0 0;display:inline-block">${x.k===0?'Today':x.k===1?'Tomorrow':new Date(x.d.ms).toLocaleDateString('en-GB',{weekday:'short',day:'numeric'})} ${x.w.map(wnd).join(', ')}</span>`).join('')}</div>`:''}</div>`}).join(''):'<p class="note">Set the conditions you like and see which days they happen.</p>'}
+  <div class="btns" style="margin-top:8px">${P.some(p=>p.name===PLAN_PRESETS.stunning.name)?'':'<button class="btn" id="dPreset">+ Stunning weather &amp; best tide</button>'}<button class="btn alt" id="dPlanNew">+ My own conditions</button></div></div>`}
 function wxNear(ll){if(!WX||!WX.t)return null;let i=WX.t.findIndex(t=>t>Date.now()-1800e3);if(i<0)return null;let w=null,sw=null,dw=Infinity,ds=Infinity;
   WXG.forEach((g,k)=>{const d=map.distance(ll,g),a=WX.wind[k]&&WX.wind[k][i],b=WX.swell[k]&&WX.swell[k][i];if(a&&d<dw){dw=d;w=a}if(b&&d<ds){ds=d;sw=b}});return w?{w,sw}:null}
 function navDashRender(){const b=$('navBody'),now=nowMs(),pct=tidePct(),r=rising(),ex=EXT.filter(e=>e.ms>now).slice(0,2),sun=sunToday();
@@ -1777,10 +1797,14 @@ function navDashRender(){const b=$('navBody'),now=nowMs(),pct=tidePct(),r=rising
     <div class="dcard"><div class="nlbl">Wind &amp; swell</div>${wn?`<div class="nbig">${Math.round((wn.w.s+(wn.w.g??wn.w.s))/2)} kn</div>
       <div class="note">from ${compass(wn.w.d)} · gusts ${Math.round(wn.w.g)}${wn.sw?`<br>Swell ${wn.sw.h.toFixed(1)} m from ${compass(wn.sw.d)}`:''}</div>`:'<div class="note">Loading… (needs internet)</div>'}</div>
   </div>
+  ${navWeekHtml()}
   <div class="dcard" style="margin-top:10px"><div class="nlbl">Sun</div><div class="note" style="font-size:15px">🌅 ${hm(sun.rise)} · 🌇 ${hm(sun.set)}</div></div>
   <div class="dcard" style="margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="nlbl">Passes now</div><div class="note">🟢 ${n[0]} · 🟡 ${n[1]} · 🔴 ${n[2]}</div></div>
     ${P.length?P.map(x=>`<div class="prow" data-np="${x.p.id}"><span style="font-size:18px">${x.c?dot(x.c.lvl):'⚪'}</span><b>${esc(x.p.name)}</b><span class="st ${x.s.c}">${x.s.t}</span></div>`).join(''):'<p class="note">No pass with a weather check yet.</p>'}</div>`;
   $('navOpen').onclick=showNav;
+  if($('dPreset'))$('dPreset').onclick=()=>openPlan('','stunning');if($('dPlanNew'))$('dPlanNew').onclick=()=>openPlan('');
+  b.querySelectorAll('[data-dplan]').forEach(el=>el.onclick=()=>openPlan(el.dataset.dplan));
+  b.querySelectorAll('[data-wk]').forEach(el=>el.onclick=()=>{fcOpen=+el.dataset.wk;showNav();setTimeout(()=>{const t=document.querySelector('[data-tab=weather]');if(t)t.click()},150)});
   b.querySelectorAll('[data-np]').forEach(el=>el.onclick=()=>{showNav();setTimeout(()=>openPassage(el.dataset.np),120)});
   if(navMini){navMini.remove();navMini=null}
   navMini=L.map('navMini',{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,touchZoom:false,boxZoom:false,keyboard:false,tap:false});
