@@ -370,20 +370,24 @@ let PCT=null;
 function tidePct(ms){
   if(ms===undefined){if(PCT!=null)return PCT;ms=nowMs()}
   if(!live())return +D.settings.pct;
-  let a=null,b=null;for(const e of EXT){if(e.ms<=ms)a=e;else{b=e;break}}
-  if(!a||!b)return +D.settings.pct;
-  const lo=Math.min(a.h,b.h),hi=Math.max(a.h,b.h);if(hi-lo<.02)return 50;
+  // 0% = lowest tide and 100% = highest tide over the whole period loaded (about 5 weeks, so big and small tides are both in it):
+  // on small tides the high of the day stays well below 100%
+  const lo=TIDE.lo,hi=TIDE.hi;if(hi-lo<.02)return 50;
   return Math.max(0,Math.min(100,Math.round((hAt(ms)-lo)/(hi-lo)*100)));
 }
+function tideStrength(ms=nowMs()){if(!live()||EXT.length<3)return null; // today's range compared with the biggest range in the period
+  let a=null,b=null;for(const e of EXT){if(e.ms<=ms)a=e;else{b=e;break}}if(!a||!b)return null;
+  let mx=0;for(let i=1;i<EXT.length;i++)mx=Math.max(mx,Math.abs(EXT[i].h-EXT[i-1].h));
+  const r=Math.abs(a.h-b.h),f=mx?r/mx:0;return{range:r,f,t:f>=.75?'Big tides':f<=.45?'Small tides':'Medium tides'}}
 function rising(ms=nowMs()){return live()?hAt(ms+6e5)>hAt(ms):null}
 function tideM(ms=nowMs()){return live()?hAt(ms)-Math.min(...TIDE.h):tidePct(ms)/100*(+D.settings.range||.6)}
 function nextAtLeast(pct,from=nowMs()){if(!live())return null;for(let ms=from;ms<from+36*3600e3;ms+=6e5)if(tidePct(ms)>=pct)return ms;return null}
 async function loadTide(){
   try{
-    const r=await fetch('https://marine-api.open-meteo.com/v1/marine?latitude=-19.97&longitude=57.57&hourly=sea_level_height_msl&timezone=Indian%2FMauritius&timeformat=unixtime&past_days=1&forecast_days=8');
+    const r=await fetch('https://marine-api.open-meteo.com/v1/marine?latitude=-19.97&longitude=57.57&hourly=sea_level_height_msl&timezone=Indian%2FMauritius&timeformat=unixtime&past_days=31&forecast_days=8');
     const j=await r.json();const t=[],h=[];
     j.hourly.time.forEach((x,i)=>{const v=j.hourly.sea_level_height_msl[i];if(v!=null){t.push(x*1000);h.push(v)}});
-    if(t.length<24)throw 0;TIDE={t,h};findExtremes();refreshTide();
+    if(t.length<24)throw 0;TIDE={t,h,lo:Math.min(...h),hi:Math.max(...h)};findExtremes();refreshTide();
   }catch(e){TIDE=null;if(D.settings.tideMode==='live')flash('Live tide unavailable (no internet?). Using manual tide.');refreshTide()}
 }
 // ---- Wind & swell (Open-Meteo, free, no key) ----
@@ -1793,7 +1797,7 @@ function navDashRender(){const b=$('navBody'),now=nowMs(),pct=tidePct(),r=rising
     <button class="btn" id="navOpen" style="margin:10px;width:calc(100% - 20px)">Open the map ›</button></div>
   <div class="ngrid">
     <div class="dcard"><div class="nlbl">Tide</div><div class="nbig">${pct}% ${r==null?'':r?'↑':'↓'}</div>
-      <div class="note">${live()?ex.map(e=>`${e.hi?'High':'Low'} ${hm(e.ms)}`).join(' · '):'Manual tide'}</div></div>
+      <div class="note">${live()?ex.map(e=>`${e.hi?'High':'Low'} ${hm(e.ms)} (${tidePct(e.ms)}%)`).join(' · '):'Manual tide'}${(()=>{const t=tideStrength();return t?`<br>${t.t} · range ${t.range.toFixed(2)} m`:''})()}</div></div>
     <div class="dcard"><div class="nlbl">Wind &amp; swell</div>${wn?`<div class="nbig">${Math.round((wn.w.s+(wn.w.g??wn.w.s))/2)} kn</div>
       <div class="note">from ${compass(wn.w.d)} · gusts ${Math.round(wn.w.g)}${wn.sw?`<br>Swell ${wn.sw.h.toFixed(1)} m from ${compass(wn.sw.d)}`:''}</div>`:'<div class="note">Loading… (needs internet)</div>'}</div>
   </div>
