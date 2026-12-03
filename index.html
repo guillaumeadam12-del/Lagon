@@ -176,6 +176,7 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .dboat small{opacity:.8;text-transform:uppercase;letter-spacing:.05em;font-size:12px}.dboat b{display:block;font-size:24px}.dboat div>span{opacity:.9}
 .dstats{display:flex;gap:16px;align-items:flex-end}.dstats span{display:flex;flex-direction:column;font-weight:700}.dstats .ed{margin-left:auto;opacity:.85;font-weight:600}
 .wkstrip{display:flex;gap:6px;overflow-x:auto;margin-top:6px;padding-bottom:4px}.wkday{flex:0 0 74px;display:flex;flex-direction:column;align-items:center;gap:3px;background:#f6f2ea;border-radius:12px;padding:8px 4px;cursor:pointer;position:relative;border:2px solid transparent}.wkday.good{border-color:#3ecf6e;background:#eafaf0}.wkday .ic{font-size:24px}.wkday small{font-size:12px;color:var(--muted);font-weight:700}.wkday .chip2{font-size:12px;padding:1px 6px}.wkok{position:absolute;top:2px;right:6px;color:#1b9e4b;font-weight:900}
+.sugrow{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #eee;cursor:pointer}.sugrow:last-of-type{border-bottom:0}.sthumb{flex:0 0 64px;width:64px;height:48px;border-radius:10px;background:linear-gradient(160deg,#2fb3c2,#14808f);display:block}.sugt{flex:1;min-width:0}.sugh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.sugh b{font-size:16px}.sugtag{font-size:14px;color:#14808f;font-style:italic;margin:1px 0 2px}
 .ngrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.ngrid .dcard{margin:0}.nbig{font-size:30px;font-weight:800;color:var(--deep);line-height:1.1}.nlbl{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.prow{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid #eee;cursor:pointer}.prow:last-child{border-bottom:0}.prow b{flex:1}
 .dgrid{display:flex;flex-direction:column;gap:10px;margin-top:4px}.dcard{background:#fff;border-radius:16px;padding:12px;box-shadow:0 2px 10px rgba(11,61,74,.1);display:flex;flex-direction:column;gap:10px}
 .dtop{display:flex;align-items:center;gap:10px}.dname{flex:1;display:flex;flex-direction:column;align-items:flex-start;border:0;background:none;text-align:left;font:inherit;color:var(--ink);padding:0}
@@ -1079,6 +1080,8 @@ function openSpot(id){
   modal(`<h2>${esc(s.name)}</h2><p class="note">${esc((TYPES[s.type]||TYPES.other)[0])}${dist}</p>
   <label class="f" for="sN">Name</label><input id="sN" value="${esc(s.name)}">
   <label class="f" for="sT">Type</label><select id="sT">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${k===s.type?' selected':''}>${v[0]}</option>`).join('')}</select>
+  <label class="f" style="display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #cfc6b4;border-radius:10px;padding:12px;margin-top:12px"><input id="sSug" type="checkbox" style="width:22px;height:22px"${s.suggest?' checked':''}><span><b>Suggest on the dashboard</b><br><span class="note">Shows in "Trips by the tide" with the times to go</span></span></label>
+  <label class="f" for="sTag">Short description (one line)</label><input id="sTag" maxlength="70" placeholder="e.g. Clear lagoon · great swimming" value="${esc(s.tagline||'')}">
   <label class="f" for="sMT">Minimum tide to reach it (%) — optional</label><input id="sMT" type="number" step="5" min="0" max="100" inputmode="numeric" placeholder="e.g. 30" value="${esc(s.minTide??'')}">
   <label class="f" for="sO">How to get there / notes</label><textarea id="sO" rows="4">${esc(s.notes)}</textarea>
   <p class="note">${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}</p>
@@ -1087,7 +1090,7 @@ function openSpot(id){
   <button class="btn danger" data-a="delSpot" data-id="${s.id}">Delete</button>
   <button class="btn alt" data-a="close">Close</button></div>`);
 }
-ACTIONS.saveSpot=id=>{const s=D.spots.find(x=>x.id===id);s.name=$('sN').value.trim()||'Spot';s.type=$('sT').value;s.notes=$('sO').value;{const t=$('sMT').value;s.minTide=t===''?'':Math.max(0,Math.min(100,+t))}save();drawMap();render();closeModal()};
+ACTIONS.saveSpot=id=>{const s=D.spots.find(x=>x.id===id);s.name=$('sN').value.trim()||'Spot';s.suggest=$('sSug').checked;s.tagline=$('sTag').value.trim();s.type=$('sT').value;s.notes=$('sO').value;{const t=$('sMT').value;s.minTide=t===''?'':Math.max(0,Math.min(100,+t))}save();drawMap();render();closeModal()};
 ACTIONS.moveSpot=id=>{if(!me){startGPS();flash('Waiting for GPS…');return}const s=D.spots.find(x=>x.id===id);s.lat=me[0];s.lng=me[1];save();drawMap();openSpot(id)};
 ACTIONS.delSpot=id=>{D.spots=D.spots.filter(x=>x.id!==id);save();drawMap();render();closeModal()};
 
@@ -1825,7 +1828,12 @@ function navDashRender(){const b=$('navBody'),now=nowMs(),pct=tidePct(),r=rising
 let SUG={key:null,res:{},busy:false};
 function homeSpot(){const id=D.settings.home;return D.spots.find(s=>s.id===id)||D.spots.find(s=>/^grand ba(y|ie)$/i.test(s.name.trim()))||D.spots.find(s=>/grand ba/i.test(s.name))||D.spots[0]}
 try{const c=JSON.parse(localStorage.getItem(KEY+'.sug')||'null');if(c&&c.key)SUG=c}catch(e){}
-function sugKey(){const h=homeSpot();return (h&&h.id)+'|'+dataSig()}
+function sugKey(){const h=homeSpot(),t=JSON.stringify([D.spots.map(s=>[s.id,s.lat,s.lng,s.minTide]),D.passages,D.zones,D.routes]);let x=0;for(let i=0;i<t.length;i++)x=(x*31+t.charCodeAt(i))|0;return 'v2|'+(h&&h.id)+'|'+x+':'+t.length}
+function trackSvg(pts,col){if(!pts||pts.length<2)return '<span class="sthumb"></span>';const W=64,H=48,p=5;
+  const la=pts.map(q=>q[0]),lo=pts.map(q=>q[1]),y0=Math.min(...la),y1=Math.max(...la),x0=Math.min(...lo),x1=Math.max(...lo),k=Math.min((W-2*p)/((x1-x0)||1e-9),(H-2*p)/((y1-y0)||1e-9));
+  const ox=(W-(x1-x0)*k)/2,oy=(H-(y1-y0)*k)/2,P=pts.map(q=>[(ox+(q[1]-x0)*k).toFixed(1),(oy+(y1-q[0])*k).toFixed(1)]),e=P[P.length-1];
+  return `<svg class="sthumb" viewBox="0 0 ${W} ${H}"><polyline points="${P.map(q=>q.join(',')).join(' ')}" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" opacity=".7"/><polyline points="${P.map(q=>q.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${P[0][0]}" cy="${P[0][1]}" r="3.5" fill="#0b3d4a" stroke="#fff" stroke-width="1.5"/><circle cx="${e[0]}" cy="${e[1]}" r="4.5" fill="#ff6b4a" stroke="#fff" stroke-width="1.5"/></svg>`}
+function thin(P,n){if(P.length<=n)return P;const out=[];for(let i=0;i<n;i++)out.push(P[Math.round(i*(P.length-1)/(n-1))]);return out}
 function tideWins(req,max,day0){ // windows of daylight where req <= tide% <= max, on the day starting at day0 (local midnight)
   const su=sunTimes(day0+12*36e5),from=Math.max(su.rise,day0===dayStart(nowMs())?nowMs():0),to=su.set,out=[];let a=null;
   for(let ms=Math.ceil(from/9e5)*9e5;ms<=to;ms+=9e5){const p=tidePct(ms),ok=p>=req&&p<=max;if(ok&&a==null)a=ms;if((!ok||ms+9e5>to)&&a!=null){if(ms-a>=36e5)out.push({a,b:ms});a=null}}
@@ -1836,24 +1844,25 @@ function sugCalc(sp){const h=homeSpot();if(!h||sp.id===h.id)return null;
   if(!T.length)return{none:true};
   T.forEach(t=>{t.max=Math.min(100,...t.legs.map(l=>l.max??100));t.req=Math.max(t.req,hasMinTide(sp)?+sp.minTide:0)});
   const best=T.slice().sort((x,y)=>(x.req-y.req)||(x.cost-y.cost))[0]; // the way that needs the least tide
-  return{req:best.req,max:best.max,cost:best.cost,via:best.legs.filter(l=>l.kind!=='hop').map(l=>l.name),idx:T.indexOf(best)}}
+  return{req:best.req,max:best.max,cost:best.cost,via:best.legs.filter(l=>l.kind!=='hop').map(l=>l.name),idx:T.indexOf(best),pts:thin(best.legs.flatMap(l=>l.pts),40).map(q=>[+(+q[0]).toFixed(5),+(+q[1]).toFixed(5)])}}
 function sugHtml(){const h=homeSpot();if(!h)return '<div class="nlbl">Suggested trips</div><p class="note">Add spots first.</p>';
   const opts=D.spots.map(s=>`<option value="${s.id}"${s.id===h.id?' selected':''}>${esc(s.name)}</option>`).join('');
   const head=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="nlbl">Trips by the tide</div><select id="sugHome" style="width:auto;max-width:60%;padding:4px 8px;font-size:14px">${opts}</select></div>`;
   if(!live())return head+'<p class="note">Needs the live tide.</p>';
   const R=SUG.key===sugKey()?SUG.res:{},rows=[],today=dayStart(nowMs()),tmw=today+864e5;
-  D.spots.forEach(sp=>{if(sp.id===h.id)return;const r=R[sp.id];if(r===undefined){rows.push({sp,w:null,o:9e15,t:'…'});return}if(!r||r.none)return;
+  const picked=D.spots.some(s=>s.suggest&&s.id!==h.id);
+  D.spots.forEach(sp=>{if(sp.id===h.id||(picked&&!sp.suggest))return;const r=R[sp.id];if(r===undefined){rows.push({sp,w:null,o:9e15,t:'…'});return}if(!r||r.none)return;
     const dep=d=>tideWins(r.req,r.max,d).map(v=>({a:v.a,b:Math.floor((v.b-r.cost*6e4)/3e5)*3e5})).filter(v=>v.b-v.a>=15*6e4); // leave early enough to arrive before the tide drops
     let w=dep(today),when='Today';if(!w.length){w=dep(tmw);when='Tomorrow'}
     rows.push({sp,r,w,when,o:w.length?(when==='Today'?0:1e13)+w[0].a:9e14})});
   rows.sort((a,b)=>a.o-b.o);
   const pending=rows.some(x=>x.t==='…');
-  return head+`<p class="note" style="margin:2px 0 6px">From <b>${esc(h.name)}</b>, in daylight: when to leave so the tide is right all the way.</p>`+
+  return head+`<p class="note" style="margin:2px 0 6px">From <b>${esc(h.name)}</b>, in daylight: when to leave so the tide is right all the way.${picked?'':' Tick <b>Suggest on the dashboard</b> on your favourite spots to show only those.'}</p>`+
     (!pending&&rows.length===0&&Object.keys(R).length?`<p class="note">No route of yours starts near <b>${esc(h.name)}</b>. Choose another start above, or draw a route from there.</p>`:'')+
     rows.filter(x=>x.t!=='…').slice(0,SUG.all?99:6).map(x=>{const nowIn=x.when==='Today'&&x.w.some(v=>v.a<=nowMs()+9e5&&v.b>nowMs());
-      return `<div class="prow" data-sug="${x.sp.id}" style="flex-wrap:wrap"><span style="font-size:18px">${!x.w.length?'⛔':nowIn?'🟢':'🕒'}</span><b>${esc(x.sp.name)}</b>
-      <span class="note">${fmtMin(x.r.cost)}</span>
-      <div style="width:100%;font-size:15px">${x.w.length?`${x.when}, leave <b>${x.w.map(v=>hm(v.a)+'–'+hm(v.b)).join(', ')}</b>`:'<span class="note">Not in daylight today or tomorrow</span>'}${x.r.req>0?` <span class="note">· needs ${x.r.req}%${x.r.max<100?'–'+x.r.max+'%':''} tide</span>`:' <span class="note">· any tide</span>'}</div></div>`}).join('')+
+      return `<div class="sugrow" data-sug="${x.sp.id}">${trackSvg(x.r.pts,!x.w.length?'#d93636':nowIn?'#1b9e4b':'#e0a030')}<div class="sugt"><div class="sugh"><b>${esc(x.sp.name)}</b><span class="note">${fmtMin(x.r.cost)}</span></div>
+      ${x.sp.tagline?`<div class="sugtag">${esc(x.sp.tagline)}</div>`:''}
+      <div style="font-size:14px">${!x.w.length?'⛔ ':nowIn?'🟢 ':'🕒 '}${x.w.length?`${x.when}, leave <b>${x.w.map(v=>hm(v.a)+'–'+hm(v.b)).join(', ')}</b>`:'<span class="note">Not in daylight today or tomorrow</span>'}${x.r.req>0?` <span class="note">· needs ${x.r.req}%${x.r.max<100?'–'+x.r.max+'%':''} tide</span>`:' <span class="note">· any tide</span>'}</div></div></div>`}).join('')+
     (!SUG.all&&rows.filter(x=>x.t!=='…').length>6?`<button class="btn alt" id="sugAll" style="margin-top:8px;width:100%">Show all ${rows.filter(x=>x.t!=='…').length} destinations</button>`:'')+
     (pending?'<p class="note">Working out the routes…</p>':'')+(D.spots.length>1?'':'<p class="note">No other spots.</p>')}
 function sugBind(){if($('sugAll'))$('sugAll').onclick=()=>{SUG.all=true;$('sugCard').innerHTML=sugHtml();sugBind()};const sel=$('sugHome');if(sel)sel.onchange=()=>{D.settings.home=sel.value;save();$('sugCard').innerHTML=sugHtml();sugBind();sugRun()};
