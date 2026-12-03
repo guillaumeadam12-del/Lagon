@@ -175,6 +175,7 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .dboat{display:flex;flex-direction:column;gap:10px;text-align:left;border:0;border-radius:18px;padding:16px;color:#fff;background:linear-gradient(135deg,#0b3d4a,#14808f);font:inherit;box-shadow:0 2px 10px rgba(11,61,74,.2)}
 .dboat small{opacity:.8;text-transform:uppercase;letter-spacing:.05em;font-size:12px}.dboat b{display:block;font-size:24px}.dboat div>span{opacity:.9}
 .dstats{display:flex;gap:16px;align-items:flex-end}.dstats span{display:flex;flex-direction:column;font-weight:700}.dstats .ed{margin-left:auto;opacity:.85;font-weight:600}
+.ngrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.ngrid .dcard{margin:0}.nbig{font-size:30px;font-weight:800;color:var(--deep);line-height:1.1}.nlbl{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.prow{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid #eee;cursor:pointer}.prow:last-child{border-bottom:0}.prow b{flex:1}
 .dgrid{display:flex;flex-direction:column;gap:10px;margin-top:4px}.dcard{background:#fff;border-radius:16px;padding:12px;box-shadow:0 2px 10px rgba(11,61,74,.1);display:flex;flex-direction:column;gap:10px}
 .dtop{display:flex;align-items:center;gap:10px}.dname{flex:1;display:flex;flex-direction:column;align-items:flex-start;border:0;background:none;text-align:left;font:inherit;color:var(--ink);padding:0}
 .dname small{opacity:.65;font-size:12px;text-transform:uppercase;letter-spacing:.04em}.dname b{font-size:17px}.dname span{font-size:14px;opacity:.8}
@@ -290,6 +291,11 @@ details.dcard summary{cursor:pointer;list-style:none}
 <section id="chr" class="screen" hidden>
   <div class="shead"><button class="round2" data-home aria-label="Back">‹</button><h2>Charter</h2></div>
   <div class="sbody" id="chrBody"></div>
+</section>
+
+<section id="navd" class="screen" hidden>
+  <div class="shead"><button class="round2" data-home aria-label="Back">‹</button><h2>Navigation</h2></div>
+  <div class="sbody" id="navBody"></div>
 </section>
 
 <section id="svc" class="screen" hidden>
@@ -1745,14 +1751,48 @@ if(D.passages.some(wxOn))setTimeout(()=>loadWx(),1500);setInterval(()=>{if(WX&&D
 // Where service requests are sent. Fill in the WhatsApp number (international format, digits only, e.g. 2305xxxxxxx).
 const SERVICE_WHATSAPP='';
 const SERVICE_NAME='Imersea service';
-function showHome(){try{liveStop()}catch(e){}try{badges()}catch(e){}$('pro').hidden=true;$('home').hidden=false;$('svc').hidden=true;$('chr').hidden=true;$('homeTide').textContent='Tide now '+tidePct()+'%'+(live()?(rising()?' · rising':' · falling'):'')}
-function showNav(){$('pro').hidden=true;$('home').hidden=true;$('svc').hidden=true;$('chr').hidden=true;setTimeout(()=>map.invalidateSize(),50);navWarn()}
-function showSvc(view){$('pro').hidden=true;$('home').hidden=true;$('chr').hidden=true;$('svc').hidden=false;$('svc').scrollTop=0;svcRender(view||'menu')}
-function showChr(view){$('pro').hidden=true;$('home').hidden=true;$('svc').hidden=true;$('chr').hidden=false;$('chr').scrollTop=0;chrRender(view||'book')}
-function showPro(){['home','svc','chr'].forEach(x=>$(x).hidden=true);$('pro').hidden=false;$('pro').scrollTop=0;proRender()}
+function showHome(){try{liveStop()}catch(e){}try{badges()}catch(e){}$('navd').hidden=true;$('pro').hidden=true;$('home').hidden=false;$('svc').hidden=true;$('chr').hidden=true;$('homeTide').textContent='Tide now '+tidePct()+'%'+(live()?(rising()?' · rising':' · falling'):'')}
+function showNav(){$('navd').hidden=true;$('pro').hidden=true;$('home').hidden=true;$('svc').hidden=true;$('chr').hidden=true;setTimeout(()=>map.invalidateSize(),50);navWarn()}
+function showSvc(view){$('navd').hidden=true;$('pro').hidden=true;$('home').hidden=true;$('chr').hidden=true;$('svc').hidden=false;$('svc').scrollTop=0;svcRender(view||'menu')}
+function showChr(view){$('navd').hidden=true;$('pro').hidden=true;$('home').hidden=true;$('svc').hidden=true;$('chr').hidden=false;$('chr').scrollTop=0;chrRender(view||'book')}
+function showPro(){['home','svc','chr','navd'].forEach(x=>$(x).hidden=true);$('pro').hidden=false;$('pro').scrollTop=0;proRender()}
 $('goPro').onclick=showPro;
 $('goChr').onclick=()=>showChr('live');
-$('goNav').onclick=showNav;$('goSvc').onclick=()=>showSvc('menu');$('homeBtn').onclick=showHome;
+$('goNav').onclick=showNavDash;$('goSvc').onclick=()=>showSvc('menu');$('homeBtn').onclick=showNavDash;
+// ---- Navigation dashboard: map preview + tide, weather and passes at a glance ----
+let navMini=null;
+function showNavDash(){['home','svc','chr','pro'].forEach(x=>$(x).hidden=true);$('navd').hidden=false;$('navd').scrollTop=0;navDashRender();
+  if(!WX&&D.passages.some(wxOn))loadWx().then(()=>{if(!$('navd').hidden)navDashRender()})}
+function wxNear(ll){if(!WX||!WX.t)return null;let i=WX.t.findIndex(t=>t>Date.now()-1800e3);if(i<0)return null;let w=null,sw=null,dw=Infinity,ds=Infinity;
+  WXG.forEach((g,k)=>{const d=map.distance(ll,g),a=WX.wind[k]&&WX.wind[k][i],b=WX.swell[k]&&WX.swell[k][i];if(a&&d<dw){dw=d;w=a}if(b&&d<ds){ds=d;sw=b}});return w?{w,sw}:null}
+function navDashRender(){const b=$('navBody'),now=nowMs(),pct=tidePct(),r=rising(),ex=EXT.filter(e=>e.ms>now).slice(0,2),sun=sunToday();
+  const P=D.passages.filter(wxOn).map(p=>({p,c:exitCheck(p),s:passStatus(p)})).sort((a,b)=>((b.c?b.c.lvl:-1)-(a.c?a.c.lvl:-1))||a.p.name.localeCompare(b.p.name));
+  const n=[0,0,0];P.forEach(x=>x.c&&n[x.c.lvl]++);
+  const wn=wxNear(map.getCenter()),dot=l=>['🟢','🟡','🔴'][l]??'⚪';
+  b.innerHTML=`<div class="dcard" style="padding:0;overflow:hidden;margin:0"><div id="navMini" style="height:220px;cursor:pointer"></div>
+    <button class="btn" id="navOpen" style="margin:10px;width:calc(100% - 20px)">Open the map ›</button></div>
+  <div class="ngrid">
+    <div class="dcard"><div class="nlbl">Tide</div><div class="nbig">${pct}% ${r==null?'':r?'↑':'↓'}</div>
+      <div class="note">${live()?ex.map(e=>`${e.hi?'High':'Low'} ${hm(e.ms)}`).join(' · '):'Manual tide'}</div></div>
+    <div class="dcard"><div class="nlbl">Wind &amp; swell</div>${wn?`<div class="nbig">${Math.round((wn.w.s+(wn.w.g??wn.w.s))/2)} kn</div>
+      <div class="note">from ${compass(wn.w.d)} · gusts ${Math.round(wn.w.g)}${wn.sw?`<br>Swell ${wn.sw.h.toFixed(1)} m from ${compass(wn.sw.d)}`:''}</div>`:'<div class="note">Loading… (needs internet)</div>'}</div>
+  </div>
+  <div class="dcard" style="margin-top:10px"><div class="nlbl">Sun</div><div class="note" style="font-size:15px">🌅 ${hm(sun.rise)} · 🌇 ${hm(sun.set)}</div></div>
+  <div class="dcard" style="margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="nlbl">Passes now</div><div class="note">🟢 ${n[0]} · 🟡 ${n[1]} · 🔴 ${n[2]}</div></div>
+    ${P.length?P.map(x=>`<div class="prow" data-np="${x.p.id}"><span style="font-size:18px">${x.c?dot(x.c.lvl):'⚪'}</span><b>${esc(x.p.name)}</b><span class="st ${x.s.c}">${x.s.t}</span></div>`).join(''):'<p class="note">No pass with a weather check yet.</p>'}</div>`;
+  $('navOpen').onclick=showNav;
+  b.querySelectorAll('[data-np]').forEach(el=>el.onclick=()=>{showNav();setTimeout(()=>openPassage(el.dataset.np),120)});
+  if(navMini){navMini.remove();navMini=null}
+  navMini=L.map('navMini',{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,touchZoom:false,boxZoom:false,keyboard:false,tap:false});
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18}).addTo(navMini);
+  const pts=[];
+  if(D.settings.routesOn!==false)D.routes.forEach(rt=>rt.variants.forEach(v=>{if(v.points.length>1)L.polyline(v.points,{color:'#b98cff',weight:2,opacity:.8,interactive:false}).addTo(navMini)}));
+  P.forEach(x=>{const q=passEnds(x.p).lag;pts.push(q);L.polyline(x.p.points,{color:'#fff',weight:3,opacity:.9,interactive:false}).addTo(navMini);
+    L.circleMarker(q,{radius:6,weight:2,color:'#fff',fillOpacity:1,fillColor:x.c?['#1b9e4b','#f5b40b','#d93636'][x.c.lvl]:'#777',interactive:false}).addTo(navMini)});
+  if(typeof me!=='undefined'&&me){L.circleMarker(me,{radius:7,weight:3,color:'#fff',fillColor:'#1e63d6',fillOpacity:1,interactive:false}).addTo(navMini);pts.push(me)}
+  if(pts.length)navMini.fitBounds(pts,{padding:[20,20],maxZoom:14});else navMini.setView(map.getCenter(),12);
+  navMini.on('click',showNav)}
+$('navd').addEventListener('click',e=>{if(e.target.closest('[data-home]'))return showHome()});
 const REQ={
   tech:{t:'Ask for technical intervention',c:'#ff6b4a',ic:'<path d="M14.7 6.3a4 4 0 00-5.4 5.1L3 17.7 6.3 21l6.3-6.3a4 4 0 005.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',sub:'Breakdown, repair, maintenance'},
   advice:{t:'Ask for advice',c:'#14808f',ic:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 0c0 1.7-2.5 2-2.5 4"/><path d="M12 17h.01"/>',sub:'A question about your boat or a route'},
