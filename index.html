@@ -184,6 +184,7 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .dname em{font-style:normal;font-size:13px;font-weight:700;margin-top:2px}.dname em.ok{color:#2b9a5f}.dname em.warn{color:#c77a00}.dname em.bad{color:#e0402a}
 .dcall{width:44px;height:44px;border-radius:50%;background:#f1ede4;display:grid;place-items:center;text-decoration:none;font-size:20px}
 .bmacts{display:flex;gap:8px;flex-wrap:wrap}.bmacts button{flex:1 1 40%;min-height:48px;border-radius:12px;border:2px solid #e6e0d4;background:#faf8f3;font:inherit;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
+.crew{display:flex;gap:-6px}.av{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:14px;border:2px solid #fff;margin-right:-8px}.rrow{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #eee}.rrow:last-child{border-bottom:0}.rrow .when{flex:0 0 118px;font-weight:700;font-size:14px}.rrow .who{flex:1;font-size:15px}.rrow .x{border:0;background:none;font-size:18px;color:#999;cursor:pointer}.today{background:#eafaf0;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:15px}
 .wgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wst{background:#f6f2ea;border-radius:12px;padding:8px 10px;border-left:5px solid #2b9a5f}.wst.warn{border-color:#e0a030}.wst.bad{border-color:#d93636;background:#fdecea}.wst small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;opacity:.65;font-weight:700}.wst b{display:block;font-size:17px}.wst span{font-size:12.5px;color:var(--muted)}.demo{background:#e0a030;color:#fff;border-radius:6px;padding:1px 6px;font-size:10px;margin-left:6px;vertical-align:2px}.wev{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #eee;font-size:14px}.wev i{font-style:normal;font-size:18px}.wev small{color:var(--muted);white-space:nowrap}
 .dsec{font-size:12px;text-transform:uppercase;letter-spacing:.05em;opacity:.65;font-weight:700}
 .bmacts.adm .admbtn{flex:1 1 40%;min-height:70px;justify-content:flex-start;text-align:left;gap:8px;padding:8px}.admbtn .ti{width:36px;height:36px;flex:none;border-radius:10px}.admbtn .ti svg{width:20px;height:20px}.admbtn>span:last-child{display:flex;flex-direction:column;font-weight:600}.admbtn small{opacity:.7;font-weight:500;font-size:12px}.admbtn em{font-style:normal;font-size:12px;font-weight:700}.admbtn em.ok{color:#2b9a5f}.admbtn em.warn{color:#c77a00}.admbtn em.bad{color:#e0402a}
@@ -1930,7 +1931,7 @@ function dashHtml(){const o=D.owner,C=D.contacts;
   const admin=`<div class="dcard"><div class="dsec">Admin</div><div class="bmacts adm">${adm}</div></div>`;
   const bm=C.bm||{},dl=C.dealer||{};
   const dflag=dl.nextDate?(()=>{const d=daysTo(dl.nextDate);return d<0?'<em class="bad">Service overdue</em>':d<=30?`<em class="warn">Service in ${d} d</em>`:`<em class="ok">Service ${new Date(dl.nextDate).toLocaleDateString('en-GB')}</em>`})():'';
-  return boat+watchCardHtml()+'<div class="dgrid">'+admin
+  return boat+crewCardHtml()+watchCardHtml()+'<div class="dgrid">'+admin
     +card('bm','Boat carer',esc(bm.where||''),'',`<div class="bmacts">${Object.entries(BM_ACT).map(([a,[l,i]])=>`<button data-need="bm" data-svc="bm:${a}"><span>${i}</span>${l}</button>`).join('')}</div>`+caseBox('bm'),calls(bm))
     +card('dealer','Engine dealer',dl.nextHours?'Next service at '+esc(dl.nextHours)+' h':'',dflag,`<div class="bmacts"><button data-need="dealer" data-dash="dealer"><span>🔧</span>New case</button></div>`+caseBox('dealer'),calls(dl))
     +card('prov','Boat service','','',`<div class="bmacts"><button data-need="prov" data-dash="prov"><span>🛠</span>New case</button></div>`+caseBox('prov'),calls(C.prov))
@@ -1996,6 +1997,7 @@ function svcRender(view){
   }
   if(view==='boat')return boatEdit(b);
   if(view==='watch')return watchView(b);
+  if(view==='crew')return crewView(b);
   if(view.startsWith('case:'))return ownerCase(b,D.cases.find(c=>c.id===view.slice(5)));
   if(view.startsWith('ct:'))return contactEdit(b,view.slice(3));
   if(view.startsWith('bm:'))return bmAction(b,view.slice(3));
@@ -2314,6 +2316,69 @@ function charterPro(b,view){const o=opInit(),tab=D.pro.ctab||'today',mine=D.case
 D.cases=D.cases||[];D.pro=D.pro||{};
 // ---- Boat watch (demo): what a Teltonika FMC230 on the boat would send through a Traccar server ----
 // Real version: tracker inputs = bilge pump 1 & 2 (digital), battery (analog), GPS. The server sends the same events this demo makes up.
+// ---- Shared boat: co-owners and the roster (who has the boat when) ----
+const AVC=['#14808f','#c2452a','#6b4fbb','#2f7a4a','#a66a00','#1e63d6'];
+const isoD=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dTxt=iso=>new Date(iso+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+function crew(){const o=D.owner;o.co=o.co||[];o.roster=o.roster||[];return [{id:'me',name:o.name||'Me',phone:o.phone||'',me:true}].concat(o.co)}
+function crewOf(id){return crew().find(c=>c.id===id)||{name:'?',id}}
+function avatar(c,i){return `<span class="av" style="background:${AVC[i%AVC.length]}" title="${esc(c.name)}">${esc((c.name||'?').trim().slice(0,1).toUpperCase())}</span>`}
+function rosterAt(day){return (D.owner.roster||[]).find(r=>r.from<=day&&r.to>=day)}
+function crewCardHtml(){const o=D.owner,C=crew();
+  if(!o.co||!o.co.length)return `<button class="btn alt" data-svc="crew" style="width:100%;margin:0 0 10px">👥 Shared boat? Add co-owners</button>`;
+  const today=isoD(Date.now()),r=rosterAt(today),next=(o.roster||[]).filter(x=>x.to>=today).sort((a,b)=>a.from<b.from?-1:1).slice(r?1:0,r?4:3);
+  const idx=id=>C.findIndex(c=>c.id===id);
+  return `<div class="dcard" data-svc="crew" style="margin-bottom:10px;cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><div class="dsec">👥 Shared boat</div><div>${C.map(avatar).join('')}</div></div>
+  <div class="today">${r?`Today: <b>${esc(crewOf(r.who).name)}</b> has the boat${r.note?' · '+esc(r.note):''}`:'Today: <b>free</b>, nobody has booked the boat'}</div>
+  ${next.map(x=>`<div class="rrow"><span class="when">${dTxt(x.from)}${x.to!==x.from?' → '+dTxt(x.to).split(' ').slice(1).join(' '):''}</span>${avatar(crewOf(x.who),idx(x.who))}<span class="who">&nbsp;&nbsp;${esc(crewOf(x.who).name)}</span></div>`).join('')}
+  ${(o.todo||[]).filter(t=>!t.done).length?`<p class="note" style="margin:6px 0 0">📝 ${(o.todo||[]).filter(t=>!t.done).length} item(s) on the to-do list</p>`:''}<div class="btns" style="margin-top:8px"><button class="btn" data-svc="crew">Open the boat page ›</button></div></div>`}
+function crewView(b){const o=D.owner,C=crew(),today=isoD(Date.now()),idx=id=>C.findIndex(c=>c.id===id);o.todo=o.todo||[];
+  const R=(o.roster||[]).filter(x=>x.to>=today).sort((a,c)=>a.from<c.from?-1:1),r0=rosterAt(today),S=watchState();
+  const openCases=D.cases.filter(c=>!String(c.id).startsWith('d')&&!['done','declined'].includes(c.status)).sort((a,c)=>c.created-a.created);
+  const todo=o.todo.slice().sort((a,c)=>(a.done-c.done)||(c.at-a.at));
+  b.innerHTML=`<button class="btn alt" data-back-svc style="margin-bottom:10px">‹ Back</button>
+  <div class="dboat" style="cursor:default"><div><small>Shared boat</small><b>${esc(o.boat||'Our boat')}</b><span>${esc([o.model,o.engine].filter(x=>x).join(' · '))}</span></div><div>${C.map(avatar).join('')}</div></div>
+  <div class="today">${r0?`Today: <b>${esc(crewOf(r0.who).name)}</b> has the boat${r0.note?' · '+esc(r0.note):''}`:'Today: <b>free</b>, nobody has booked the boat'}<br>
+   <span class="note">📡 ${S.away?'⚠ Out of its zone':'On the mooring'} · 🔋 ${S.batt.toFixed(1)} V · 💧 ${S.runs.length} pump run${S.runs.length===1?'':'s'} / 24 h</span> <a href="#" data-svc="watch">Live ›</a></div>
+  ${o.co.length?`<div class="dcard" style="margin-top:10px"><div class="dsec">📅 Roster · who has the boat</div>
+  <form id="roForm" style="display:flex;flex-direction:column;gap:8px">
+   <div class="grid2"><div><label class="f" for="roW">Who</label><select id="roW">${C.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div><div><label class="f" for="roNo">Note</label><input id="roNo" placeholder="e.g. family day, Ile d'Ambre"></div></div>
+   <div class="grid2"><div><label class="f" for="roF">From</label><input id="roF" type="date" value="${today}"></div><div><label class="f" for="roT">To</label><input id="roT" type="date" value="${today}"></div></div>
+   <button class="btn" type="submit">📅 Book</button></form>
+  <button class="btn alt" id="roAuto" style="width:100%;margin-top:8px">🔁 Week-by-week rotation (next 8 weeks)</button>
+  <div style="margin-top:10px">${R.length?R.map(x=>`<div class="rrow"><span class="when">${dTxt(x.from)}${x.to!==x.from?'<br>→ '+dTxt(x.to):''}</span>${avatar(crewOf(x.who),idx(x.who))}<span class="who">&nbsp;&nbsp;<b>${esc(crewOf(x.who).name)}</b>${x.note?'<br><span class="note">'+esc(x.note)+'</span>':''}</span><button class="x" data-rodel="${x.id}" aria-label="Cancel">✕</button></div>`).join(''):'<p class="note">No booking yet.</p>'}</div></div>`:''}
+  <div class="dcard" style="margin-top:10px"><div class="dsec">🔧 Maintenance in progress</div>
+  ${openCases.length?openCases.map(c=>`<button class="case" data-svc="case:${c.id}"><span class="cst" style="background:${ST[c.status][1]}">${ST[c.status][0]}</span><b>${esc(c.kind)}</b><span>${esc(c.to)}</span><small>sent ${tfmt(c.created)}</small></button>`).join(''):'<p class="note">Nothing in progress.</p>'}
+  <div class="bmacts" style="margin-top:8px"><button data-need="dealer" data-dash="dealer"><span>🔧</span>Engine dealer</button><button data-need="prov" data-dash="prov"><span>🛠</span>Boat service</button><button data-need="elec" data-dash="elec"><span>⚡</span>Electrician</button></div></div>
+  <div class="dcard" style="margin-top:10px"><div class="dsec">📝 To do &amp; parts to change</div>
+  <form id="tdForm" style="display:flex;flex-direction:column;gap:8px"><div class="grid2"><div><label class="f" for="tdK">Type</label><select id="tdK"><option value="part">Part to change</option><option value="job">Job to do</option><option value="buy">To buy / bring</option></select></div><div><label class="f" for="tdW">Added by</label><select id="tdW">${C.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div></div>
+   <input id="tdT" placeholder="e.g. Impeller, anodes, bimini zip, life jackets…" required><button class="btn" type="submit">+ Add</button></form>
+  <div style="margin-top:8px">${todo.length?todo.map(t=>`<div class="rrow" style="${t.done?'opacity:.5':''}"><input type="checkbox" data-tdone="${t.id}" ${t.done?'checked':''} style="width:22px;height:22px;flex:0 0 22px"><span class="who"><b style="${t.done?'text-decoration:line-through':''}">${{part:'🔩',job:'🛠',buy:'🛒'}[t.kind]||''} ${esc(t.txt)}</b><br><span class="note">${esc(crewOf(t.by).name)} · ${new Date(t.at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</span></span><button class="x" data-tdel="${t.id}" aria-label="Delete">✕</button></div>`).join(''):'<p class="note">Nothing to do. Add what you notice after each outing.</p>'}</div></div>
+  <div class="dcard" style="margin-top:10px"><div class="dsec">👥 Co-owners</div>
+  ${C.map((c,i)=>`<div class="rrow">${avatar(c,i)}<span class="who">&nbsp;&nbsp;<b>${esc(c.name)}</b>${c.me?' (me)':''}${c.status==='invited'?' <span class="note">· invited</span>':''}<br><span class="note">${esc(c.phone||'')}</span></span>${c.me?'':`<button class="x" data-crewdel="${c.id}" aria-label="Remove">✕</button>`}</div>`).join('')}
+  <form id="coForm" class="grid2" style="margin-top:8px;align-items:end"><div><label class="f" for="coN">Name</label><input id="coN" required placeholder="Co-owner's name"></div><div><label class="f" for="coP">Phone</label><input id="coP" type="tel" placeholder="5xxx xxxx"></div><button class="btn" type="submit" style="grid-column:1/-1">+ Invite a co-owner</button></form>
+  ${o.co.length?'':'<button class="btn alt" id="coDemo" style="width:100%;margin-top:8px">Try with 2 demo co-owners</button>'}
+  <p class="note" style="margin:8px 0 0">Every co-owner sees this whole page: the roster, maintenance, to-do list and alarms.</p></div>`;
+  const rerender=()=>{save();crewView(b)};
+  $('coForm').onsubmit=e=>{e.preventDefault();const n=$('coN').value.trim();if(!n)return;const ph=$('coP').value.trim();
+    o.co.push({id:'c'+Date.now().toString(36),name:n,phone:ph,status:'invited'});rerender();flash(n+' invited');
+    if(ph){const msg=encodeURIComponent(`Hi ${n}, I've added you as co-owner of ${o.boat||'our boat'} on Lagon App: you'll see the roster, requests and alarms. ${location.href.split('#')[0]}`);
+      const t=document.createElement('div');t.className='today';t.innerHTML=`<a href="https://wa.me/230${ph.replace(/\D/g,'').slice(-8)}?text=${msg}" target="_blank" rel="noopener">Send the invitation to ${esc(n)} on WhatsApp ›</a>`;b.querySelector('#coForm').after(t)}};
+  if($('coDemo'))$('coDemo').onclick=()=>{o.co.push({id:'c1',name:'Marc',phone:'57111222',status:'active'},{id:'c2',name:'Sophie',phone:'57333444',status:'active'});
+    const t=Date.now();o.roster.push({id:'r1',who:'me',from:isoD(t),to:isoD(t),note:'Lunch at Ilot Bernache'},{id:'r2',who:'c1',from:isoD(t+864e5*2),to:isoD(t+864e5*3),note:'Fishing weekend'},{id:'r3',who:'c2',from:isoD(t+864e5*6),to:isoD(t+864e5*6),note:''});o.todo.push({id:'t1',kind:'part',txt:'Impeller (pump noisy)',by:'c1',at:t-864e5,done:false},{id:'t2',kind:'buy',txt:'2 life jackets, child size',by:'c2',at:t-2*864e5,done:false});rerender()};
+  b.querySelectorAll('[data-crewdel]').forEach(el=>el.onclick=()=>{const c=o.co.find(x=>x.id===el.dataset.crewdel);if(!confirm('Remove '+c.name+' from the boat?'))return;o.co=o.co.filter(x=>x!==c);o.roster=o.roster.filter(r=>r.who!==c.id);rerender()});
+  b.querySelectorAll('[data-rodel]').forEach(el=>el.onclick=()=>{o.roster=o.roster.filter(r=>r.id!==el.dataset.rodel);rerender()});
+  $('tdForm').onsubmit=e=>{e.preventDefault();const t=$('tdT').value.trim();if(!t)return;o.todo.push({id:'t'+Date.now().toString(36),kind:$('tdK').value,txt:t,by:$('tdW').value,at:Date.now(),done:false});rerender()};
+  b.querySelectorAll('[data-tdone]').forEach(el=>el.onchange=()=>{const t=o.todo.find(x=>x.id===el.dataset.tdone);t.done=el.checked;rerender()});
+  b.querySelectorAll('[data-tdel]').forEach(el=>el.onclick=()=>{o.todo=o.todo.filter(x=>x.id!==el.dataset.tdel);rerender()});
+  if($('roForm'))$('roForm').onsubmit=e=>{e.preventDefault();let f=$('roF').value,t=$('roT').value||f;if(!f)return;if(t<f)[f,t]=[t,f];
+    const clash=o.roster.find(r=>r.from<=t&&f<=r.to);if(clash){flash(crewOf(clash.who).name+' already has the boat '+dTxt(clash.from)+(clash.to!==clash.from?' → '+dTxt(clash.to):''));return}
+    const who=$('roW').value;o.roster.push({id:'r'+Date.now().toString(36),who,from:f,to:t,note:$('roNo').value.trim()});
+    D.notifs.push({id:'n'+Date.now().toString(36),t:Date.now(),to:'owner',co:'',case:'',view:'crew',from:'👥 Roster',text:`${crewOf(who).name} has the boat ${dTxt(f)}${t!==f?' → '+dTxt(t):''}`,read:false});
+    rerender();flash('Booked')};
+  if($('roAuto'))$('roAuto').onclick=()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+((8-d.getDay())%7||7));let k=0,n=0;
+    for(let w=0;w<8;w++){const f=isoD(d.getTime()),t=isoD(d.getTime()+6*864e5);if(!o.roster.some(r=>r.from<=t&&f<=r.to)){o.roster.push({id:'r'+Date.now().toString(36)+w,who:C[k%C.length].id,from:f,to:t,note:'Rotation'});n++;k++}d.setDate(d.getDate()+7)}
+    rerender();flash(n+' weeks added')}}
 function watchData(){if(!D.watch){const g=homeSpot()||{lat:-20.0051,lng:57.5749};const now=Date.now(),ev=[];
     [[-47,32],[-41,28],[-35,35],[-29,30],[-23,27],[-17,33],[-11,29],[-5.5,31],[-2,34]].forEach(([h,d])=>ev.push({t:now+h*36e5,k:'pump',dur:d}));
     ev.push({t:now-26*36e5,k:'trip',text:'Trip: 2 h 10, 14.2 NM, back at the mooring'});
