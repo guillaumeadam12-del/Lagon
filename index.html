@@ -2000,9 +2000,10 @@ let SVC_AS=null;
 const guests=()=>{if(!D.owner.guests)D.owner.guests=[];return D.owner.guests};
 const asGuest=()=>SVC_AS?guests().find(g=>g.id===SVC_AS)||null:null;
 const can=k=>{const g=asGuest();return !g||!!g.perms[k]};
-function accessCardHtml(){if(asGuest())return '';const G=guests();
-  return `<div class="dcard" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="dsec">🔑 Access and invitations</div><small class="note">${G.length?G.length+' person'+(G.length>1?'s':''):''}</small></div>
-  ${G.length?G.map(g=>`<button class="pick" data-svc="guest:${g.id}" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left"><span style="width:34px;height:34px;border-radius:50%;background:#0b3d4a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none">${esc((g.name||'?')[0].toUpperCase())}</span>
+function accessCardHtml(){return ''}
+function accessView(b){const G=guests();
+  b.innerHTML=`<button class="btn alt" data-back-svc style="margin-bottom:10px">‹ Back</button><div class="dcard"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="dsec">🔑 Access and invitations</div><small class="note">${G.length?G.length+' person'+(G.length>1?'s':''):''}</small></div>
+  ${G.length?G.map(g=>`<button class="pick" data-svc="guest:${g.id}" style="display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;width:100%;text-align:left;margin-top:6px"><span style="width:34px;height:34px;border-radius:50%;background:#0b3d4a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none">${esc((g.name||'?')[0].toUpperCase())}</span>
     <span style="flex:1;min-width:0"><b>${esc(g.name)}</b><small style="display:block">${esc(ROLES[g.role]?ROLES[g.role][0]:'Custom')} · ${PERMS.filter(p=>g.perms[p[0]]).map(p=>p[1]).join(' ')||'no access'}</small></span>
     <em style="font-style:normal;font-size:12px;border-radius:8px;padding:2px 8px;background:${g.status==='joined'?'#2b9a5f':'#e0a030'};color:#fff">${g.status==='joined'?'Joined':'Invited'}</em></button>`).join(''):'<div class="note" style="margin:4px 0 8px">Invite your family, your skipper or your boat carer. You choose what each one can see.</div>'}
   <div class="bmacts" style="margin-top:8px"><button data-svc="guest:new"><span>➕</span>Invite someone</button>${G.length?`<button data-svc="guest:${G[0].id}" data-prev="${G[0].id}"><span>👁</span>Preview as ${esc(G[0].name.split(' ')[0])}</button>`:''}</div></div>`}
@@ -2010,7 +2011,7 @@ function previewBarHtml(){const g=asGuest();if(!g)return '';
   return `<div class="dcard" style="margin-bottom:10px;background:#0b3d4a;color:#fff;display:flex;flex-direction:row;align-items:center;gap:10px"><span style="flex:1">👁 <b>Preview:</b> what ${esc(g.name)} (${esc(ROLES[g.role]?ROLES[g.role][0]:'Custom')}) sees</span><button class="btn alt" data-prev="" style="padding:6px 14px;flex:none;width:auto;margin:0">Exit</button></div>`}
 function guestView(b,id){const G=guests(),old=G.find(g=>g.id===id),g=old?JSON.parse(JSON.stringify(old)):{id:'g'+Date.now().toString(36),name:'',phone:'',role:'family',perms:{},status:'invited'};
   if(!old)ROLES.family[1].forEach(k=>g.perms[k]=true);
-  const draw=()=>{b.innerHTML=`<button class="btn alt" data-back-svc style="margin-bottom:10px">‹ Back</button>
+  const draw=()=>{b.innerHTML=`<button class="btn alt" data-svc="access" style="margin-bottom:10px">‹ Back</button>
   <div class="dcard"><div class="dsec">${old?'Access for '+esc(old.name):'Invite someone to '+esc(D.owner.boat||'my boat')}</div>
    <div class="grid2"><div><label class="f" for="gN">Name</label><input id="gN" value="${esc(g.name)}" placeholder="e.g. Marie"></div><div><label class="f" for="gP">Phone (WhatsApp)</label><input id="gP" type="tel" value="${esc(g.phone)}" placeholder="5xxx xxxx"></div></div>
    <label class="f">Role</label><div style="display:flex;flex-wrap:wrap;gap:6px">${Object.entries(ROLES).map(([k,[l]])=>`<button type="button" class="pick ${g.role===k?'on':''}" data-grole="${k}" style="width:auto;padding:6px 12px">${l}</button>`).join('')}</div>
@@ -2025,10 +2026,10 @@ function guestView(b,id){const G=guests(),old=G.find(g=>g.id===id),g=old?JSON.pa
    b.querySelectorAll('[data-gp]').forEach(el=>el.onchange=()=>{g.perms[el.dataset.gp]=el.checked;const m=Object.entries(ROLES).find(([k,[,p]])=>k!=='custom'&&p.length===PERMS.filter(x=>g.perms[x[0]]).length&&p.every(x=>g.perms[x]));rd();g.role=m?m[0]:'custom';draw()});
    $('gGo').onclick=()=>{rd();if(!g.name){flash('Add a name');return $('gN').focus()}
      if(old)Object.assign(old,g);else G.push(g);save();
-     if(!old)guestInvite(g);flash(old?'Access saved':'Invitation sent to '+g.name);svcRender('menu')};
+     if(!old)guestInvite(g);flash(old?'Access saved':'Invitation sent to '+g.name);svcRender('access')};
    if(old){$('gPrev').onclick=()=>{SVC_AS=old.id;svcRender('menu')};$('gRe').onclick=()=>guestInvite(old);
-     if($('gJoin'))$('gJoin').onclick=()=>{old.status='joined';save();flash(old.name+' joined');svcRender('menu')};
-     $('gDel').onclick=()=>{if(!confirm('Remove '+old.name+"'s access?"))return;G.splice(G.indexOf(old),1);save();flash('Access removed');svcRender('menu')}}};
+     if($('gJoin'))$('gJoin').onclick=()=>{old.status='joined';save();flash(old.name+' joined');svcRender('access')};
+     $('gDel').onclick=()=>{if(!confirm('Remove '+old.name+"'s access?"))return;G.splice(G.indexOf(old),1);save();flash('Access removed');svcRender('access')}}};
   draw()}
 function guestInvite(g){const o=D.owner,link=location.href.split('#')[0]+'#join='+g.id;
   const text=`Hi ${g.name}! ${o.name||'I'} invite${o.name?'s':''} you to follow the boat ${o.boat||''} on Lagon App as ${ROLES[g.role]?ROLES[g.role][0].toLowerCase():'guest'}.\nYou will see:\n${PERMS.filter(p=>g.perms[p[0]]).map(p=>'• '+p[2]).join('\n')}\nOpen the invitation: ${link}`;
@@ -2090,8 +2091,8 @@ function logRow(l,side){const who=l.by==='owner'?'Owner':l.by==='pro'||!l.by?'Pr
 let NOTIF_OPEN=false;
 function ownerNotifHtml(){const u=unread('owner').slice().reverse();
   const ask='Notification' in window&&Notification.permission==='default'?`<button class="npill" type="button" id="nAsk">🔕 Turn on alerts</button>`:'';
-  if(!u.length&&!ask)return '';
-  return `<div style="display:flex;justify-content:flex-end;gap:8px;margin:-4px 0 8px">${ask}${u.length?`<button class="npill on" type="button" data-nt>🔔 ${u.length} new ${NOTIF_OPEN?'▴':'▾'}</button>`:''}</div>`
+  const n=guests().length;
+  return `<div style="display:flex;justify-content:flex-end;gap:8px;margin:-4px 0 8px"><button class="npill" type="button" data-svc="access">🔑 Access${n?' · '+n:''}</button>${ask}${u.length?`<button class="npill on" type="button" data-nt>🔔 ${u.length} new ${NOTIF_OPEN?'▴':'▾'}</button>`:''}</div>`
     +(NOTIF_OPEN&&u.length?`<div class="nlist" style="margin-bottom:10px">${u.slice(0,5).map(n=>`<button class="ncard" data-svc="${n.view||'case:'+n.case}"><b>${esc(n.from)}</b><span>${esc(n.text)}</span><small>${tfmt(n.t)}</small></button>`).join('')}</div>`:'')}
 function ownerCasesHtml(){const l=D.cases.filter(c=>!String(c.id).startsWith('d')).sort((a,b)=>b.created-a.created).slice(0,8);if(!l.length)return '';
   return '<h3 style="margin:14px 0 0;font-size:17px">My requests</h3>'+l.map(c=>`<button class="case" data-svc="case:${c.id}">${unread('owner').some(n=>n.case===c.id)?'<i class="ndot"></i>':''}<span class="cst" style="background:${ST[c.status][1]}">${ST[c.status][0]}</span><b>${esc(c.kind)}</b><span>${esc(c.to)}</span><small>sent ${tfmt(c.created)}</small></button>`).join('')}
@@ -2123,6 +2124,7 @@ function svcRender(view){
   if(view==='boat')return boatEdit(b);
   if(view==='watch')return watchView(b);
   if(view==='engine')return engView(b);
+  if(view==='access')return accessView(b);
   if(view.startsWith('guest:'))return guestView(b,view.slice(6));
   if(view==='crew')return crewView(b);
   if(view.startsWith('case:'))return ownerCase(b,D.cases.find(c=>c.id===view.slice(5)));
