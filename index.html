@@ -2054,10 +2054,10 @@ function dashHtml(){const o=D.owner,C=D.contacts;
   const dflag=dl.nextDate?(()=>{const d=daysTo(dl.nextDate);return d<0?'<em class="bad">Service overdue</em>':d<=30?`<em class="warn">Service in ${d} d</em>`:`<em class="ok">Service ${new Date(dl.nextDate).toLocaleDateString('en-GB')}</em>`})():'';
   DASH_ADMIN=can('admin')?'<div style="margin-top:14px">'+admin+'</div>':'';
   return previewBarHtml()+(asGuest()?boat.replace('data-svc="boat"','style="cursor:default"').replace('<span class="ed">Edit ›</span>','').replace('<small>My boat</small>','<small>'+esc(o.name?o.name+"'s boat":'Boat')+'</small>'):boat)+(can('trip')?`<div id="tripCard" style="margin-bottom:10px">${tripCardHtml()}</div>`:'')+(can('crew')?crewCardHtml():'')+accessCardHtml()+(can('live')?watchCardHtml():'')+(can('eng')?engCardHtml():'')+(can('contacts')?'<div class="dgrid">'
-    +card('bm','Boat carer',esc(bm.where||''),'',`<div class="bmacts">${Object.entries(BM_ACT).map(([a,[l,i]])=>`<button data-need="bm" data-svc="bm:${a}"><span>${i}</span>${l}</button>`).join('')}</div>`+caseBox('bm'),calls(bm))
-    +card('dealer','Engine dealer',dl.nextHours?'Next service at '+esc(dl.nextHours)+' h':'',dflag,`<div class="bmacts"><button data-need="dealer" data-dash="dealer"><span>🔧</span>New case</button></div>`+caseBox('dealer'),calls(dl))
-    +card('prov','Boat service','','',`<div class="bmacts"><button data-need="prov" data-dash="prov"><span>🛠</span>New case</button></div>`+caseBox('prov'),calls(C.prov))
-    +card('elec','Electrician','','',`<div class="bmacts"><button data-need="elec" data-dash="elec"><span>⚡</span>New case</button></div>`+caseBox('elec'),calls(C.elec))
+    +card('bm','My boat carer',esc(bm.where||''),'',`<div class="bmacts">${Object.entries(BM_ACT).map(([a,[l,i]])=>`<button data-need="bm" data-svc="bm:${a}"><span>${i}</span>${l}</button>`).join('')}</div>`+caseBox('bm'),calls(bm))
+    +card('dealer','My engine dealer',dl.nextHours?'Next service at '+esc(dl.nextHours)+' h':'',dflag,`<div class="bmacts"><button data-need="dealer" data-dash="dealer"><span>🔧</span>New case</button></div>`+caseBox('dealer'),calls(dl))
+    +card('prov','My boat service','','',`<div class="bmacts"><button data-need="prov" data-dash="prov"><span>🛠</span>New case</button></div>`+caseBox('prov'),calls(C.prov))
+    +card('elec','My electrician','','',`<div class="bmacts"><button data-need="elec" data-dash="elec"><span>⚡</span>New case</button></div>`+caseBox('elec'),calls(C.elec))
     +'</div>':'')}
 const field=(id,label,type,val,ph)=>`<div><label class="f" for="${id}">${label}</label><input id="${id}" type="${type||'text'}" value="${esc(val||'')}" ${ph?`placeholder="${esc(ph)}"`:''}></div>`;
 function boatEdit(b){const o=D.owner;
