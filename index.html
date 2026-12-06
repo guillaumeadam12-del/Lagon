@@ -1777,6 +1777,78 @@ $('goChr').onclick=()=>showChr('live');
 $('goNav').onclick=showNavDash;$('goSvc').onclick=()=>showSvc('menu');$('homeBtn').onclick=showNavDash;
 // ---- Navigation dashboard: map preview + tide, weather and passes at a glance ----
 let navMini=null;
+// ---- Float plan: "I'm heading out / back by" ----
+const NCG_TEL='+2302088317';
+function tripD(){if(!D.trip)D.trip={contacts:[],active:null,log:[]};return D.trip}
+const hmT=ms=>new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+const minTxt=m=>{m=Math.round(Math.abs(m));return m>=60?Math.floor(m/60)+' h '+String(m%60).padStart(2,'0'):m+' min'};
+const tripLate=a=>(Date.now()-a.back)/6e4; // >0 = late (min)
+function tripMsg(kind){const T=tripD(),a=T.active,o=D.owner||{},boat=[o.boat,o.reg&&('reg. '+o.reg)].filter(x=>x).join(', ')||'my boat';
+  const pos=me?`https://maps.google.com/?q=${me[0].toFixed(5)},${me[1].toFixed(5)}`:'';
+  if(kind==='start')return `⛵ I'm heading out on ${boat}: ${a.dest}, ${a.pob} on board. Back by ${hmT(a.back)}. If you don't hear from me by ${hmT(a.back+(a.grace||30)*6e4)}, call me, then the Coast Guard (${NCG_TEL}).${pos?' Start position: '+pos:''}`;
+  if(kind==='pos')return `📍 My position now${a?' (heading to '+a.dest+')':''}: ${pos||'no GPS fix yet'}`;
+  if(kind==='back')return `✅ Back safely${a?' from '+a.dest:''}. Thanks!`;
+  if(kind==='late')return `⚠️ ${o.name?o.name+' is':'I am'} overdue: out on ${boat} to ${a.dest} with ${a.pob} on board, due back at ${hmT(a.back)}. Please call me, and if no answer call the National Coast Guard ${NCG_TEL}.${pos?' Last position: '+pos:''}`}
+async function tripSend(kind){const text=tripMsg(kind);
+  try{if(navigator.share){await navigator.share({text});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const c=tripD().contacts.filter(x=>x.phone);
+  window.open(c.length===1?`https://wa.me/${waNum(c[0].phone)}?text=${encodeURIComponent(text)}`:`https://wa.me/?text=${encodeURIComponent(text)}`,'_blank')}
+function tripCardHtml(){const T=tripD(),a=T.active;
+  if(!a)return `<div class="dcard" style="margin-top:10px"><div class="nlbl">🛟 I'm heading out</div>
+    <div class="note" style="margin:4px 0 8px">Say where you go and when you're back. Your family gets the plan, and an alert if you're late.</div>
+    <button class="btn" data-trip="new" style="width:100%">Start a trip plan</button></div>`;
+  const late=tripLate(a),left=-late,tot=(a.back-a.start)/6e4,pc=Math.max(0,Math.min(100,(1-left/tot)*100)),alarm=late>(a.grace||30);
+  const col=late>0?'#d93636':left<30?'#e0a030':'#2b9a5f';
+  return `<div class="dcard" style="margin-top:10px;${late>0?'box-shadow:0 0 0 3px #d93636':''}"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="nlbl">🛟 Out on the water</div><small class="note">since ${hmT(a.start)}</small></div>
+    <div style="font-size:18px;font-weight:700;margin-top:2px">${esc(a.dest)} · ${a.pob} on board</div>
+    <div style="font-size:15px;margin:2px 0 6px;color:${col};font-weight:700">${late>0?`⚠ ${minTxt(late)} late (back by ${hmT(a.back)})`:`Back by ${hmT(a.back)} · ${minTxt(left)} left`}</div>
+    <div style="height:8px;border-radius:4px;background:#e4ddd0"><div style="height:8px;border-radius:4px;width:${pc}%;background:${col}"></div></div>
+    ${alarm?`<div class="note" style="color:#b02020;margin:8px 0 0"><b>Your contacts should be alerted now.</b> Tap "Alert my contacts" if you need help, or "I'm back" if all is fine.</div>`:''}
+    <div class="bmacts" style="margin-top:10px"><button data-trip="back"><span>✅</span>I'm back</button><button data-trip="plus"><span>⏱</span>+30 min</button><button data-trip="pos"><span>📍</span>Send my position</button><button data-trip="${alarm?'late':'sos'}" style="${alarm?'background:#d93636;color:#fff':''}"><span>🆘</span>${alarm?'Alert my contacts':'Emergency'}</button></div></div>`}
+function tripForm(){const T=tripD(),b=$('navBody'),s=sunToday(),now=Date.now();
+  let d=new Date(now+4*36e5);d.setMinutes(Math.ceil(d.getMinutes()/15)*15,0,0);if(+d>s.set&&s.set-now>36e5)d=new Date(s.set-30*6e4);
+  const dests=[...new Set(D.spots.map(x=>x.name).filter(x=>x))].sort();
+  const cts=[0,1,2].map(i=>T.contacts[i]||{name:'',phone:''});
+  b.innerHTML=`<button class="btn alt" id="tripBack" style="margin-bottom:10px">‹ Back</button>
+  <div class="dcard"><div class="nlbl">🛟 Trip plan</div>
+  <label class="f" for="tDest">Where are you going?</label><input id="tDest" list="tDestL" placeholder="e.g. Ilot Gabriel" value="${esc(T.lastDest||'')}"><datalist id="tDestL">${dests.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+  <div class="grid2"><div><label class="f" for="tPob">People on board</label><input id="tPob" type="number" inputmode="numeric" min="1" value="${T.lastPob||2}"></div>
+  <div><label class="f" for="tBack">Back by</label><input id="tBack" type="time" value="${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}"></div></div>
+  <div class="note" id="tSun" style="margin:4px 0 0">Sunset ${hmT(s.set)}</div>
+  <label class="f" for="tGr">Alert my contacts if I'm late by</label><select id="tGr">${[15,30,60].map(m=>`<option value="${m}"${(T.grace||30)===m?' selected':''}>${m} min</option>`).join('')}</select></div>
+  <div class="dcard" style="margin-top:10px"><div class="nlbl">Who should know?</div>
+  ${cts.map((c,i)=>`<div class="grid2"><div><label class="f" for="tN${i}">Name</label><input id="tN${i}" value="${esc(c.name)}" placeholder="${['e.g. My wife','Friend','Marina'][i]}"></div><div><label class="f" for="tP${i}">Phone</label><input id="tP${i}" type="tel" value="${esc(c.phone)}" placeholder="5xxx xxxx"></div></div>`).join('')}
+  <label class="f" style="display:flex;gap:10px;align-items:center"><input id="tSend" type="checkbox" style="width:22px;height:22px" checked><span>Send them my trip plan now</span></label></div>
+  <button class="btn" id="tGo" style="width:100%;margin-top:10px">⛵ I'm heading out</button>
+  <p class="note" style="margin-top:10px">In an emergency at sea: VHF channel 16, or the National Coast Guard ${NCG_TEL.replace('+230','+230 ')}.</p>`;
+  const chk=()=>{const [h,m]=$('tBack').value.split(':').map(Number),t=new Date();t.setHours(h,m,0,0);$('tSun').innerHTML=+t>s.set?`<b style="color:#b02020">⚠ After sunset (${hmT(s.set)}): plan to be back before dark.</b>`:`Sunset ${hmT(s.set)}`};
+  $('tBack').oninput=chk;chk();$('tripBack').onclick=navDashRender;
+  $('tGo').onclick=()=>{const dest=$('tDest').value.trim();if(!dest){flash('Where are you going?');return $('tDest').focus()}
+    const [h,m]=$('tBack').value.split(':').map(Number),bk=new Date();bk.setHours(h,m,0,0);if(+bk<Date.now())bk.setDate(bk.getDate()+1);
+    T.contacts=[0,1,2].map(i=>({name:$('tN'+i).value.trim(),phone:$('tP'+i).value.trim()})).filter(c=>c.name||c.phone);
+    T.grace=+$('tGr').value;T.lastDest=dest;T.lastPob=+$('tPob').value||1;
+    T.active={dest,pob:T.lastPob,start:Date.now(),back:+bk,grace:T.grace,warned:0};save();
+    if(window.Notification&&Notification.permission==='default')try{Notification.requestPermission()}catch(e){}
+    const send=$('tSend').checked;navDashRender();flash('Trip plan started · back by '+hmT(+bk));if(send)tripSend('start')}}
+function tripAct(k){const T=tripD(),a=T.active;
+  if(k==='new')return tripForm();
+  if(!a)return;
+  if(k==='back'){T.log=(T.log||[]).concat([{dest:a.dest,start:a.start,end:Date.now(),back:a.back}]).slice(-30);T.active=null;save();navDashRender();flash('Welcome back!');if(T.contacts.length&&confirm('Tell your contacts you are back?'))tripSend('back');return}
+  if(k==='plus'){a.back=Math.max(a.back,Date.now())+30*6e4;a.warned=0;save();navDashRender();flash('Back by '+hmT(a.back));return}
+  if(k==='pos'){if(!me){startGPS();flash('Waiting for GPS…');let n=0;const t=setInterval(()=>{if(me||++n>15){clearInterval(t);tripSend('pos')}},1000);return}return tripSend('pos')}
+  if(k==='late')return tripSend('late');
+  if(k==='sos')return showSos()}
+function showSos(){const b=$('navBody');b.innerHTML=`<button class="btn alt" id="tripBack" style="margin-bottom:10px">‹ Back</button>
+  <div class="dcard" style="border:3px solid #d93636"><div class="nlbl" style="color:#b02020">🆘 Emergency</div>
+  <a class="btn" href="tel:${NCG_TEL}" style="display:flex;align-items:center;justify-content:center;background:#d93636;margin-top:8px;text-decoration:none">📞 National Coast Guard</a>
+  <a class="btn" href="tel:999" style="display:flex;align-items:center;justify-content:center;margin-top:8px;text-decoration:none">📞 Police 999 · SAMU 114</a>
+  <button class="btn alt" id="sosSend" style="width:100%;margin-top:8px">📍 Send my position to my contacts</button>
+  <div class="note" style="margin-top:10px">With a VHF radio: channel 16, say "Mayday" 3 times, boat name, position, what happened, people on board.${me?`<br>Your position: <b>${me[0].toFixed(5)}, ${me[1].toFixed(5)}</b>`:''}</div></div>`;
+  $('tripBack').onclick=navDashRender;$('sosSend').onclick=()=>tripSend(tripD().active?'late':'pos')}
+setInterval(()=>{const T=D.trip,a=T&&T.active;if(!a)return;const late=tripLate(a);
+  if(late>0&&a.warned<1){a.warned=1;save();sysNotify('🛟 Back by '+hmT(a.back),'You are late. Tap "I\'m back" or add 30 min.');if(navigator.vibrate)navigator.vibrate([300,100,300])}
+  if(late>(a.grace||30)&&a.warned<2){a.warned=2;save();sysNotify('🛟 Trip plan','You are '+minTxt(late)+' late. Alert your contacts if you need help.');if(navigator.vibrate)navigator.vibrate([500,150,500,150,500])}
+  if(!$('navd').hidden&&$('tripCard'))$('tripCard').outerHTML=`<div id="tripCard">${tripCardHtml()}</div>`},30000);
 function showNavDash(){['home','svc','chr','pro'].forEach(x=>$(x).hidden=true);$('navd').hidden=false;$('navd').scrollTop=0;navDashRender();
   if(!WX&&D.passages.some(wxOn))loadWx().then(()=>{if(!$('navd').hidden)navDashRender()});
   if(!FC||Date.now()-FC.at>3600e3)loadForecast().then(()=>{if(!$('navd').hidden)navDashRender()}).catch(()=>{})}
@@ -1801,6 +1873,7 @@ function navDashRender(){const b=$('navBody'),now=nowMs(),pct=tidePct(),r=rising
   const wn=wxNear(map.getCenter()),dot=l=>['🟢','🟡','🔴'][l]??'⚪';
   b.innerHTML=`<div class="dcard" style="padding:0;overflow:hidden;margin:0"><div id="navMini" style="height:220px;cursor:pointer"></div>
     <button class="btn" id="navOpen" style="margin:10px;width:calc(100% - 20px)">Open the map ›</button></div>
+  <div id="tripCard">${tripCardHtml()}</div>
   <div class="ngrid">
     <div class="dcard"><div class="nlbl">Tide</div><div class="nbig">${pct}% ${r==null?'':r?'↑':'↓'}</div>
       <div class="note">${live()?ex.map(e=>`${e.hi?'High':'Low'} ${hm(e.ms)} (${tidePct(e.ms)}%)`).join(' · '):'Manual tide'}${(()=>{const t=tideStrength();return t?`<br>${t.t} · range ${t.range.toFixed(2)} m`:''})()}</div></div>
@@ -1812,6 +1885,7 @@ function navDashRender(){const b=$('navBody'),now=nowMs(),pct=tidePct(),r=rising
   <div class="dcard" style="margin-top:10px"><div class="nlbl">Sun</div><div class="note" style="font-size:15px">🌅 ${hm(sun.rise)} · 🌇 ${hm(sun.set)}</div></div>
   <div class="dcard" style="margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="nlbl">Passes now</div><div class="note">🟢 ${n[0]} · 🟡 ${n[1]} · 🔴 ${n[2]}</div></div>
     ${P.length?P.map(x=>`<div class="prow" data-np="${x.p.id}"><span style="font-size:18px">${x.c?dot(x.c.lvl):'⚪'}</span><b>${esc(x.p.name)}</b><span class="st ${x.s.c}">${x.s.t}</span></div>`).join(''):'<p class="note">No pass with a weather check yet.</p>'}</div>`;
+  b.onclick=e=>{const t=e.target.closest('[data-trip]');if(t)tripAct(t.dataset.trip)};
   $('navOpen').onclick=showNav;sugBind();sugRun();
   if($('dPreset'))$('dPreset').onclick=()=>openPlan('','stunning');if($('dPlanNew'))$('dPlanNew').onclick=()=>openPlan('');
   b.querySelectorAll('[data-dplan]').forEach(el=>el.onclick=()=>openPlan(el.dataset.dplan));
