@@ -194,7 +194,7 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .cst{color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px}.logrow{padding:6px 0;border-top:1px solid #eee}.logrow small{opacity:.6}
 .sentok{background:#fff;border-radius:18px;padding:22px 16px;text-align:center;box-shadow:0 2px 10px rgba(11,61,74,.1)}.sentok .big{width:64px;height:64px;border-radius:50%;background:#2b9a5f;color:#fff;font-size:36px;display:grid;place-items:center;margin:0 auto 8px}.sentok h3{margin:0 0 6px;font-size:21px}.sentok p{margin:0;opacity:.8}
 .nbadge{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:#e0402a;color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;padding:0 5px;border:2px solid #fff}.tile .ti{position:relative}
-.nlist{display:flex;flex-direction:column;gap:8px;background:#fff1ec;border-radius:16px;padding:12px}.ncard{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:#fff;border:0;border-left:4px solid #e0402a;border-radius:12px;padding:10px 12px;font:inherit;color:var(--ink)}.ncard small{opacity:.6}
+.npill{border:0;border-radius:20px;padding:6px 12px;font:inherit;font-size:13.5px;background:#e4ddd0;color:#333;cursor:pointer}.npill.on{background:#e0402a;color:#fff;font-weight:700}.nlist{display:flex;flex-direction:column;gap:8px;background:#fff1ec;border-radius:16px;padding:12px}.ncard{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:#fff;border:0;border-left:4px solid #e0402a;border-radius:12px;padding:10px 12px;font:inherit;color:var(--ink)}.ncard small{opacity:.6}
 .case{position:relative}.ndot{position:absolute;top:12px;right:12px;width:12px;height:12px;border-radius:50%;background:#e0402a}
 .logrow.msg div{display:inline-block;padding:8px 12px;border-radius:14px;background:#f1ede4;margin-top:3px}.logrow.msg small{display:block}.logrow.msg.me{text-align:right}.logrow.msg.me div{background:#d9f2ef}
 #errbar{position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#a61b1b;color:#fff;padding:10px 12px;border-radius:12px;font:600 13px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.3)}
@@ -2087,9 +2087,12 @@ function sentScreen(b,to,phone,msg){
 const tfmt=t=>new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 function logRow(l,side){const who=l.by==='owner'?'Owner':l.by==='pro'||!l.by?'Provider':'';const mine=(side==='owner')===(l.by==='owner');
   return `<div class="logrow ${l.x.startsWith('Status:')?'':'msg '+(mine?'me':'them')}"><small>${tfmt(l.t)}${who&&!l.x.startsWith('Status:')?' · '+who:''}</small><div>${esc(l.x)}</div></div>`}
+let NOTIF_OPEN=false;
 function ownerNotifHtml(){const u=unread('owner').slice().reverse();
-  const ask='Notification' in window&&Notification.permission==='default'?`<button class="btn alt" type="button" id="nAsk" style="min-height:44px">🔔 Turn on notifications</button>`:'';
-  return (u.length?`<div class="nlist"><div class="dsec">🔔 ${u.length} new message${u.length>1?'s':''}</div>${u.slice(0,5).map(n=>`<button class="ncard" data-svc="${n.view||'case:'+n.case}"><b>${esc(n.from)}</b><span>${esc(n.text)}</span><small>${tfmt(n.t)}</small></button>`).join('')}</div>`:'')+ask}
+  const ask='Notification' in window&&Notification.permission==='default'?`<button class="npill" type="button" id="nAsk">🔕 Turn on alerts</button>`:'';
+  if(!u.length&&!ask)return '';
+  return `<div style="display:flex;justify-content:flex-end;gap:8px;margin:-4px 0 8px">${ask}${u.length?`<button class="npill on" type="button" data-nt>🔔 ${u.length} new ${NOTIF_OPEN?'▴':'▾'}</button>`:''}</div>`
+    +(NOTIF_OPEN&&u.length?`<div class="nlist" style="margin-bottom:10px">${u.slice(0,5).map(n=>`<button class="ncard" data-svc="${n.view||'case:'+n.case}"><b>${esc(n.from)}</b><span>${esc(n.text)}</span><small>${tfmt(n.t)}</small></button>`).join('')}</div>`:'')}
 function ownerCasesHtml(){const l=D.cases.filter(c=>!String(c.id).startsWith('d')).sort((a,b)=>b.created-a.created).slice(0,8);if(!l.length)return '';
   return '<h3 style="margin:14px 0 0;font-size:17px">My requests</h3>'+l.map(c=>`<button class="case" data-svc="case:${c.id}">${unread('owner').some(n=>n.case===c.id)?'<i class="ndot"></i>':''}<span class="cst" style="background:${ST[c.status][1]}">${ST[c.status][0]}</span><b>${esc(c.kind)}</b><span>${esc(c.to)}</span><small>sent ${tfmt(c.created)}</small></button>`).join('')}
 function ownerCase(b,c){if(!c)return svcRender('menu');markRead('owner',c.id);
@@ -2166,6 +2169,7 @@ $('svc').addEventListener('click',e=>{
   if(e.target.closest('[data-home]'))return showHome();
   if(e.target.closest('[data-back-svc]'))return svcRender('menu');
   const nd=e.target.closest('[data-need]');if(nd&&!(D.contacts[nd.dataset.need]||{}).name){flash('Choose your '+CT[nd.dataset.need].t.toLowerCase()+' first');return svcRender('ct:'+nd.dataset.need)}
+  if(e.target.closest('[data-nt]')){NOTIF_OPEN=!NOTIF_OPEN;return svcRender('menu')}
   if(e.target.closest('#nAsk'))return askNotif();
   const ar=e.target.closest('[data-admren]');if(ar){const k=ar.dataset.admren,c=D.contacts[k]||{},o=D.owner;
     const what=k==='ta'?'MTA licence renewal':'Insurance renewal / quote';
