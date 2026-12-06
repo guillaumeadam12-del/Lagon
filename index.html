@@ -1941,7 +1941,7 @@ function dashHtml(){const o=D.owner,C=D.contacts;
   const bm=C.bm||{},dl=C.dealer||{};
   const dflag=dl.nextDate?(()=>{const d=daysTo(dl.nextDate);return d<0?'<em class="bad">Service overdue</em>':d<=30?`<em class="warn">Service in ${d} d</em>`:`<em class="ok">Service ${new Date(dl.nextDate).toLocaleDateString('en-GB')}</em>`})():'';
   DASH_ADMIN='<div style="margin-top:14px">'+admin+'</div>';
-  return boat+crewCardHtml()+watchCardHtml()+'<div class="dgrid">'
+  return boat+crewCardHtml()+watchCardHtml()+engCardHtml()+'<div class="dgrid">'
     +card('bm','Boat carer',esc(bm.where||''),'',`<div class="bmacts">${Object.entries(BM_ACT).map(([a,[l,i]])=>`<button data-need="bm" data-svc="bm:${a}"><span>${i}</span>${l}</button>`).join('')}</div>`+caseBox('bm'),calls(bm))
     +card('dealer','Engine dealer',dl.nextHours?'Next service at '+esc(dl.nextHours)+' h':'',dflag,`<div class="bmacts"><button data-need="dealer" data-dash="dealer"><span>🔧</span>New case</button></div>`+caseBox('dealer'),calls(dl))
     +card('prov','Boat service','','',`<div class="bmacts"><button data-need="prov" data-dash="prov"><span>🛠</span>New case</button></div>`+caseBox('prov'),calls(C.prov))
@@ -2007,6 +2007,7 @@ function svcRender(view){
   }
   if(view==='boat')return boatEdit(b);
   if(view==='watch')return watchView(b);
+  if(view==='engine')return engView(b);
   if(view==='crew')return crewView(b);
   if(view.startsWith('case:'))return ownerCase(b,D.cases.find(c=>c.id===view.slice(5)));
   if(view.startsWith('ct:'))return contactEdit(b,view.slice(3));
@@ -2058,6 +2059,7 @@ $('svc').addEventListener('click',e=>{
     addCase({to:'Imersea',kind:'Admin: '+what,when:c.expiry?'Before '+new Date(c.expiry).toLocaleDateString('en-GB'):'Soon',details:[o.boat,o.model,o.reg&&('Reg. '+o.reg),c.ref&&((k==='ta'?'Licence ':'Policy ')+c.ref),c.name].filter(x=>x).join(' · ')});
     return sentScreen($('svcBody'),'Imersea','','')}
   const ws=e.target.closest('[data-wsim]');if(ws){watchSim(ws.dataset.wsim);flash(ws.dataset.wsim==='reset'?'Back to normal':'Test alarm sent');return svcRender(ws.dataset.wsim==='reset'?'watch':'menu')}
+  const en=e.target.closest('[data-eng]');if(en)return engAct(en.dataset.eng);
   const sv=e.target.closest('[data-svc]');if(sv)return svcRender(sv.dataset.svc);
   const da=e.target.closest('[data-dash]');if(da){const k={engine:'dealer',repair:'prov'}[da.dataset.dash]||da.dataset.dash;svcTargetKey=k;svcTarget=waNum((D.contacts[k]||{}).phone)||'';svcTargetName=(D.contacts[k]||{}).name;svcRender('tech');
     if($('qCat'))$('qCat').value=k==='dealer'?'Engine':k==='elec'?'Electrical / batteries':$('qCat').value;const h=document.querySelector('#svcBody h3');if(h)h.textContent='New case · '+(D.contacts[k].name||'');return}
@@ -2328,7 +2330,7 @@ function charterPro(b,view){const o=opInit(),tab=D.pro.ctab||'today',mine=D.case
 // For now cases live on this phone: requests sent from "My boat" are filed here under the provider's name.
 // With the online database, each provider will receive them on their own phone.
 D.cases=D.cases||[];D.pro=D.pro||{};
-// ---- Boat watch (demo): what a Teltonika FMC230 on the boat would send through a Traccar server ----
+// ---- Boat watch (demo): what a Teltonika FMC250 on the boat would send through a Traccar server ----
 // Real version: tracker inputs = bilge pump 1 & 2 (digital), battery (analog), GPS. The server sends the same events this demo makes up.
 // ---- Shared boat: co-owners and the roster (who has the boat when) ----
 const AVC=['#14808f','#c2452a','#6b4fbb','#2f7a4a','#a66a00','#1e63d6'];
@@ -2435,7 +2437,7 @@ function watchView(b){const S=watchState(),W=S.W,num=(id,l,v,st)=>`<div><label c
   <div class="grid2">${num('wF','Night watch from (h)',W.night[0])}${num('wT','to (h)',W.night[1])}</div>
   <label class="f" style="display:flex;gap:10px;align-items:center"><input id="wC" type="checkbox" style="width:22px;height:22px"${W.autoCase?' checked':''}><span>On an alarm, open an urgent case with my boat carer${(D.contacts.bm||{}).name?' ('+esc(D.contacts.bm.name)+')':' (choose one in the dashboard)'}</span></label>
   <button class="btn" id="wSave" style="width:100%;margin-top:10px">Save</button></div>
-  <p class="note" style="margin-top:10px">Demo data. The real service: a Teltonika FMC230 on the boat (GPS, 4G, bilge pumps and battery wired in) sends to a Traccar server, and this screen reads from it.</p>`;
+  <p class="note" style="margin-top:10px">Demo data. The real service: a Teltonika FMC250 on the boat (GPS, 4G, bilge pumps and battery wired in) sends to a Traccar server, and this screen reads from it.</p>`;
   $('wSave').onclick=()=>{const v=id=>+$(id).value;Object.assign(W,{radius:v('wR')||80,battMin:v('wB')||12,maxRuns:v('wN')||6,maxRun:v('wL')||60,night:[v('wF'),v('wT')],autoCase:$('wC').checked});save();flash('Alerts saved');watchView(b)};
   setTimeout(()=>watchMini(true),0)}
 function watchAlarm(kind,text){const W=watchData();W.events.push({t:Date.now(),k:kind==='pump'?'pump':kind==='batt'?'batt':'alarm',dur:kind==='pump'?W.sim.dur:undefined,text});
@@ -2451,6 +2453,56 @@ function watchSim(k){const W=watchData();
     const d=map.distance(m,W.sim.pos);watchAlarm('theft',`Boat left its mooring zone: ${(d/1000).toFixed(1)} km away, moving 6 kn, engine off.`)}
   if(k==='batt'){W.sim.batt=11.6;watchAlarm('batt',`Battery at 11.6 V (alert below ${W.battMin} V). The pump may stop working.`)}
   W.sim.seen=Date.now();save()}
+// ---- Optional: connected boat (FMC650 on NMEA 2000) – demo ----
+function engData(){if(!D.eng){const now=Date.now(),R=(a,b)=>Math.round(a+Math.random()*(b-a));
+    const d0=new Date();d0.setHours(0,0,0,0);const tr=[[1,9.5,130,14.2,33],[3,10,95,9.8,29],[6,8.5,210,22.5,36],[8,15,60,5.1,24],[11,9,170,18.4,34]].map(([d,h,dur,nm,spd])=>({t:+d0-d*864e5+h*36e5,dur,nm,spd,fuel:Math.round(nm*R(21,26)/10+dur*.08),rpm:[R(5300,5800),R(5300,5800)]}));
+    tr[0].rpm=[5720,6080];
+    D.eng={n:2,tank:400,fuel:262,low:25,rpmMax:6000,trips:tr,faults:[
+      {id:'f1',t:tr[0].t+40*6e4,eng:1,sev:'warn',code:'SPN 97 · FMI 0',text:'Water in fuel',open:true},
+      {id:'f2',t:tr[2].t+95*6e4,eng:0,sev:'warn',code:'SPN 110 · FMI 15',text:'Engine temperature high',open:false}]}}
+  return D.eng}
+const engName=i=>{const n=engData().n;return n===1?'Engine':n===2?['Port','Starboard'][i]:'Engine '+(i+1)};
+const engDur=m=>m>=60?Math.floor(m/60)+' h '+String(m%60).padStart(2,'0'):m+' min';
+const engLast=()=>engData().trips.slice().sort((a,b)=>b.t-a.t)[0];
+function engCardHtml(){const E=engData(),t=engLast(),pct=Math.round(E.fuel/E.tank*100),act=E.faults.filter(f=>f.open),bad=act.some(f=>f.sev==='bad');
+  const rpm=t?t.rpm.slice(0,E.n):[],mx=rpm.length?Math.max(...rpm):0,mi=rpm.indexOf(mx);
+  const st=(cls,lbl,big,sub)=>`<div class="wst ${cls}"><small>${lbl}</small><b>${big}</b><span>${sub}</span></div>`;
+  return `<div class="dcard" style="margin-bottom:10px${bad?';box-shadow:0 0 0 3px #d93636':''}"><div style="display:flex;justify-content:space-between;align-items:center"><div class="dsec">⚙️ Connected boat<span class="demo" style="background:#1e63d6">OPTION</span><span class="demo">DEMO</span></div></div>
+  <div class="wgrid">${st(pct<E.low?'bad':pct<E.low+10?'warn':'','Fuel on board',E.fuel+' L',`${pct}% of ${E.tank} L`+`<i style="display:block;height:6px;border-radius:3px;background:#e4ddd0;margin-top:4px"><i style="display:block;height:6px;border-radius:3px;width:${pct}%;background:${pct<E.low?'#d93636':'#2b9a5f'}"></i></i>`)}
+  ${st('','Last trip fuel used',t?t.fuel+' L':'—',t?`${t.nm} NM · ${(t.fuel/t.nm).toFixed(1)} L/NM · ${ago(t.t)}`:'no trip yet')}
+  ${st(bad?'bad':act.length?'warn':'','Engine faults',act.length?act.length+' active':'None',act.length?esc(engName(act[act.length-1].eng)+': '+act[act.length-1].text):'All clear')}
+  ${st(mx>E.rpmMax?'warn':'','Max RPM',mx?mx+' rpm':'—',mx?`last trip · ${engName(mi)}${mx>E.rpmMax?' · ⚠ over '+E.rpmMax:''}`:'—')}</div>
+  <div class="bmacts"><button data-svc="engine"><span>📊</span>Open</button><button data-eng="test"><span>⚠️</span>Test engine fault</button></div></div>`}
+function engView(b){const E=engData(),pct=Math.round(E.fuel/E.tank*100),num=(id,l,v,s)=>`<div><label class="f" for="${id}">${l}</label><input id="${id}" type="number" inputmode="decimal" step="${s||1}" value="${v}"></div>`;
+  const tr=E.trips.slice().sort((a,b)=>b.t-a.t),tn=tr.reduce((s,t)=>s+t.nm,0),tf=tr.reduce((s,t)=>s+t.fuel,0),lpn=tn?tf/tn:2.5,range=Math.max(0,Math.round(E.fuel*.9/lpn));
+  const dt=t=>new Date(t).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  b.innerHTML=`<button class="btn alt" data-back-svc style="margin-bottom:10px">‹ Back</button>
+  <div class="dsec">⚙️ Connected boat<span class="demo" style="background:#1e63d6">OPTION</span><span class="demo">DEMO</span></div>
+  <div class="dcard" style="margin-top:8px"><div class="dsec">⛽ Fuel on board</div>
+   <div style="display:flex;align-items:baseline;gap:10px"><b style="font-size:30px">${E.fuel} L</b><span class="note" style="margin:0">${pct}% of ${E.tank} L</span></div>
+   <div style="height:12px;border-radius:6px;background:#e4ddd0;margin:6px 0"><div style="height:12px;border-radius:6px;width:${pct}%;background:${pct<E.low?'#d93636':'#2b9a5f'}"></div></div>
+   <div class="note" style="margin:0">Range about <b>${range} NM</b> at your average ${lpn.toFixed(1)} L/NM (10% kept in reserve) · ${tf} L used over the last ${tr.length} trips</div></div>
+  <div class="dcard" style="margin-top:10px"><div class="dsec">⚠️ Engine faults</div>${E.faults.length?E.faults.slice().sort((a,b)=>b.open-a.open||b.t-a.t).map(f=>`<div class="wev" style="flex-wrap:wrap${f.open?'':';opacity:.55'}"><i>${f.open?(f.sev==='bad'?'🔴':'🟠'):'✅'}</i><div style="flex:1"><b>${esc(engName(f.eng))}: ${esc(f.text)}</b><div class="note" style="margin:0">${esc(f.code)} · ${dt(f.t)}${f.open?'':' · cleared'}${f.sent?' · sent to '+esc(f.sent):''}</div></div>
+   ${f.open?`<div style="display:flex;gap:6px;width:100%;margin-top:6px"><button class="btn" data-eng="case:${f.id}" style="flex:1;padding:8px">Send to ${esc((D.contacts.dealer||{}).name||'Imersea')}</button><button class="btn alt" data-eng="fix:${f.id}" style="flex:1;padding:8px">Mark fixed</button></div>`:''}</div>`).join(''):'<div class="note">No fault recorded.</div>'}</div>
+  <div class="dcard" style="margin-top:10px"><div class="dsec">⛵ Recent trips</div>${tr.map(t=>`<div class="wev" style="flex-wrap:wrap"><div style="flex:1"><b>${dt(t.t)}</b><div class="note" style="margin:0">${engDur(t.dur)} · ${t.nm} NM · top ${t.spd} kn</div></div>
+   <div style="text-align:right"><b>${t.fuel} L</b><div class="note" style="margin:0">${(t.fuel/t.nm).toFixed(1)} L/NM</div></div>
+   <div style="width:100%;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${t.rpm.slice(0,E.n).map((r,i)=>`<span style="font-size:12.5px;border-radius:8px;padding:2px 8px;background:${r>E.rpmMax?'#fdecea;color:#b02020':'#f6f2ea'}">${esc(engName(i))} max ${r} rpm</span>`).join('')}</div></div>`).join('')}</div>
+  <div class="dcard" style="margin-top:10px"><div class="dsec">Settings and alerts</div>
+   <div class="grid2">${num('eN','Number of engines',E.n)}${num('eT','Fuel tank (L)',E.tank,10)}</div>
+   <div class="grid2">${num('eL','Low fuel alert below (%)',E.low)}${num('eR','RPM alert above',E.rpmMax,100)}</div>
+   <button class="btn" id="eSave" style="width:100%;margin-top:10px">Save</button></div>
+  <p class="note" style="margin-top:10px">Optional service, demo data. The real one: a Teltonika FMC650 in the console reads the boat's NMEA 2000 network (fuel level, fuel rate, RPM, engine hours, fault codes) and sends it by 4G. Some outboards need the brand's NMEA 2000 gateway.</p>`;
+  $('eSave').onclick=()=>{const v=id=>+$(id).value;const n=Math.min(4,Math.max(1,v('eN')||1));E.trips.forEach(t=>{while(t.rpm.length<n)t.rpm.push(t.rpm[0]-40)});Object.assign(E,{n,tank:v('eT')||E.tank,low:v('eL')||25,rpmMax:v('eR')||6000});E.fuel=Math.min(E.fuel,E.tank);save();flash('Saved');engView(b)}}
+function engAct(a){const E=engData();
+  if(a==='test'){const f={id:'f'+Date.now().toString(36),t:Date.now(),eng:0,sev:'bad',code:'SPN 100 · FMI 1',text:'Low oil pressure',open:true};E.faults.push(f);
+    const txt=engName(0)+' engine: low oil pressure. Reduce speed and check the engine.';
+    D.notifs.push({id:'n'+Date.now().toString(36),t:Date.now(),to:'owner',co:'',case:'',view:'engine',from:'⚙️ Connected boat',text:txt,read:false});
+    save();badges();sysNotify('⚙️ Connected boat',txt);if(navigator.vibrate)navigator.vibrate([300,120,300]);flash('Test fault sent');return svcRender('menu')}
+  const [k,id]=a.split(':'),f=E.faults.find(x=>x.id===id);if(!f)return;
+  if(k==='fix'){f.open=false;save();flash('Marked fixed');return svcRender('engine')}
+  if(k==='case'){const to=(D.contacts.dealer||{}).name||'Imersea',t=engLast();
+    addCase({to,kind:'⚙️ Engine fault: '+engName(f.eng)+' – '+f.text,when:f.sev==='bad'?'Now – urgent':'Soon',details:[f.code,'Recorded '+new Date(f.t).toLocaleString('en-GB'),D.owner.engine,D.owner.hours&&('Engine hours '+D.owner.hours),t&&('Last trip max '+Math.max(...t.rpm.slice(0,E.n))+' rpm')].filter(x=>x).join(' · ')});
+    f.sent=to;save();return sentScreen($('svcBody'),to,'','')}}
 function addCase(c){D.cases.push(Object.assign({id:'c'+Date.now().toString(36),created:Date.now(),status:'new',boat:D.owner.boat||'',model:D.owner.model||'',reg:D.owner.reg||'',owner:D.owner.name||'',phone:D.owner.phone||'',log:[]},c));save();const nc=D.cases[D.cases.length-1];notify('pro',nc,'New request: '+nc.kind+(nc.when?' · '+nc.when:''))}
 const ST={new:['New','#e0402a'],accepted:['Accepted','#1e63d6'],progress:['In progress','#c77a00'],done:['Done','#2b9a5f'],declined:['Declined','#8a8a8a']};
 const NEXT={new:[['accepted','Accept'],['declined','Decline']],accepted:[['progress','Start work']],progress:[['done','Mark done']],done:[],declined:[]};
