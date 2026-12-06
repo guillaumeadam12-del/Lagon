@@ -280,7 +280,7 @@ details.dcard summary{cursor:pointer;list-style:none}
   </div>
   <div class="tiles">
     <button class="tile" id="goNav"><span class="ti" style="background:#14808f"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span><span><b>Navigation</b><small>Map, passes, routes and live tide</small></span><span class="arr">›</span></button>
-    <button class="tile" id="goSvc"><span class="ti" style="background:#ff6b4a"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 00-5.4 5.1L3 17.7 6.3 21l6.3-6.3a4 4 0 005.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span><span><b>Boat service</b><small>Repairs, advice, out of / into the water</small></span><span class="arr">›</span></button>
+    <button class="tile" id="goSvc"><span class="ti" style="background:#ff6b4a"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 00-5.4 5.1L3 17.7 6.3 21l6.3-6.3a4 4 0 005.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span><span><b>My Boats</b><small>Live boat, trip plan, maintenance, access</small></span><span class="arr">›</span></button>
     <button class="tile" id="goChr"><span class="ti" style="background:#e0a030"><svg viewBox="0 0 24 24"><path d="M12 3v13"/><path d="M12 4l7 10h-7"/><path d="M12 7l-6 7h6"/><path d="M3 18c3 2 6 2 9 0s6-2 9 0"/></svg></span><span><b>Charter</b><small>Book a boat trip with a skipper</small></span><span class="arr">›</span></button>
     <button class="tile" id="goPro"><span class="ti" style="background:#0b3d4a"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18"/></svg></span><span><b>Professional</b><small>For boat carers, dealers and services</small></span><span class="arr">›</span></button>
   </div>
@@ -304,7 +304,7 @@ details.dcard summary{cursor:pointer;list-style:none}
 </section>
 
 <section id="svc" class="screen" hidden>
-  <div class="shead"><button class="round2" data-home aria-label="Back">‹</button><h2>Boat service</h2></div>
+  <div class="shead"><button class="round2" data-home aria-label="Back">‹</button><h2>My Boats</h2></div>
   <div class="sbody" id="svcBody"></div>
 </section>
 
@@ -1763,7 +1763,7 @@ if(window._mergedNew)setTimeout(()=>flash(window._mergedNew+' new built-in item(
 if(DEV&&!D.settings.routesOn){D.settings.routesOn=true;save();routesChipUpdate();drawMap()}
 if(D.passages.some(wxOn))setTimeout(()=>loadWx(),1500);setInterval(()=>{if(WX&&Date.now()-WX.at>3600e3&&D.passages.some(wxOn))loadWx()},6e5);
 
-// ---- Home & Boat service ----
+// ---- Home & My Boats ----
 // Where service requests are sent. Fill in the WhatsApp number (international format, digits only, e.g. 2305xxxxxxx).
 const SERVICE_WHATSAPP='';
 const SERVICE_NAME='Imersea service';
@@ -2644,7 +2644,7 @@ function proRender(view){const b=$('proBody'),me=D.pro.company;
     <div class="dstats"><span><small>New</small>${cnt('new')}</span><span><small>In progress</small>${cnt('accepted')+cnt('progress')}</span><span><small>Done</small>${cnt('done')}</span><button class="ed" data-pro="setup" style="border:0;background:none;color:#fff;font:inherit">Change ›</button></div></div>
   <div class="seg">${[['open','Open'],['new','New'],['done','Done'],['all','All']].map(([k,l])=>`<button type="button" data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>
   ${list.length?list.map(c=>`<button class="case" data-pro="case:${c.id}">${unread('pro',me).some(n=>n.case===c.id)?'<i class="ndot"></i>':''}<span class="cst" style="background:${ST[c.status][1]}">${ST[c.status][0]}</span><b>${esc(c.kind)}</b><span>${esc(c.boat||'Boat')}${c.model?' · '+esc(c.model):''} — ${esc(c.owner||'Owner')}</span><small>${c.when?'For: '+esc(c.when)+' · ':''}received ${new Date(c.created).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small></button>`).join('')
-    :`<p class="note">No ${f==='open'?'open ':''}requests yet. Requests appear here when a boat owner chooses ${esc(me)} and sends a request from Boat service.</p>`}
+    :`<p class="note">No ${f==='open'?'open ':''}requests yet. Requests appear here when a boat owner chooses ${esc(me)} and sends a request from My Boats.</p>`}
   <button class="btn alt" type="button" data-pro="demo">Add 3 example requests</button>`}
 function proCase(b,c){if(!c)return proRender();
   b.innerHTML=`<button class="btn alt" type="button" data-pro="list" style="align-self:flex-start">‹ All requests</button>
