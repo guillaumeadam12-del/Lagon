@@ -2413,7 +2413,7 @@ function watchCardHtml(){const S=watchState(),alert=S.pumpBad||S.away||S.battBad
   <div class="wgrid">${st(S.away?'bad':'',  'Position',S.away?`${(S.dist/1000).toFixed(2)} km away`:'On the mooring',S.away?'⚠ Out of its zone':`${Math.round(S.dist)} m from the buoy`)}
   ${st(S.battBad?'bad':S.battWarn?'warn':'','Battery',S.batt.toFixed(1)+' V',S.battBad?'⚠ Low':'Good')}
   ${st(S.pumpBad?'bad':S.pumpWarn?'warn':'','Bilge pump',`${S.runs.length} run${S.runs.length===1?'':'s'} / 24 h`,S.last?`last ${S.last.dur>=90?Math.round(S.last.dur/60)+' min':S.last.dur+' s'}, ${ago(S.last.t)}`:'no run')}
-  ${st('','Engine','Off',(()=>{const t=S.W.events.filter(e=>e.k==='trip').sort((a,b)=>b.t-a.t)[0];return t?'last trip '+ago(t.t):'—'})())}</div>
+  ${st(engData().ign.on?'warn':'','Engine',engData().ign.on?'Ignition ON':'Off',engData().ign.on?'since '+ago(engData().ign.t).replace(' ago',''):(()=>{const t=S.W.events.filter(e=>e.k==='trip').sort((a,b)=>b.t-a.t)[0];return t?'last trip '+ago(t.t):'—'})())}</div>
   <div class="bmacts"><button data-svc="watch"><span>🗺</span>Open</button><button data-wsim="pump"><span>💧</span>Test pump alarm</button><button data-wsim="theft"><span>🚨</span>Test theft</button><button data-wsim="batt"><span>🔋</span>Test battery</button></div></div>`}
 let bwMap=null;
 function watchMini(big){const el=$(big?'bwBig':'bwMini');if(!el)return;if(bwMap){bwMap.remove();bwMap=null}const S=watchState();
@@ -2460,7 +2460,9 @@ function engData(){if(!D.eng){const now=Date.now(),R=(a,b)=>Math.round(a+Math.ra
     D.eng={n:2,tank:400,fuel:262,low:25,rpmMax:6000,trips:tr,faults:[
       {id:'f1',t:tr[0].t+40*6e4,eng:1,sev:'warn',code:'SPN 97 · FMI 0',text:'Water in fuel',open:true},
       {id:'f2',t:tr[2].t+95*6e4,eng:0,sev:'warn',code:'SPN 110 · FMI 15',text:'Engine temperature high',open:false}]}}
+  if(!D.eng.ign){const t=D.eng.trips.slice().sort((a,b)=>b.t-a.t)[0];D.eng.ign={on:false,t:t?t.t+t.dur*6e4:Date.now()}}
   return D.eng}
+const ignPill=()=>{const g=engData().ign;return `<div style="display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:4px 12px;font-weight:700;font-size:13.5px;margin:6px 0 8px;background:${g.on?'#2b9a5f':'#e4ddd0'};color:${g.on?'#fff':'#333'}">🔑 Ignition ${g.on?'ON':'OFF'}<span style="font-weight:500;opacity:.85">· since ${ago(g.t).replace(' ago','')}</span></div>`};
 const engName=i=>{const n=engData().n;return n===1?'Engine':n===2?['Port','Starboard'][i]:'Engine '+(i+1)};
 const engDur=m=>m>=60?Math.floor(m/60)+' h '+String(m%60).padStart(2,'0'):m+' min';
 const engLast=()=>engData().trips.slice().sort((a,b)=>b.t-a.t)[0];
@@ -2468,17 +2470,19 @@ function engCardHtml(){const E=engData(),t=engLast(),pct=Math.round(E.fuel/E.tan
   const rpm=t?t.rpm.slice(0,E.n):[],mx=rpm.length?Math.max(...rpm):0,mi=rpm.indexOf(mx);
   const st=(cls,lbl,big,sub)=>`<div class="wst ${cls}"><small>${lbl}</small><b>${big}</b><span>${sub}</span></div>`;
   return `<div class="dcard" style="margin-bottom:10px${bad?';box-shadow:0 0 0 3px #d93636':''}"><div style="display:flex;justify-content:space-between;align-items:center"><div class="dsec">⚙️ Connected boat<span class="demo" style="background:#1e63d6">OPTION</span><span class="demo">DEMO</span></div></div>
+  ${ignPill()}
   <div class="wgrid">${st(pct<E.low?'bad':pct<E.low+10?'warn':'','Fuel on board',E.fuel+' L',`${pct}% of ${E.tank} L`+`<i style="display:block;height:6px;border-radius:3px;background:#e4ddd0;margin-top:4px"><i style="display:block;height:6px;border-radius:3px;width:${pct}%;background:${pct<E.low?'#d93636':'#2b9a5f'}"></i></i>`)}
   ${st('','Last trip fuel used',t?t.fuel+' L':'—',t?`${t.nm} NM · ${(t.fuel/t.nm).toFixed(1)} L/NM · ${ago(t.t)}`:'no trip yet')}
   ${st(bad?'bad':act.length?'warn':'','Engine faults',act.length?act.length+' active':'None',act.length?esc(engName(act[act.length-1].eng)+': '+act[act.length-1].text):'All clear')}
   ${st(mx>E.rpmMax?'warn':'','Max RPM',mx?mx+' rpm':'—',mx?`last trip · ${engName(mi)}${mx>E.rpmMax?' · ⚠ over '+E.rpmMax:''}`:'—')}</div>
-  <div class="bmacts"><button data-svc="engine"><span>📊</span>Open</button><button data-eng="test"><span>⚠️</span>Test engine fault</button></div></div>`}
+  <div class="bmacts"><button data-svc="engine"><span>📊</span>Open</button><button data-eng="ign"><span>🔑</span>Test ignition ${E.ign.on?'off':'on'}</button><button data-eng="test"><span>⚠️</span>Test engine fault</button></div></div>`}
 function engView(b){const E=engData(),pct=Math.round(E.fuel/E.tank*100),num=(id,l,v,s)=>`<div><label class="f" for="${id}">${l}</label><input id="${id}" type="number" inputmode="decimal" step="${s||1}" value="${v}"></div>`;
   const tr=E.trips.slice().sort((a,b)=>b.t-a.t),tn=tr.reduce((s,t)=>s+t.nm,0),tf=tr.reduce((s,t)=>s+t.fuel,0),lpn=tn?tf/tn:2.5,range=Math.max(0,Math.round(E.fuel*.9/lpn));
   const dt=t=>new Date(t).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   b.innerHTML=`<button class="btn alt" data-back-svc style="margin-bottom:10px">‹ Back</button>
   <div class="dsec">⚙️ Connected boat<span class="demo" style="background:#1e63d6">OPTION</span><span class="demo">DEMO</span></div>
-  <div class="dcard" style="margin-top:8px"><div class="dsec">⛽ Fuel on board</div>
+  ${ignPill()}
+  <div class="dcard"><div class="dsec">⛽ Fuel on board</div>
    <div style="display:flex;align-items:baseline;gap:10px"><b style="font-size:30px">${E.fuel} L</b><span class="note" style="margin:0">${pct}% of ${E.tank} L</span></div>
    <div style="height:12px;border-radius:6px;background:#e4ddd0;margin:6px 0"><div style="height:12px;border-radius:6px;width:${pct}%;background:${pct<E.low?'#d93636':'#2b9a5f'}"></div></div>
    <div class="note" style="margin:0">Range about <b>${range} NM</b> at your average ${lpn.toFixed(1)} L/NM (10% kept in reserve) · ${tf} L used over the last ${tr.length} trips</div></div>
@@ -2494,6 +2498,10 @@ function engView(b){const E=engData(),pct=Math.round(E.fuel/E.tank*100),num=(id,
   <p class="note" style="margin-top:10px">Optional service, demo data. The real one: a Teltonika FMC650 in the console reads the boat's NMEA 2000 network (fuel level, fuel rate, RPM, engine hours, fault codes) and sends it by 4G. Some outboards need the brand's NMEA 2000 gateway.</p>`;
   $('eSave').onclick=()=>{const v=id=>+$(id).value;const n=Math.min(4,Math.max(1,v('eN')||1));E.trips.forEach(t=>{while(t.rpm.length<n)t.rpm.push(t.rpm[0]-40)});Object.assign(E,{n,tank:v('eT')||E.tank,low:v('eL')||25,rpmMax:v('eR')||6000});E.fuel=Math.min(E.fuel,E.tank);save();flash('Saved');engView(b)}}
 function engAct(a){const E=engData();
+  if(a==='ign'){E.ign={on:!E.ign.on,t:Date.now()};
+    if(E.ign.on){const txt='Ignition turned ON on '+(D.owner.boat||'your boat')+'. Not you? Check the boat live position.';
+      D.notifs.push({id:'n'+Date.now().toString(36),t:Date.now(),to:'owner',co:'',case:'',view:'watch',from:'🔑 Connected boat',text:txt,read:false});badges();sysNotify('🔑 Connected boat',txt);if(navigator.vibrate)navigator.vibrate([200,100,200])}
+    save();flash('Ignition '+(E.ign.on?'ON':'OFF'));return svcRender('menu')}
   if(a==='test'){const f={id:'f'+Date.now().toString(36),t:Date.now(),eng:0,sev:'bad',code:'SPN 100 · FMI 1',text:'Low oil pressure',open:true};E.faults.push(f);
     const txt=engName(0)+' engine: low oil pressure. Reduce speed and check the engine.';
     D.notifs.push({id:'n'+Date.now().toString(36),t:Date.now(),to:'owner',co:'',case:'',view:'engine',from:'⚙️ Connected boat',text:txt,read:false});
