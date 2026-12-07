@@ -2768,10 +2768,10 @@ const MG_ROLES=[['dealer','🔧','Engine dealer','Engine service'],['prov','🛠
 const mgProv=(key,k)=>key==='own'?(D.contacts||{})[k]:((pbGet(key)||{}).providers||{})[k];
 function mgSecHtml(key){const o=pbGet(key);if(!o)return '';const me=D.pro.company;
   return `<div class="dcard"><div class="dsec">🧰 Other providers · managed by you</div>${MG_ROLES.map(([k,i,l])=>{const p=mgProv(key,k)||{},cs=p.name?D.cases.filter(c=>c.to===p.name&&c.boat===o.boat&&!['done','declined'].includes(c.status)):[];
-    return `<div class="rrow" style="flex-wrap:wrap"><span style="font-size:20px">${i}</span><span class="who" style="flex:1">&nbsp;<small class="note">${l}</small><br>${key==='own'?`<b>${esc(p.name||'Not chosen by the owner')}</b>`:`<select data-mgset="${key}:${k}" style="padding:6px;max-width:100%">${['',...(PROVIDERS[k]||[]).map(x=>x[0])].concat(p.name&&!(PROVIDERS[k]||[]).some(x=>x[0]===p.name)?[p.name]:[]).map(n=>`<option value="${esc(n)}"${n===(p.name||'')?' selected':''}>${n?esc(n):'— choose —'}</option>`).join('')}${k==='elec'?'<option value="__new">+ Other…</option>':''}</select>`}</span>
+    return `<div class="rrow" style="flex-wrap:wrap"><span style="font-size:20px">${i}</span><span class="who" style="flex:1">&nbsp;<small class="note">${l}</small><br>${`<select data-mgset="${key}:${k}" style="padding:6px;max-width:100%">${['',...(PROVIDERS[k]||[]).map(x=>x[0])].concat(p.name&&!(PROVIDERS[k]||[]).some(x=>x[0]===p.name)?[p.name]:[]).map(n=>`<option value="${esc(n)}"${n===(p.name||'')?' selected':''}>${n?esc(n):'— choose —'}</option>`).join('')}<option value="__new">+ Other…</option></select>`}</span>
       ${p.name?`<button class="npill" type="button" data-pro="mgreq:${key}:${k}">+ Request</button>`:''}
       ${cs.map(c=>`<button class="case" data-pro="case:${c.id}" style="width:100%;margin-top:6px;padding:8px 12px"><span class="cst" style="background:${ST[c.status][1]}">${ST[c.status][0]}</span><b style="font-size:15px">${esc(c.kind)}</b><small>${c.via===me?'sent by you · ':''}${esc(c.when||'')}</small></button>`).join('')}</div>`}).join('')}
-   <p class="note" style="margin:6px 0 0">You send the requests and follow them for the owner. The owner sees everything and gets notified.</p></div>`}
+   <p class="note" style="margin:6px 0 0">Choose the providers, send the requests and follow them for the owner. The owner sees everything and gets notified.</p></div>`}
 function mgReqView(b,key,k){const o=pbGet(key),p=mgProv(key,k)||{},r=MG_ROLES.find(x=>x[0]===k),me=D.pro.company,own=key==='own'?o.name:o.owner;
   b.innerHTML=`<button class="btn alt" type="button" data-pro="${key==='own'?'owner:'+encodeURIComponent((o.name||'Owner')+'|'+(o.boat||'')):'boat:'+key}" style="align-self:flex-start">‹ ${esc(o.boat||'Boat')}</button>
   <div class="dcard"><div class="dsec">${r[1]} New request to ${esc(p.name)}</div><div class="note" style="margin:0">For ${esc(o.boat||'the boat')} · ${esc(own||'owner')}, sent by ${esc(me)}</div>
@@ -2857,8 +2857,12 @@ $('pro').addEventListener('click',e=>{
   proRender(v==='list'?undefined:v)});
 
 $('pro').addEventListener('change',e=>{const el=e.target.closest('[data-mgset]');if(!el)return;const [key,k]=el.dataset.mgset.split(':'),o=pbGet(key);if(!o)return;let n=el.value;
-  if(n==='__new'){n=(prompt('Name of the provider')||'').trim();if(!n)return proRender('boat:'+key)}
-  o.providers=o.providers||{};if(n)o.providers[k]={name:n};else delete o.providers[k];save();proRender('boat:'+key)});
+  if(n==='__new'){n=(prompt('Name of the provider')||'').trim();if(!n)return proRender(key==='own'?'owner:'+encodeURIComponent((o.name||'Owner')+'|'+(o.boat||'')):'boat:'+key)}
+  const back=key==='own'?'owner:'+encodeURIComponent((o.name||'Owner')+'|'+(o.boat||'')):'boat:'+key;
+  if(key==='own'){const old=(D.contacts[k]||{}).name||'',lbl=(MG_ROLES.find(r=>r[0]===k)||[])[2]||k;if(n)D.contacts[k]=old===n?D.contacts[k]:{name:n};else delete D.contacts[k];
+    D.notifs.push({id:'n'+Date.now().toString(36),t:Date.now(),to:'owner',co:'',case:'',view:'menu',from:'🛠 '+D.pro.company,text:n?`${D.pro.company} chose ${n} as your ${lbl.toLowerCase()}`:`${D.pro.company} removed your ${lbl.toLowerCase()}`,read:false});badges()}
+  else{o.providers=o.providers||{};if(n)o.providers[k]={name:n};else delete o.providers[k]}
+  save();flash(n?n+' selected':'Provider removed');proRender(back)});
 showHome();e2eSealAll();
 
 drawMap();render();startGPS();loadTide();setInterval(()=>{if(!editing&&!drawing&&!$('modal').classList.contains('open'))refreshTide()},300000);
