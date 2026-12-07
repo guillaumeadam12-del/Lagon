@@ -185,6 +185,8 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .dcall{width:44px;height:44px;border-radius:50%;background:#f1ede4;display:grid;place-items:center;text-decoration:none;font-size:20px}
 .bmacts{display:flex;gap:8px;flex-wrap:wrap}.bmacts button{flex:1 1 40%;min-height:48px;border-radius:12px;border:2px solid #e6e0d4;background:#faf8f3;font:inherit;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
 .crew{display:flex;gap:-6px}.av{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:14px;border:2px solid #fff;margin-right:-8px}.rrow{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #eee}.rrow:last-child{border-bottom:0}.rrow .when{flex:0 0 118px;font-weight:700;font-size:14px}.rrow .who{flex:1;font-size:15px}.rrow .x{border:0;background:none;font-size:18px;color:#999;cursor:pointer}.today{background:#eafaf0;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:15px}
+.sla{background:#eef4ff;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:15px}.sla.late{background:#fdecea;color:#a3271a}.sla b{font-weight:800}
+.etab{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.etab button,.etab input{min-height:42px;border-radius:10px;border:2px solid #e6e0d4;background:#faf8f3;font:inherit;font-weight:700;padding:0 12px}.etab input{font-weight:400;flex:1 1 130px}
 .adminfo .bmacts{flex-wrap:nowrap}.adminfo .bmacts>*{flex:1 1 0;min-width:0;white-space:nowrap}.adminfo{border:1px solid #e6dfd2;border-radius:14px;padding:10px;margin-top:8px;background:#fff}.adhead{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;padding:0;text-align:left;font:inherit;cursor:pointer}.adhead .ti{width:38px;height:38px;flex:none;border-radius:10px;display:grid;place-items:center}.adhead .ti svg{width:20px;height:20px}.adhead b{display:block;font-size:16px}.adhead small{color:var(--muted);font-size:13px}.adhead em{font-style:normal;font-size:12.5px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}.adhead em.ok{background:#d9f5e2;color:#1b6b38}.adhead em.warn{background:#fff1cf;color:#8a5a00}.adhead em.bad{background:#fde1dc;color:#b3261e}.arows{margin-top:8px}.arow{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed #eee;font-size:14px}.arow:last-child{border-bottom:0}.arow span{color:var(--muted)}.arow b{text-align:right}.abar{height:6px;background:#eee;border-radius:3px;margin-top:8px;overflow:hidden}.abar i{display:block;height:100%}.abar i.ok{background:#2b9a5f}.abar i.warn{background:#e0a030}.abar i.bad{background:#d93636}
 .wgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wst{background:#f6f2ea;border-radius:12px;padding:8px 10px;border-left:5px solid #2b9a5f}.wst.warn{border-color:#e0a030}.wst.bad{border-color:#d93636;background:#fdecea}.wst small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;opacity:.65;font-weight:700}.wst b{display:block;font-size:17px}.wst span{font-size:12.5px;color:var(--muted)}.demo{background:#e0a030;color:#fff;border-radius:6px;padding:1px 6px;font-size:10px;margin-left:6px;vertical-align:2px}.wev{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #eee;font-size:14px}.wev i{font-style:normal;font-size:18px}.wev small{color:var(--muted);white-space:nowrap}
 .dsec{font-size:12px;text-transform:uppercase;letter-spacing:.05em;opacity:.65;font-weight:700}
@@ -2082,7 +2084,7 @@ function contactEdit(b,k){const t=CT[k],c=D.contacts[k]||{};
   $('ctForm').onsubmit=e=>{e.preventDefault();if(PROVIDERS[k]&&!$('cName').value.trim()){flash('Choose a '+t.t.toLowerCase()+' or type a name');return}const g=id=>$(id).value.trim(),n={name:g('cName'),person:g('cPerson'),phone:g('cPhone'),note:g('cNote')};t.fields.forEach(([f])=>n[f]=g('cf_'+f));D.contacts[k]=n;save();svcRender('menu');flash(t.t+' saved')};
   if($('ctDel'))$('ctDel').onclick=()=>{delete D.contacts[k];save();svcRender('menu')}}
 function sentScreen(b,to,phone,msg){
-  b.innerHTML=`<div class="sentok"><div class="big">✓</div><h3>Request sent to ${esc(to)}</h3><p>It is now in their <b>Professional</b> dashboard. You can follow it in "My requests".</p></div>
+  b.innerHTML=`<div class="sentok"><div class="big">✓</div><h3>Request sent to ${esc(to)}</h3><p>It is now in their <b>Professional</b> dashboard. They reply within 3 days. You can follow it in "My requests".</p></div>
   ${phone?`<a class="btn coral" href="https://wa.me/${phone}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" style="min-height:52px;display:grid;place-items:center;text-decoration:none">Also send it on WhatsApp</a>`:'<p class="note">Add their phone number on their card to also send requests by WhatsApp.</p>'}
   <button class="btn alt" type="button" data-back-svc style="min-height:48px">Back to My boat</button>`}
 const tfmt=t=>new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -2139,7 +2141,7 @@ function ownerCasesHtml(){const l=D.cases.filter(c=>!String(c.id).startsWith('d'
 function ownerCase(b,c){if(!c)return svcRender('menu');markRead('owner',c.id);
   b.innerHTML=`<button class="btn alt" type="button" data-back-svc style="align-self:flex-start">‹ My boat</button>
   <div class="dcard"><span class="cst" style="background:${ST[c.status][1]};align-self:flex-start">${ST[c.status][0]}</span><h3 style="margin:0;font-size:21px">${esc(c.kind)}</h3><div>${esc(c.to)}</div>${c.when?`<small class="note">Wanted: ${esc(c.when)}</small>`:''}</div>
-  <div class="dcard"><small class="note">Messages and updates</small>${[{t:c.created,x:'Status: request sent'},...c.log].map((l,i)=>logRow(l,'owner',i-1)).join('')}${e2eServerHtml(c)}</div>
+  ${slaBanner(c,'owner')}<div class="dcard"><small class="note">Messages and updates</small>${[{t:c.created,x:'Status: request sent'},...c.log].map((l,i)=>logRow(l,'owner',i-1)).join('')}${e2eServerHtml(c)}</div>
   <div><label class="f" for="oMsg">Message to ${esc(c.to)}${c.via?' and '+esc(c.via):''}</label><div style="display:flex;gap:8px"><input id="oMsg" style="flex:1" placeholder="e.g. I will be there at 9"><button class="btn" type="button" id="oSend">Send</button></div></div>`;
   e2eFill(b,c,'owner');
   $('oSend').onclick=async()=>{const v=$('oMsg').value.trim();if(!v)return;const l={t:Date.now(),by:'owner'};if(e2eOk())l.enc=await e2eEnc(c,'owner',v);else l.x=v;c.log.push(l);save();notify('pro',c,'🔒 New message');if(c.via)notifyPro(c.via,c,'🔒 New message from '+(c.owner||'the owner'));ownerCase(b,c);flash('Encrypted message sent to '+c.to)}}
@@ -2679,6 +2681,37 @@ function engAct(a){const E=engData();
 function addCase(c){D.cases.push(Object.assign({id:'c'+Date.now().toString(36),created:Date.now(),status:'new',boat:D.owner.boat||'',model:D.owner.model||'',reg:D.owner.reg||'',owner:D.owner.name||'',phone:D.owner.phone||'',log:[]},c));save();const nc=D.cases[D.cases.length-1];notify('pro',nc,'New request: '+nc.kind+(nc.when?' · '+nc.when:''));e2eSeal(nc)}
 const ST={new:['New','#e0402a'],accepted:['Accepted','#1e63d6'],progress:['In progress','#c77a00'],done:['Done','#2b9a5f'],declined:['Declined','#8a8a8a']};
 const NEXT={new:[['accepted','Accept'],['declined','Decline']],accepted:[['progress','Start work']],progress:[['done','Mark done']],done:[],declined:[]};
+// ---- 3-day reply rule: the owner sees "reply within 3 days" in the chat; the provider is reminded while a request waits ----
+const SLA_DAYS=3,DAY=864e5;
+const proReplied=c=>(c.log||[]).some(l=>l.by&&l.by!=='owner');
+const slaDue=c=>c.created+SLA_DAYS*DAY;
+const dfmt=t=>new Date(t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+const slaOpen=c=>!['done','declined'].includes(c.status);
+function slaState(c){if(!slaOpen(c))return null;const n=Date.now();
+  if(!proReplied(c))return {k:'wait',due:slaDue(c),late:n>slaDue(c)};
+  if(c.eta)return {k:'eta',due:c.eta,late:n>c.eta};return null}
+function slaBanner(c,side){const s=slaState(c);if(!s)return '';const who=esc(c.to);
+  if(side==='owner')return s.k==='wait'
+    ?(s.late?`<div class="sla late">⏱ The 3-day reply time has passed. <b>${who}</b> has been reminded to answer you.</div>`
+            :`<div class="sla">⏱ <b>Reply within 3 days</b> guaranteed: ${who} answers you before <b>${dfmt(s.due)}</b>.</div>`)
+    :(s.late?`<div class="sla late">📅 The date given (${dfmt(s.due)}) has passed. ${who} has been reminded to update you.</div>`
+            :`<div class="sla">📅 Expected by <b>${dfmt(s.due)}</b></div>`);
+  return s.k==='wait'
+    ?(s.late?`<div class="sla late">⚠️ <b>Late:</b> the owner has waited more than 3 days. Answer now, or give a new date below.</div>`
+            :`<div class="sla">⏱ Answer by <b>${dfmt(s.due)}</b> (Lagon rule: reply within 3 days). A status, a message or a date counts as an answer.</div>`)
+    :(s.late?`<div class="sla late">⚠️ The date you gave (${dfmt(s.due)}) has passed. Update the owner or give a new date below.</div>`
+            :`<div class="sla">📅 Date given to the owner: <b>${dfmt(s.due)}</b></div>`)}
+function etaBox(c){if(!slaOpen(c))return '';return `<div class="dcard"><small class="note">Give the owner a date (one tap)</small><div class="etab"><button type="button" data-eta="2">+2 days</button><button type="button" data-eta="7">+1 week</button><input type="date" id="pEta" aria-label="Pick a date"><button type="button" data-eta="pick">Set</button></div></div>`}
+function setEta(c,ts){const me=D.pro.company;c.eta=new Date(new Date(ts).setHours(23,59,0,0)).getTime();
+  c.log.push({t:Date.now(),x:'New date: '+dfmt(c.eta),by:'pro',who:me});save();
+  notify('owner',c,c.kind+': expected by '+dfmt(c.eta));if(c.via&&c.via!==me)notifyPro(c.via,c,c.to+' · '+c.kind+': expected by '+dfmt(c.eta))}
+function slaCheck(){let ch=0;const n=Date.now();(D.cases||[]).forEach(c=>{if(!slaOpen(c)||!c.to)return;c.rem=c.rem||{};
+  const push=(key,text)=>{if(c.rem[key])return;c.rem[key]=n;ch=1;notifyPro(c.to,c,text);if(c.via&&c.via!==c.to)notifyPro(c.via,c,text);sysNotify('Lagon · '+c.to,text)};
+  if(!proReplied(c)){const age=n-c.created;
+    if(age>2*DAY&&age<=SLA_DAYS*DAY)push('d2','⏰ Reminder: '+(c.owner||c.boat||'an owner')+' is waiting for your answer on "'+c.kind+'". Reply before '+dfmt(slaDue(c))+', even just to give a date.');
+    if(age>SLA_DAYS*DAY)push('d3','⚠️ Late: the 3-day reply time for "'+c.kind+'" has passed. Answer the owner or give a new date.')}
+  else if(c.eta&&n>c.eta)push('eta'+c.eta,'⏰ The date you gave for "'+c.kind+'" ('+dfmt(c.eta)+') has passed. Update the owner or give a new date.')});
+  if(ch){save();badges()}}
 function proCompanies(){const m=new Map();Object.entries(PROVIDERS).forEach(([k,l])=>l.forEach(([n])=>{if(!m.has(n))m.set(n,[]);m.get(n).push(CT[k].t)}));m.set(DEMO_OP,['Charter operator (demo)']);Object.entries(D.contacts||{}).forEach(([k,c])=>{if(c&&c.name&&CT[k]&&!['ta','ins'].includes(k)&&!m.has(c.name))m.set(c.name,[CT[k].t])});DIVE.forEach(c=>m.set(c.name,['Dive centre (demo)']));HOTELS.forEach(h=>{if(!m.has(h.name))m.set(h.name,[]);m.get(h.name).push('Hotel: stays and mooring')});return [...m.entries()]}
 const OWN_COL=['#1e63d6','#d9480f','#2b9a5f','#9c36b5','#c2255c','#0c8599','#e67700','#4c6ef5','#5c940d','#862e9c'];
 function ownCol(n){let h=0;for(const ch of String(n||'?').toLowerCase())h=(h*31+ch.charCodeAt(0))>>>0;return OWN_COL[h%OWN_COL.length]}
@@ -2824,7 +2857,7 @@ function proRender(view){const b=$('proBody'),me=D.pro.company;
   <div class="dcard"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="dsec">🔔 Recent notifications</div>${ur?`<span class="cst" style="background:#e0402a">${ur} new</span>`:''}</div>
    ${N.length?N.map(n=>`<button class="pnot ${n.read?'':'un'}" data-pro="case:${n.case}"><i style="background:${ownCol((mine.find(c=>c.id===n.case)||{}).owner||n.from)}"></i><span><b>${esc(n.from)}</b> ${esc(n.text)}</span><small>${tfmt(n.t)}</small></button>`).join(''):'<p class="note" style="margin:4px 0 0">Nothing yet.</p>'}</div>
   <div class="dcard"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="dsec">📥 Open requests · ${open.length}</div><button class="npill" type="button" data-pro="requests">All ›</button></div>
-   ${rows.length?`<div style="width:100%;overflow-x:auto"><table class="rqtab"><thead><tr><th>Owner</th><th>Request</th><th>Status</th></tr></thead><tbody>${rows.map(c=>`<tr data-pro="case:${c.id}"><td><i class="pdot" style="background:${ownCol(c.owner||c.boat||'Owner')}"></i><b>${esc(c.owner||'Owner')}</b><small>${esc(c.boat||'')}</small></td><td>${urg(c)?'<span class="cst" style="background:#d93636;font-size:10px;padding:1px 6px">URGENT</span> ':''}${esc(c.kind)}<small>${c.to!==me?'→ '+esc(c.to)+' · ':c.via?'via '+esc(c.via)+' · ':''}${esc(c.when||tfmt(c.created))}</small></td><td><span class="cst" style="background:${ST[c.status][1]}">${ST[c.status][0]}</span>${unread('pro',me).some(n=>n.case===c.id)?' <i class="ndot" style="position:static;display:inline-block;width:9px;height:9px"></i>':''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note" style="margin:4px 0 0">No open request.</p>'}
+   ${rows.length?`<div style="width:100%;overflow-x:auto"><table class="rqtab"><thead><tr><th>Owner</th><th>Request</th><th>Status</th></tr></thead><tbody>${rows.map(c=>`<tr data-pro="case:${c.id}"><td><i class="pdot" style="background:${ownCol(c.owner||c.boat||'Owner')}"></i><b>${esc(c.owner||'Owner')}</b><small>${esc(c.boat||'')}</small></td><td>${urg(c)?'<span class="cst" style="background:#d93636;font-size:10px;padding:1px 6px">URGENT</span> ':''}${esc(c.kind)}<small>${c.to!==me?'→ '+esc(c.to)+' · ':c.via?'via '+esc(c.via)+' · ':''}${esc(c.when||tfmt(c.created))}</small></td><td><span class="cst" style="background:${ST[c.status][1]}">${ST[c.status][0]}</span>${(slaState(c)||{}).late?' <span title="Late">⏰</span>':''}${unread('pro',me).some(n=>n.case===c.id)?' <i class="ndot" style="position:static;display:inline-block;width:9px;height:9px"></i>':''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note" style="margin:4px 0 0">No open request.</p>'}
    ${mine.length?'':'<button class="btn alt" type="button" data-pro="demo" style="width:100%;margin-top:8px">Add 3 example requests</button>'}</div>
   <div class="ptiles"><button data-pro="owners"><span>👤</span><b>Individual owners</b><small>${indiv.length} client${indiv.length===1?'':'s'} ›</small></button><button data-pro="shared"><span>⛵</span><b>Shared boats</b><small>${shared.length} boat${shared.length===1?'':'s'} managed ›</small></button></div>`}
 function proCase(b,c){if(!c)return proRender();
@@ -2836,11 +2869,13 @@ function proCase(b,c){if(!c)return proRender();
     ${c.phone?`<a class="dcall" href="tel:+${waNum(c.phone)}">📞</a><a class="dcall" href="https://wa.me/${waNum(c.phone)}" target="_blank" rel="noopener">💬</a>`:''}</div></div>
   ${c.via&&c.via!==D.pro.company?`<div class="today">📨 Sent by <b>${esc(c.via)}</b> (boat carer) on behalf of ${esc(c.owner||'the owner')}. Messages go to both.</div>`:''}
   ${c.to!==D.pro.company?`<div class="today">🤝 You manage this request for ${esc(c.owner||'the owner')}. <b>${esc(c.to)}</b> does the job and updates the status.</div>`:`<div class="bmacts">${NEXT[c.status].map(([k,l])=>`<button data-st="${k}" style="${k==='declined'?'':'border-color:'+ST[k][1]}">${l}</button>`).join('')}</div>`}
+  ${slaBanner(c,'pro')}${c.to===D.pro.company?etaBox(c):''}
   <div><label class="f" for="pNote">Message to ${c.via&&c.to===D.pro.company?'the owner and '+esc(c.via):c.to!==D.pro.company?esc(c.to)+' and the owner':'the owner'}</label><div style="display:flex;gap:8px"><input id="pNote" style="flex:1" placeholder="e.g. parts ordered, ready Friday"><button class="btn" type="button" id="pAdd">Send</button></div></div>
   <div class="dcard"><small class="note">History</small>${[{t:c.created,x:'Request received'},...c.log].map((l,i)=>logRow(l,'pro',i-1)).join('')}${e2eServerHtml(c)}</div>`;
   markRead('pro',c.id);
   b.querySelectorAll('[data-st]').forEach(x=>x.onclick=()=>{c.status=x.dataset.st;c.log.push({t:Date.now(),x:'Status: '+ST[c.status][0],by:'pro',who:D.pro.company});save();notify('owner',c,c.kind+': '+ST[c.status][0].toLowerCase());if(c.via)notifyPro(c.via,c,c.to+' · '+c.kind+': '+ST[c.status][0].toLowerCase());proCase(b,c);flash(ST[c.status][0]+' · owner notified')});
   e2eFill(b,c,'pro');
+  b.querySelectorAll('[data-eta]').forEach(x=>x.onclick=()=>{const v=x.dataset.eta;let ts;if(v==='pick'){const d=$('pEta').value;if(!d)return flash('Pick a date first');ts=new Date(d+'T12:00').getTime()}else ts=Date.now()+(+v)*DAY;setEta(c,ts);proCase(b,c);flash('Date sent to the owner: '+dfmt(c.eta))});
   $('pAdd').onclick=async()=>{const v=$('pNote').value.trim();if(!v)return;const me=D.pro.company,l={t:Date.now(),by:'pro',who:me};if(e2eOk())l.enc=await e2eEnc(c,'pro:'+me,v);else l.x=v;c.log.push(l);save();notify('owner',c,'🔒 New message');
     if(c.via&&c.via!==me)notifyPro(c.via,c,'🔒 New message from '+me);if(c.via===me&&c.to!==me)notifyPro(c.to,c,'🔒 New message from '+me);proCase(b,c);flash('Encrypted message sent')}}
 $('pro').addEventListener('click',e=>{
@@ -2863,7 +2898,7 @@ $('pro').addEventListener('change',e=>{const el=e.target.closest('[data-mgset]')
     D.notifs.push({id:'n'+Date.now().toString(36),t:Date.now(),to:'owner',co:'',case:'',view:'menu',from:'🛠 '+D.pro.company,text:n?`${D.pro.company} chose ${n} as your ${lbl.toLowerCase()}`:`${D.pro.company} removed your ${lbl.toLowerCase()}`,read:false});badges()}
   else{o.providers=o.providers||{};if(n)o.providers[k]={name:n};else delete o.providers[k]}
   save();flash(n?n+' selected':'Provider removed');proRender(back)});
-showHome();e2eSealAll();
+showHome();e2eSealAll();setTimeout(slaCheck,3000);setInterval(slaCheck,6e5);
 
 drawMap();render();startGPS();loadTide();setInterval(()=>{if(!editing&&!drawing&&!$('modal').classList.contains('open'))refreshTide()},300000);
 {const all=[...D.spots.map(x=>[x.lat,x.lng]),...D.passages.flatMap(x=>x.points),...D.zones.flatMap(x=>x.points)].filter(p=>p[0]<-19.96);if(all.length)map.fitBounds(all,{paddingTopLeft:[30,70],paddingBottomRight:[70,$('sheet').offsetHeight+30],maxZoom:16})}
