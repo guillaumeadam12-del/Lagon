@@ -195,7 +195,7 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .sentok{background:#fff;border-radius:18px;padding:22px 16px;text-align:center;box-shadow:0 2px 10px rgba(11,61,74,.1)}.sentok .big{width:64px;height:64px;border-radius:50%;background:#2b9a5f;color:#fff;font-size:36px;display:grid;place-items:center;margin:0 auto 8px}.sentok h3{margin:0 0 6px;font-size:21px}.sentok p{margin:0;opacity:.8}
 .nbadge{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:#e0402a;color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;padding:0 5px;border:2px solid #fff}.tile .ti{position:relative}
 .npill{border:0;border-radius:20px;padding:6px 12px;font:inherit;font-size:13.5px;background:#e4ddd0;color:#333;cursor:pointer}.npill.on{background:#e0402a;color:#fff;font-weight:700}.nlist{display:flex;flex-direction:column;gap:8px;background:#fff1ec;border-radius:16px;padding:12px}.ncard{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:#fff;border:0;border-left:4px solid #e0402a;border-radius:12px;padding:10px 12px;font:inherit;color:var(--ink)}.ncard small{opacity:.6}
-.case{position:relative}.pcase{gap:6px;width:100%}.pch{display:flex;align-items:center;gap:10px;width:100%}.pav{width:38px;height:38px;border-radius:50%;color:#fff;font-style:normal;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;font-size:15px}.pch b{display:block;font-size:17px}.pch small{display:block;opacity:.75}.pck{font-size:16px;font-weight:600;color:var(--ink)}.ndot{position:absolute;top:12px;right:12px;width:12px;height:12px;border-radius:50%;background:#e0402a}
+.case{position:relative}.pnot{display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;background:none;border:0;border-top:1px solid #eee;padding:8px 0;font:inherit;color:var(--ink);opacity:.6}.pnot.un{opacity:1}.pnot.un b{color:#e0402a}.pnot i{width:10px;height:10px;border-radius:50%;flex:none;margin-top:6px}.pnot span{flex:1;font-size:14.5px}.pnot small{opacity:.6;font-size:12px;white-space:nowrap}.rqtab{display:table;table-layout:fixed;width:100%;border-collapse:collapse;margin-top:6px;font-size:14px}.rqtab thead{display:table-header-group}.rqtab tbody{display:table-row-group}.rqtab tr{display:table-row}.rqtab td,.rqtab th{display:table-cell}.rqtab th:nth-child(1){width:36%}.rqtab th:nth-child(3){width:26%}.rqtab td .cst{display:inline-block;white-space:nowrap;font-size:11px;padding:2px 7px}.rqtab th{text-align:left;font-size:11.5px;text-transform:uppercase;opacity:.55;padding:4px 4px 6px}.rqtab td{padding:8px 4px;border-top:1px solid #eee;vertical-align:top}.rqtab td small{display:block;opacity:.6;font-size:12px}.rqtab tr[data-pro]{cursor:pointer}.ptiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.ptiles button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:#fff;border:0;border-radius:16px;padding:14px;box-shadow:0 2px 10px rgba(11,61,74,.1);font:inherit;color:var(--ink);text-align:left}.ptiles span{font-size:26px}.ptiles b{font-size:16px}.ptiles small{opacity:.65}.pdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.pcase{gap:6px;width:100%}.pch{display:flex;align-items:center;gap:10px;width:100%}.pav{width:38px;height:38px;border-radius:50%;color:#fff;font-style:normal;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;font-size:15px}.pch b{display:block;font-size:17px}.pch small{display:block;opacity:.75}.pck{font-size:16px;font-weight:600;color:var(--ink)}.ndot{position:absolute;top:12px;right:12px;width:12px;height:12px;border-radius:50%;background:#e0402a}
 .logrow.msg div{display:inline-block;padding:8px 12px;border-radius:14px;background:#f1ede4;margin-top:3px}.logrow.msg small{display:block}.logrow.msg.me{text-align:right}.logrow.msg.me div{background:#d9f2ef}
 #errbar{position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#a61b1b;color:#fff;padding:10px 12px;border-radius:12px;font:600 13px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .dstrip{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}.dchip{display:inline-flex;flex-direction:column;align-items:center;min-width:36px;padding:3px 4px;border-radius:8px;font-weight:800;color:#fff;font-size:14px}.dchip small{font-size:10px;font-weight:600;opacity:.9}
@@ -2654,7 +2654,7 @@ function proBoatsHtml(){const L=proBoats();
   return `<div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 6px"><h3 style="margin:0;font-size:17px">⛵ Shared boats I manage${L.length?' · '+L.length:''}</h3><button class="npill" type="button" data-pro="boat:new">➕ New</button></div>`+(L.length?L.map(({key,o,name})=>{const col=ownCol(name||o.boat),td=(o.todo||[]).filter(t=>!t.done).length,pl=(o.plan||[]).filter(p=>!p.done&&p.date>=isoD(Date.now())).sort((a,b)=>a.date<b.date?-1:1)[0],who=pbToday(o);
     return `<button class="case pcase" data-pro="boat:${key}" style="border-left:8px solid ${col}"><div class="pch"><i class="pav" style="background:${col}">${esc(ownIni(name||o.boat))}</i><div style="flex:1;min-width:0"><b style="color:${col}">${esc(o.boat||'Boat')}</b><small>${esc(name||'Owner')}${o.model?' · '+esc(o.model):''} · 👥 ${pbCrew(o).length}</small></div></div>
     <small style="opacity:.85">${who?'Today: <b>'+esc(who)+'</b> has the boat':'Today: free'}${pl?' · 🗓 '+dTxt(pl.date)+' '+esc(pl.job):''}${td?' · 📝 '+td+' to do':''}</small></button>`}).join(''):`<p class="note" style="margin:0">Boats owned by several people and managed by ${esc(D.pro.company)}: you run the roster between the owners, the planning and the maintenance.</p><button class="btn alt" type="button" data-pro="pbdemo" style="margin-top:6px">Add 2 example shared boats</button>`)}
-function pbNew(b){b.innerHTML=`<button class="btn alt" type="button" data-pro="list" style="align-self:flex-start">‹ Back</button>
+function pbNew(b){b.innerHTML=`<button class="btn alt" type="button" data-pro="shared" style="align-self:flex-start">‹ Back</button>
   <div class="dcard"><div class="dsec">➕ New shared boat</div>
   <div class="grid2"><div><label class="f" for="nbB">Boat name</label><input id="nbB" placeholder="e.g. Blue Lagoon"></div><div><label class="f" for="nbM">Model</label><input id="nbM" placeholder="e.g. Imersea F28"></div></div>
   <label class="f" for="nbE">Engine(s)</label><input id="nbE" placeholder="e.g. 2 × Yamaha F200">
@@ -2671,7 +2671,7 @@ function proBoatView(b,key){if(key==='new')return pbNew(b);const o=pbGet(key);if
   const C=pbCrew(o),idx=id=>C.findIndex(c=>c.id===id),nm=id=>id==='pro'?'Pro job':(C.find(c=>c.id===id)||{name:'?'}).name,today=isoD(Date.now()),own=o===D.owner?o.name:o.owner,col=ownCol(own||o.boat);
   const R=o.roster.filter(x=>x.to>=today).sort((a,c)=>a.from<c.from?-1:1),P=o.plan.slice().sort((a,c)=>(a.done-c.done)||(a.date<c.date?-1:1)),T=o.todo.slice().sort((a,c)=>(a.done-c.done)||(c.at-a.at));
   const cases=D.cases.filter(c=>c.to===D.pro.company&&c.boat===o.boat&&!['done','declined'].includes(c.status));
-  b.innerHTML=`<button class="btn alt" type="button" data-pro="list" style="align-self:flex-start">‹ All requests</button>
+  b.innerHTML=`<button class="btn alt" type="button" data-pro="shared" style="align-self:flex-start">‹ Shared boats</button>
   <div class="dboat" style="cursor:default;background:${col}"><div><small>Shared boat</small><b>${esc(o.boat||'Boat')}</b><span>${esc([o.model,o.engine].filter(x=>x).join(' · '))}</span></div><div>${C.map(avatar).join('')}</div></div>
   <div class="today">${pbToday(o)?`Today: <b>${esc(pbToday(o))}</b> has the boat`:'Today: <b>free</b>, nobody has booked the boat'}</div>
   <div class="dcard"><div class="dsec">🗓 Planning · my jobs on this boat</div>
@@ -2718,7 +2718,7 @@ function pbDemo(){const me=D.pro.company,t=Date.now(),d=n=>isoD(t+n*864e5);D.pro
     todo:[{id:'t1',kind:'part',txt:'Impeller (pump noisy)',by:'c1',at:t-2*864e5,done:false},{id:'t2',kind:'buy',txt:'2 life jackets (kids)',by:'c2',at:t-864e5,done:false}],plan:[{id:'p1',job:'Hull clean',date:d(4),time:'08:00',by:me,done:false}]};
   D.proBoats['pb2'+t.toString(36)]={pro:me,share:50,boat:'Sea Breeze',model:'Bayliner 742',engine:'Mercury 250',owner:'S. Ramdin',phone:'52001122',co:[{id:'c1',name:'Ravi Ramdin',phone:'52003344',share:50}],
     roster:[{id:'r1',who:'c1',from:d(1),to:d(1),note:'Family day'}],todo:[{id:'t1',kind:'job',txt:'Check bilge pump float',by:'me',at:t-3*864e5,done:false}],plan:[]};
-  save();flash('2 example shared boats added');proRender()}
+  save();flash('2 example shared boats added');proRender('shared')}
 function proRender(view){const b=$('proBody'),me=D.pro.company;
   if(D.pro.kind==='charter'&&me&&view!=='setup')return charterPro(b,view);
   if(!me||view==='setup'){
@@ -2730,16 +2730,36 @@ function proRender(view){const b=$('proBody'),me=D.pro.company;
   const list=f==='open'?open:f==='all'?mine:mine.filter(c=>c.status===f);
   if(view&&view.startsWith('boat:'))return proBoatView(b,view.slice(5));
   if(view&&view.startsWith('case:'))return proCase(b,mine.find(c=>c.id===view.slice(5)));
-  b.innerHTML=`<div class="dboat" style="cursor:default"><div><small>Professional</small><b>${esc(me)}</b><span>${open.length} open request${open.length===1?'':'s'}</span></div>
-    <div class="dstats"><span><small>New</small>${cnt('new')}</span><span><small>In progress</small>${cnt('accepted')+cnt('progress')}</span><span><small>Done</small>${cnt('done')}</span><button class="ed" data-pro="setup" style="border:0;background:none;color:#fff;font:inherit">Change ›</button></div></div>
-  ${proBoatsHtml()}
-  <h3 style="margin:14px 0 0;font-size:17px">📥 Requests</h3>
-  <div class="seg">${[['open','Open'],['new','New'],['done','Done'],['all','All']].map(([k,l])=>`<button type="button" data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>
+  const back=(to,l)=>`<button class="btn alt" type="button" data-pro="${to}" style="align-self:flex-start">‹ ${l}</button>`;
+  const shared=proBoats(),sharedNames=new Set(shared.map(x=>x.o.boat));
+  const indiv=[...mine.reduce((m,c)=>{if(sharedNames.has(c.boat))return m;const k=(c.owner||'?')+'|'+(c.boat||'');const x=m.get(k)||{key:k,owner:c.owner||'Owner',boat:c.boat||'',model:c.model||'',phone:c.phone||'',cases:[]};x.cases.push(c);return m.set(k,x)},new Map()).values()].sort((a,c)=>Math.max(...c.cases.map(x=>x.created))-Math.max(...a.cases.map(x=>x.created)));
+  if(view==='requests'){b.innerHTML=back('list','Dashboard')+`<h3 style="margin:4px 0 0;font-size:19px">📥 All requests</h3>
+    <div class="seg">${[['open','Open'],['new','New'],['done','Done'],['all','All']].map(([k,l])=>`<button type="button" data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>
   ${list.length?list.map(c=>proCaseHtml(c,unread('pro',me).some(n=>n.case===c.id),`⛵ ${esc(c.boat||'Boat')}${c.model?' · '+esc(c.model):''}`,`${c.when?'For: '+esc(c.when)+' · ':''}received ${new Date(c.created).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`)).join('')
     :`<p class="note">No ${f==='open'?'open ':''}requests yet. Requests appear here when a boat owner chooses ${esc(me)} and sends a request from My Boats.</p>`}
-  <button class="btn alt" type="button" data-pro="demo">Add 3 example requests</button>`}
+  <button class="btn alt" type="button" data-pro="demo">Add 3 example requests</button>`;return}
+  if(view==='shared'){b.innerHTML=back('list','Dashboard')+proBoatsHtml();return}
+  if(view==='owners'||(view&&view.startsWith('owner:'))){
+    if(view==='owners'){b.innerHTML=back('list','Dashboard')+`<h3 style="margin:4px 0 6px;font-size:19px">👤 Individual owners · ${indiv.length}</h3>`+(indiv.length?indiv.map(x=>{const col=ownCol(x.owner),op=x.cases.filter(c=>!['done','declined'].includes(c.status)).length,last=x.cases.slice().sort((a,c)=>c.created-a.created)[0];
+      return `<button class="case pcase" data-pro="owner:${encodeURIComponent(x.key)}" style="border-left:8px solid ${col}"><div class="pch"><i class="pav" style="background:${col}">${esc(ownIni(x.owner))}</i><div style="flex:1;min-width:0"><b style="color:${col}">${esc(x.owner)}</b><small>⛵ ${esc(x.boat||'Boat')}${x.model?' · '+esc(x.model):''}</small></div>${op?`<span class="cst" style="background:#e0402a;flex:none">${op} open</span>`:''}</div><small>Last: ${esc(last.kind)} · ${tfmt(last.created)} · ${x.cases.length} request${x.cases.length>1?'s':''} in total</small></button>`}).join(''):'<p class="note">Owners appear here once they send you a request.</p>');return}
+    const x=indiv.find(y=>y.key===decodeURIComponent(view.slice(6)));if(!x)return proRender('owners');const col=ownCol(x.owner);
+    b.innerHTML=back('owners','Individual owners')+`<div class="dboat" style="cursor:default;background:${col}"><div><small>Owner</small><b>${esc(x.owner)}</b><span>⛵ ${esc(x.boat||'Boat')}${x.model?' · '+esc(x.model):''}</span></div>${x.phone?`<div style="display:flex;gap:8px"><a class="dcall" href="tel:+${waNum(x.phone)}">📞</a><a class="dcall" href="https://wa.me/${waNum(x.phone)}" target="_blank" rel="noopener">💬</a></div>`:''}</div>
+    <h3 style="margin:10px 0 0;font-size:17px">Requests</h3>`+x.cases.slice().sort((a,c)=>c.created-a.created).map(c=>`<button class="case" data-pro="case:${c.id}" style="border-left:8px solid ${col}"><span class="cst" style="background:${ST[c.status][1]}">${ST[c.status][0]}</span><b>${esc(c.kind)}</b><small>${c.when?'For: '+esc(c.when)+' · ':''}received ${tfmt(c.created)}</small></button>`).join('');return}
+  // ---- dashboard ----
+  const N=D.notifs.filter(n=>n.to==='pro'&&n.co===me).sort((a,c)=>c.t-a.t).slice(0,5),ur=unread('pro',me).length;
+  const urg=c=>/urgent|^now/i.test(c.when||'');
+  const rows=open.slice().sort((a,c)=>(urg(c)-urg(a))||((c.status==='new')-(a.status==='new'))||(c.created-a.created));
+  b.innerHTML=`<div class="dboat" style="cursor:default"><div><small>Professional</small><b>${esc(me)}</b><span>${open.length} open request${open.length===1?'':'s'}</span></div>
+    <div class="dstats"><span><small>New</small>${cnt('new')}</span><span><small>In progress</small>${cnt('accepted')+cnt('progress')}</span><span><small>Done</small>${cnt('done')}</span><button class="ed" data-pro="setup" style="border:0;background:none;color:#fff;font:inherit">Change ›</button></div></div>
+
+  <div class="dcard"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="dsec">🔔 Recent notifications</div>${ur?`<span class="cst" style="background:#e0402a">${ur} new</span>`:''}</div>
+   ${N.length?N.map(n=>`<button class="pnot ${n.read?'':'un'}" data-pro="case:${n.case}"><i style="background:${ownCol((mine.find(c=>c.id===n.case)||{}).owner||n.from)}"></i><span><b>${esc(n.from)}</b> ${esc(n.text)}</span><small>${tfmt(n.t)}</small></button>`).join(''):'<p class="note" style="margin:4px 0 0">Nothing yet.</p>'}</div>
+  <div class="dcard"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="dsec">📥 Open requests · ${open.length}</div><button class="npill" type="button" data-pro="requests">All ›</button></div>
+   ${rows.length?`<div style="width:100%;overflow-x:auto"><table class="rqtab"><thead><tr><th>Owner</th><th>Request</th><th>Status</th></tr></thead><tbody>${rows.map(c=>`<tr data-pro="case:${c.id}"><td><i class="pdot" style="background:${ownCol(c.owner||c.boat||'Owner')}"></i><b>${esc(c.owner||'Owner')}</b><small>${esc(c.boat||'')}</small></td><td>${urg(c)?'<span class="cst" style="background:#d93636;font-size:10px;padding:1px 6px">URGENT</span> ':''}${esc(c.kind)}<small>${esc(c.when||tfmt(c.created))}</small></td><td><span class="cst" style="background:${ST[c.status][1]}">${ST[c.status][0]}</span>${unread('pro',me).some(n=>n.case===c.id)?' <i class="ndot" style="position:static;display:inline-block;width:9px;height:9px"></i>':''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note" style="margin:4px 0 0">No open request.</p>'}
+   ${mine.length?'':'<button class="btn alt" type="button" data-pro="demo" style="width:100%;margin-top:8px">Add 3 example requests</button>'}</div>
+  <div class="ptiles"><button data-pro="owners"><span>👤</span><b>Individual owners</b><small>${indiv.length} client${indiv.length===1?'':'s'} ›</small></button><button data-pro="shared"><span>⛵</span><b>Shared boats</b><small>${shared.length} boat${shared.length===1?'':'s'} managed ›</small></button></div>`}
 function proCase(b,c){if(!c)return proRender();
-  b.innerHTML=`<button class="btn alt" type="button" data-pro="list" style="align-self:flex-start">‹ All requests</button>
+  b.innerHTML=`<button class="btn alt" type="button" data-pro="list" style="align-self:flex-start">‹ Dashboard</button>
   <div class="dcard"><span class="cst" style="background:${ST[c.status][1]};align-self:flex-start">${ST[c.status][0]}</span><h3 style="margin:0;font-size:21px">${esc(c.kind)}</h3>
     ${c.when?`<div><small class="note">Wanted</small><div><b>${esc(c.when)}</b></div></div>`:''}${c.details?`<div><small class="note">Details</small><div>${esc(c.details)}</div></div>`:''}
     ${c.gps?`<a class="btn alt" href="https://maps.google.com/?q=${c.gps[0]},${c.gps[1]}" target="_blank" rel="noopener">Open boat position</a>`:''}</div>
@@ -2754,14 +2774,14 @@ function proCase(b,c){if(!c)return proRender();
 $('pro').addEventListener('click',e=>{
   if(e.target.closest('[data-home]'))return showHome();
   const co=e.target.closest('[data-co]');if(co){if(co.dataset.co==='__charter'){const o=opInit();D.pro.company=o.name;D.pro.kind='charter'}else{D.pro.company=co.dataset.co;D.pro.kind=''}save();return proRender()}
-  const fl=e.target.closest('[data-f]');if(fl){D.pro.filter=fl.dataset.f;save();return proRender()}
+  const fl=e.target.closest('[data-f]');if(fl){D.pro.filter=fl.dataset.f;save();return proRender($('pro').querySelector('.seg')&&!D.pro.kind?'requests':undefined)}
   const a=e.target.closest('[data-pro]');if(!a)return;const v=a.dataset.pro;
   if(v==='pbdemo')return pbDemo();
   if(v==='demo'){const me=D.pro.company,t=Date.now();
     [{kind:'Launch',when:'tomorrow 07:30',details:'Guests at 9:00, ice please',boat:'Blue Lagoon',model:'Imersea F28',owner:'J. Martin',phone:'57123456'},
      {kind:'Intervention: Engine',when:'Soon: this week',details:'Alarm at high revs, 412 h',boat:'Sea Breeze',model:'Bayliner 742',owner:'S. Ramdin',phone:'52001122'},
      {kind:'Clean',when:'Saturday 14:00',details:'Full clean inside and out',boat:'Dodo',model:'Imersea F20',owner:'P. Li',phone:'59876543',status:'progress'}]
-    .forEach((c,i)=>D.cases.push(Object.assign({id:'d'+(t+i).toString(36),created:t-i*3600e3,status:'new',to:me,reg:'',log:[]},c)));save();flash('3 example requests added');return proRender()}
+    .forEach((c,i)=>{const x=Object.assign({id:'d'+(t+i).toString(36),created:t-i*3600e3,status:'new',to:me,reg:'',log:[]},c);D.cases.push(x);D.notifs.push({id:'n'+(t+i).toString(36),t:x.created,to:'pro',co:me,case:x.id,from:x.owner,text:'New request: '+x.kind,read:i===2})});save();badges();flash('3 example requests added');return proRender()}
   proRender(v==='list'?undefined:v)});
 
 showHome();
