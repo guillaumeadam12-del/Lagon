@@ -2474,7 +2474,7 @@ function crewView(b){const o=D.owner,C=crew(),today=isoD(Date.now()),idx=id=>C.f
   const openCases=D.cases.filter(c=>!String(c.id).startsWith('d')&&!['done','declined'].includes(c.status)).sort((a,c)=>c.created-a.created);
   const todo=o.todo.slice().sort((a,c)=>(a.done-c.done)||(c.at-a.at));
   b.innerHTML=`<button class="btn alt" data-back-svc style="margin-bottom:10px">‹ Back</button>
-  <div class="dboat" style="cursor:default"><div><small>Shared boat</small><b>${esc(o.boat||'Our boat')}</b><span>${esc([o.model,o.engine].filter(x=>x).join(' · '))}</span></div><div>${C.map(avatar).join('')}</div></div>
+  <div class="dboat" style="cursor:default"><div><small>Shared boat${(D.contacts.bm||{}).name?' · managed by '+esc(D.contacts.bm.name):''}</small><b>${esc(o.boat||'Our boat')}</b><span>${esc([o.model,o.engine].filter(x=>x).join(' · '))}</span></div><div>${C.map(avatar).join('')}</div></div>
   <div class="today">${r0?`Today: <b>${esc(crewOf(r0.who).name)}</b> has the boat${r0.note?' · '+esc(r0.note):''}`:'Today: <b>free</b>, nobody has booked the boat'}<br>
    <span class="note">📡 ${S.away?'⚠ Out of its zone':'On the mooring'} · 🔋 ${S.batt.toFixed(1)} V · 💧 ${S.runs.length} pump run${S.runs.length===1?'':'s'} / 24 h</span> <a href="#" data-svc="watch">Live ›</a></div>
   ${o.co.length?`<div class="dcard" style="margin-top:10px"><div class="dsec">📅 Roster · who has the boat</div>
@@ -2645,16 +2645,29 @@ function proCaseHtml(c,dot,sub,foot){const who=c.owner||c.boat||'Owner',col=ownC
   <div class="pck">${urg?'<span class="cst" style="background:#d93636">URGENT</span> ':''}${esc(c.kind)}</div><small>${foot}</small></button>`}
 // ---- Professional: shared boats the pro looks after (roster, planning, maintenance) ----
 function proBoats(){const me=D.pro.company,L=[];D.proBoats=D.proBoats||{};
-  const o=D.owner;if(o.boat&&Object.values(D.contacts||{}).some(c=>c&&c.name===me))L.push({key:'own',o,name:o.name});
+  const o=D.owner;if(o.boat&&(o.co||[]).length&&(D.contacts.bm||{}).name===me)L.push({key:'own',o,name:o.name});
   Object.entries(D.proBoats).filter(([k,x])=>x.pro===me).forEach(([k,x])=>L.push({key:k,o:x,name:x.owner}));return L}
 const pbGet=k=>k==='own'?D.owner:(D.proBoats||{})[k];
 function pbCrew(o){return [{id:'me',name:(o===D.owner?o.name:o.owner)||'Owner',phone:o.phone||''}].concat(o.co||[])}
 function pbToday(o){const t=isoD(Date.now()),r=(o.roster||[]).find(x=>x.from<=t&&x.to>=t),C=pbCrew(o);return r?(C.find(c=>c.id===r.who)||{name:'?'}).name:''}
 function proBoatsHtml(){const L=proBoats();
-  return `<h3 style="margin:14px 0 6px;font-size:17px">⛵ Shared boats${L.length?' · '+L.length:''}</h3>`+(L.length?L.map(({key,o,name})=>{const col=ownCol(name||o.boat),td=(o.todo||[]).filter(t=>!t.done).length,pl=(o.plan||[]).filter(p=>!p.done&&p.date>=isoD(Date.now())).sort((a,b)=>a.date<b.date?-1:1)[0],who=pbToday(o);
+  return `<div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 6px"><h3 style="margin:0;font-size:17px">⛵ Shared boats I manage${L.length?' · '+L.length:''}</h3><button class="npill" type="button" data-pro="boat:new">➕ New</button></div>`+(L.length?L.map(({key,o,name})=>{const col=ownCol(name||o.boat),td=(o.todo||[]).filter(t=>!t.done).length,pl=(o.plan||[]).filter(p=>!p.done&&p.date>=isoD(Date.now())).sort((a,b)=>a.date<b.date?-1:1)[0],who=pbToday(o);
     return `<button class="case pcase" data-pro="boat:${key}" style="border-left:8px solid ${col}"><div class="pch"><i class="pav" style="background:${col}">${esc(ownIni(name||o.boat))}</i><div style="flex:1;min-width:0"><b style="color:${col}">${esc(o.boat||'Boat')}</b><small>${esc(name||'Owner')}${o.model?' · '+esc(o.model):''} · 👥 ${pbCrew(o).length}</small></div></div>
-    <small style="opacity:.85">${who?'Today: <b>'+esc(who)+'</b> has the boat':'Today: free'}${pl?' · 🗓 '+dTxt(pl.date)+' '+esc(pl.job):''}${td?' · 📝 '+td+' to do':''}</small></button>`}).join(''):`<p class="note" style="margin:0">Boats whose owners chose ${esc(D.pro.company)} appear here, with their roster, planning and maintenance.</p><button class="btn alt" type="button" data-pro="pbdemo" style="margin-top:6px">Add 2 example shared boats</button>`)}
-function proBoatView(b,key){const o=pbGet(key);if(!o)return proRender();o.co=o.co||[];o.roster=o.roster||[];o.todo=o.todo||[];o.plan=o.plan||[];
+    <small style="opacity:.85">${who?'Today: <b>'+esc(who)+'</b> has the boat':'Today: free'}${pl?' · 🗓 '+dTxt(pl.date)+' '+esc(pl.job):''}${td?' · 📝 '+td+' to do':''}</small></button>`}).join(''):`<p class="note" style="margin:0">Boats owned by several people and managed by ${esc(D.pro.company)}: you run the roster between the owners, the planning and the maintenance.</p><button class="btn alt" type="button" data-pro="pbdemo" style="margin-top:6px">Add 2 example shared boats</button>`)}
+function pbNew(b){b.innerHTML=`<button class="btn alt" type="button" data-pro="list" style="align-self:flex-start">‹ Back</button>
+  <div class="dcard"><div class="dsec">➕ New shared boat</div>
+  <div class="grid2"><div><label class="f" for="nbB">Boat name</label><input id="nbB" placeholder="e.g. Blue Lagoon"></div><div><label class="f" for="nbM">Model</label><input id="nbM" placeholder="e.g. Imersea F28"></div></div>
+  <label class="f" for="nbE">Engine(s)</label><input id="nbE" placeholder="e.g. 2 × Yamaha F200">
+  <div class="dsec" style="margin-top:12px">Owners</div>
+  ${[0,1,2,3].map(i=>`<div class="grid2"><div><label class="f" for="nbN${i}">${i?'Owner '+(i+1):'Main owner'}</label><input id="nbN${i}" placeholder="Name"></div><div><label class="f" for="nbP${i}">Phone</label><input id="nbP${i}" type="tel" placeholder="5xxx xxxx"></div></div>`).join('')}
+  <p class="note" style="margin:6px 0 0">You can add more owners later. Shares are split equally by default.</p></div>
+  <button class="btn" id="nbGo" style="width:100%">Create the shared boat</button>`;
+  $('nbGo').onclick=()=>{const bt=$('nbB').value.trim(),O=[0,1,2,3].map(i=>({name:$('nbN'+i).value.trim(),phone:$('nbP'+i).value.trim()})).filter(x=>x.name);
+    if(!bt){flash('Boat name?');return $('nbB').focus()}if(O.length<2){flash('A shared boat needs at least 2 owners');return $('nbN1').focus()}
+    const k='pb'+Date.now().toString(36),sh=Math.round(100/O.length);D.proBoats=D.proBoats||{};
+    D.proBoats[k]={pro:D.pro.company,boat:bt,model:$('nbM').value.trim(),engine:$('nbE').value.trim(),owner:O[0].name,phone:O[0].phone,share:sh,co:O.slice(1).map((x,i)=>({id:'c'+i+Date.now().toString(36),name:x.name,phone:x.phone,share:sh})),roster:[],todo:[],plan:[]};
+    save();flash(bt+' created');proRender('boat:'+k)}}
+function proBoatView(b,key){if(key==='new')return pbNew(b);const o=pbGet(key);if(!o)return proRender();o.co=o.co||[];o.roster=o.roster||[];o.todo=o.todo||[];o.plan=o.plan||[];
   const C=pbCrew(o),idx=id=>C.findIndex(c=>c.id===id),nm=id=>id==='pro'?'Pro job':(C.find(c=>c.id===id)||{name:'?'}).name,today=isoD(Date.now()),own=o===D.owner?o.name:o.owner,col=ownCol(own||o.boat);
   const R=o.roster.filter(x=>x.to>=today).sort((a,c)=>a.from<c.from?-1:1),P=o.plan.slice().sort((a,c)=>(a.done-c.done)||(a.date<c.date?-1:1)),T=o.todo.slice().sort((a,c)=>(a.done-c.done)||(c.at-a.at));
   const cases=D.cases.filter(c=>c.to===D.pro.company&&c.boat===o.boat&&!['done','declined'].includes(c.status));
@@ -2675,7 +2688,11 @@ function proBoatView(b,key){const o=pbGet(key);if(!o)return proRender();o.co=o.c
    ${cases.length?cases.map(c=>`<button class="case" data-pro="case:${c.id}" style="margin-bottom:6px"><span class="cst" style="background:${ST[c.status][1]}">${ST[c.status][0]}</span><b>${esc(c.kind)}</b><small>${c.when?'For: '+esc(c.when):''}</small></button>`).join(''):''}
    <form id="tdF2" style="display:flex;gap:8px"><select id="t2K" style="flex:0 0 110px"><option value="part">🔩 Part</option><option value="job">🛠 Job</option><option value="buy">🛒 To buy</option></select><input id="t2T" style="flex:1" placeholder="e.g. Impeller, anodes" required><button class="btn" type="submit">+</button></form>
    <div style="margin-top:8px">${T.length?T.map(t=>`<div class="rrow" style="${t.done?'opacity:.5':''}"><input type="checkbox" data-t2done="${t.id}" ${t.done?'checked':''} style="width:22px;height:22px;flex:0 0 22px"><span class="who">&nbsp;<b style="${t.done?'text-decoration:line-through':''}">${{part:'🔩',job:'🛠',buy:'🛒'}[t.kind]||'•'} ${esc(t.txt)}</b><br><span class="note">${t.pro?esc(t.pro):esc(nm(t.by))} · ${tfmt(t.at)}</span></span><button class="x" data-t2del="${t.id}" aria-label="Remove">✕</button></div>`).join(''):'<p class="note">Nothing on the list.</p>'}</div></div>
-  <div class="dcard"><div class="dsec">👥 Owners</div>${C.map((c,i)=>`<div class="rrow">${avatar(c,i)}<span class="who">&nbsp;&nbsp;<b>${esc(c.name)}</b>${c.id==='me'?' <span class="note">· main owner</span>':''}<br><span class="note">${esc(c.phone||'')}</span></span>${c.phone?`<a class="dcall" href="tel:+${waNum(c.phone)}">📞</a><a class="dcall" href="https://wa.me/${waNum(c.phone)}" target="_blank" rel="noopener">💬</a>`:''}</div>`).join('')}
+  <div class="dcard"><div class="dsec">👥 Owners · days used ${new Date().getFullYear()}</div>${(()=>{const y=String(new Date().getFullYear()),days=id=>o.roster.filter(r=>r.who===id&&r.to.slice(0,4)===y).reduce((n,r)=>n+Math.round((new Date(r.to)-new Date(r.from))/864e5)+1,0),tot=C.reduce((n,c)=>n+days(c.id),0);
+    return C.map((c,i)=>{const sh=c.id==='me'?o.share:c.share,dd=days(c.id),fair=sh&&tot?Math.round(tot*sh/100):null;
+    return `<div class="rrow">${avatar(c,i)}<span class="who">&nbsp;&nbsp;<b>${esc(c.name)}</b>${c.id==='me'?' <span class="note">· main owner</span>':''}<br><span class="note">${sh?sh+'% share · ':''}${dd} day${dd===1?'':'s'} booked${fair!=null&&dd>fair+1?' · <b style="color:#b02020">above share</b>':''}${esc(c.phone?' · '+c.phone:'')}</span></span>${c.phone?`<a class="dcall" href="https://wa.me/${waNum(c.phone)}" target="_blank" rel="noopener">💬</a>`:''}${c.id==='me'?'':`<button class="x" data-codel="${c.id}" aria-label="Remove">✕</button>`}</div>`}).join('')})()}
+   <form id="coF2" class="grid2" style="margin-top:8px;align-items:end"><div><label class="f" for="c2N">Add an owner</label><input id="c2N" placeholder="Name" required></div><div><label class="f" for="c2P">Phone</label><input id="c2P" type="tel" placeholder="5xxx xxxx"></div><button class="btn" type="submit" style="grid-column:1/-1">+ Add owner</button></form>
+   <button class="btn alt" id="coEq" style="width:100%;margin-top:8px">⚖️ Split shares equally</button>
    <p class="note" style="margin:8px 0 0">Everything you change here is seen by all the owners on their boat page.</p></div>`;
   const rr=()=>{save();proBoatView(b,key)},me=D.pro.company,notify=txt=>{if(o===D.owner){D.notifs.push({id:'n'+Date.now().toString(36),t:Date.now(),to:'owner',co:'',case:'',view:'crew',from:'🛠 '+me,text:txt,read:false});badges()}};
   const plWarn=()=>{const d=$('plD').value,r=o.roster.find(x=>x.from<=d&&x.to>=d);$('plW').innerHTML=r?`⚠ ${esc(nm(r.who))} has the boat that day${r.note?' ('+esc(r.note)+')':''}`:''};$('plD').oninput=plWarn;plWarn();
@@ -2690,12 +2707,16 @@ function proBoatView(b,key){const o=pbGet(key);if(!o)return proRender();o.co=o.c
   b.querySelectorAll('[data-r2del]').forEach(el=>el.onclick=()=>{o.roster=o.roster.filter(r=>r.id!==el.dataset.r2del);rr()});
   $('tdF2').onsubmit=e=>{e.preventDefault();const t=$('t2T').value.trim();if(!t)return;o.todo.push({id:'t'+Date.now().toString(36),kind:$('t2K').value,txt:t,by:'me',pro:me,at:Date.now(),done:false});notify(`${me} added to the to-do list: ${t}`);rr()};
   b.querySelectorAll('[data-t2done]').forEach(el=>el.onchange=()=>{const t=o.todo.find(x=>x.id===el.dataset.t2done);t.done=el.checked;rr()});
-  b.querySelectorAll('[data-t2del]').forEach(el=>el.onclick=()=>{o.todo=o.todo.filter(x=>x.id!==el.dataset.t2del);rr()})}
+  b.querySelectorAll('[data-t2del]').forEach(el=>el.onclick=()=>{o.todo=o.todo.filter(x=>x.id!==el.dataset.t2del);rr()});
+  $('coF2').onsubmit=e=>{e.preventDefault();const n=$('c2N').value.trim();if(!n)return;const ph=$('c2P').value.trim();o.co.push({id:'c'+Date.now().toString(36),name:n,phone:ph,status:'invited'});notify(`${me} added ${n} as owner`);rr();flash(n+' added');
+    if(ph)window.open(`https://wa.me/${waNum(ph)}?text=${encodeURIComponent(`Hi ${n}, ${me} has added you as owner of ${o.boat||'the boat'} on Lagon App: roster, planning and maintenance. ${location.href.split('#')[0]}`)}`,'_blank')};
+  b.querySelectorAll('[data-codel]').forEach(el=>el.onclick=()=>{const c=o.co.find(x=>x.id===el.dataset.codel);if(!confirm('Remove '+c.name+' from '+(o.boat||'the boat')+'?'))return;o.co=o.co.filter(x=>x!==c);o.roster=o.roster.filter(r=>r.who!==c.id);rr()});
+  $('coEq').onclick=()=>{const sh=Math.round(100/(o.co.length+1));o.share=sh;o.co.forEach(c=>c.share=sh);rr();flash('Shares: '+sh+'% each')}}
 function pbDemo(){const me=D.pro.company,t=Date.now(),d=n=>isoD(t+n*864e5);D.proBoats=D.proBoats||{};
-  D.proBoats['pb1'+t.toString(36)]={pro:me,boat:'Blue Lagoon',model:'Imersea F28',engine:'2 × Yamaha F200',owner:'J. Martin',phone:'57123456',co:[{id:'c1',name:'Marc Lagesse',phone:'57111222'},{id:'c2',name:'Sophie Wiehe',phone:'57333444'}],
+  D.proBoats['pb1'+t.toString(36)]={pro:me,share:34,boat:'Blue Lagoon',model:'Imersea F28',engine:'2 × Yamaha F200',owner:'J. Martin',phone:'57123456',co:[{id:'c1',name:'Marc Lagesse',phone:'57111222',share:33},{id:'c2',name:'Sophie Wiehe',phone:'57333444',share:33}],
     roster:[{id:'r1',who:'me',from:d(0),to:d(0),note:'Lunch Ilot Bernache'},{id:'r2',who:'c1',from:d(2),to:d(3),note:'Fishing weekend'},{id:'r3',who:'c2',from:d(6),to:d(6),note:''}],
     todo:[{id:'t1',kind:'part',txt:'Impeller (pump noisy)',by:'c1',at:t-2*864e5,done:false},{id:'t2',kind:'buy',txt:'2 life jackets (kids)',by:'c2',at:t-864e5,done:false}],plan:[{id:'p1',job:'Hull clean',date:d(4),time:'08:00',by:me,done:false}]};
-  D.proBoats['pb2'+t.toString(36)]={pro:me,boat:'Sea Breeze',model:'Bayliner 742',engine:'Mercury 250',owner:'S. Ramdin',phone:'52001122',co:[{id:'c1',name:'Ravi Ramdin',phone:'52003344'}],
+  D.proBoats['pb2'+t.toString(36)]={pro:me,share:50,boat:'Sea Breeze',model:'Bayliner 742',engine:'Mercury 250',owner:'S. Ramdin',phone:'52001122',co:[{id:'c1',name:'Ravi Ramdin',phone:'52003344',share:50}],
     roster:[{id:'r1',who:'c1',from:d(1),to:d(1),note:'Family day'}],todo:[{id:'t1',kind:'job',txt:'Check bilge pump float',by:'me',at:t-3*864e5,done:false}],plan:[]};
   save();flash('2 example shared boats added');proRender()}
 function proRender(view){const b=$('proBody'),me=D.pro.company;
