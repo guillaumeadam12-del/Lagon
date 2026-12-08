@@ -88,7 +88,7 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--teal);he
 .screen{position:fixed;inset:0;z-index:950;background:var(--sand);overflow:auto;display:flex;flex-direction:column}
 .screen[hidden]{display:none}
 .hero{position:relative;height:min(42vh,300px);flex:none}.hero svg{position:absolute;inset:0;width:100%;height:100%}
-.herotxt{position:absolute;left:20px;right:20px;top:calc(env(safe-area-inset-top) + 28px);color:#fff}
+.hero .hboat{animation:hbob 4s ease-in-out infinite}@keyframes hbob{0%,100%{transform:translateY(0)}50%{transform:translateY(1.6px)}}@media (prefers-reduced-motion:reduce){.hero .hboat{animation:none}}.herotxt{text-shadow:0 1px 8px rgba(0,30,50,.35);position:absolute;left:20px;right:20px;top:calc(env(safe-area-inset-top) + 28px);color:#fff}
 .brand{font:700 44px/1 Barlow,sans-serif;letter-spacing:.5px}.sub{font-size:16px;opacity:.9;margin-top:6px}
 .tiles{display:flex;flex-direction:column;gap:14px;padding:20px 16px;max-width:560px;width:100%;margin:0 auto}
 .tile{display:flex;align-items:center;gap:14px;background:#fff;border:0;border-radius:18px;padding:18px 16px;text-align:left;font:inherit;color:var(--ink);box-shadow:0 2px 10px rgba(11,61,74,.12);min-height:96px;cursor:pointer}
@@ -273,11 +273,29 @@ details.dcard summary{cursor:pointer;list-style:none}
 </div>
 <section id="home" class="screen">
   <div class="hero">
-    <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="hs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b3d4a"/><stop offset="1" stop-color="#14808f"/></linearGradient></defs>
-      <rect width="400" height="220" fill="url(#hs)"/><path d="M0 150 C80 130 160 165 240 145 C300 130 350 140 400 132 L400 220 L0 220Z" fill="#2fb3c2"/>
-      <path d="M0 175 C90 160 170 190 260 172 C320 160 360 168 400 162 L400 220 L0 220Z" fill="#7fe0d6" opacity=".7"/>
-      <path d="M0 132 C60 118 120 128 170 122" fill="none" stroke="#eafaf7" stroke-width="5" stroke-dasharray="2 6" stroke-linecap="round" opacity=".8"/>
-      <g transform="translate(250 118)"><path d="M0 18 L70 18 L62 28 L8 28Z" fill="#fff"/><path d="M14 18 L22 6 L46 6 L52 18Z" fill="#e6eef0"/><path d="M-6 30 C20 34 50 34 80 30" fill="none" stroke="#fff" stroke-width="2" opacity=".7"/></g></svg>
+    <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>
+      <linearGradient id="hsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d4f78"/><stop offset=".55" stop-color="#3aa3d0"/><stop offset=".9" stop-color="#ffd59a"/><stop offset="1" stop-color="#ffc27a"/></linearGradient>
+      <radialGradient id="hsun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff8dc"/><stop offset=".45" stop-color="#ffe7a3" stop-opacity=".9"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+      <linearGradient id="hlag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#19b6c4"/><stop offset=".5" stop-color="#4fd8d2"/><stop offset="1" stop-color="#a6f0e2"/></linearGradient>
+      <linearGradient id="hsea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b5f8f"/><stop offset="1" stop-color="#0f86a8"/></linearGradient></defs>
+      <rect width="400" height="220" fill="url(#hsky)"/>
+      <circle cx="318" cy="92" r="46" fill="url(#hsun)"/><circle cx="318" cy="92" r="15" fill="#fff6d5"/>
+      <g fill="none" stroke="#0b3d4a" stroke-width="1.4" stroke-linecap="round" opacity=".55"><path d="M250 52 q4 -4 8 0 q4 -4 8 0"/><path d="M272 40 q3 -3 6 0 q3 -3 6 0"/></g>
+      <path d="M36 112 L58 106 L90 99 L112 86 L121 82 L128 85 L136 112Z" fill="#2f6f86" opacity=".9"/>
+      <path d="M150 112 L160 108 L176 107 L186 112Z" fill="#3b7d93" opacity=".75"/>
+      <rect y="111" width="400" height="22" fill="url(#hsea)"/>
+      <path d="M0 131 Q20 127 40 131 T80 131 T120 131 T160 131 T200 131 T240 131 T280 131 T320 131 T360 131 T400 131" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="7 5" opacity=".85"/>
+      <rect y="132" width="400" height="88" fill="url(#hlag)"/>
+      <g stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".7"><path d="M60 150 h8"/><path d="M110 162 h6"/><path d="M300 158 h9"/><path d="M350 176 h7"/><path d="M180 196 h6"/><path d="M260 186 h8"/></g>
+      <g class="hboat"><path d="M150 166 L222 160 M150 172 L222 166" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+        <path d="M214 156 L288 156 L280 167 L220 167Z" fill="#fff"/><path d="M218 162 L284 162 L281 165.5 L220 165.5Z" fill="#0b3d4a"/>
+        <path d="M238 156 L244 146 L262 146 L266 156Z" fill="#eef5f6"/><path d="M234 145 L270 145" stroke="#0b3d4a" stroke-width="2.4" stroke-linecap="round"/><path d="M240 145 L242 150 M266 145 L264 150" stroke="#0b3d4a" stroke-width="1.4"/>
+        <path d="M212 169 C235 172 265 172 292 169" fill="none" stroke="#fff" stroke-width="1.6" opacity=".8"/></g>
+      <path d="M0 196 C50 186 100 194 140 220 L0 220Z" fill="#f6e3b8"/><path d="M0 204 C40 197 80 203 112 220 L0 220Z" fill="#efd39b"/>
+      <g fill="none" stroke-linecap="round"><path d="M44 200 C46 180 52 162 64 150" stroke="#8a5a32" stroke-width="3.2"/><path d="M22 205 C22 190 26 178 34 170" stroke="#8a5a32" stroke-width="2.6"/></g>
+      <g fill="#1f8a55"><path d="M64 150 C54 142 42 142 34 148 C46 146 54 148 64 151Z"/><path d="M64 150 C70 138 82 134 92 136 C82 140 74 144 65 151Z"/><path d="M64 150 C66 140 62 130 56 124 C60 134 61 142 63 151Z"/><path d="M64 150 C76 148 86 154 90 162 C82 156 74 153 64 151Z"/><path d="M64 150 C56 154 50 162 48 170 C54 162 58 156 65 151Z"/>
+        <path d="M34 170 C27 164 18 165 12 170 C21 168 27 169 34 171Z" fill="#26a064"/><path d="M34 170 C38 161 46 158 54 160 C46 163 40 166 34 171Z" fill="#26a064"/><path d="M34 170 C42 170 48 175 50 181 C44 176 39 173 34 171Z" fill="#26a064"/></g>
+    </svg>
     <div class="herotxt"><div class="brand">Lagon</div><div class="sub">Grand Baie · Cap Malheureux · Mont Choisy</div></div>
   </div>
   <div class="tiles">
