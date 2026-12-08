@@ -2978,7 +2978,8 @@ $('pro').addEventListener('change',e=>{const el=e.target.closest('[data-mgset]')
     D.notifs.push({id:'n'+Date.now().toString(36),t:Date.now(),to:'owner',co:'',case:'',view:'menu',from:'🛠 '+D.pro.company,text:n?`${D.pro.company} chose ${n} as your ${lbl.toLowerCase()}`:`${D.pro.company} removed your ${lbl.toLowerCase()}`,read:false});badges()}
   else{o.providers=o.providers||{};if(n)o.providers[k]={name:n};else delete o.providers[k]}
   save();flash(n?n+' selected':'Provider removed');proRender(back)});
-$('fnd').addEventListener('click',e=>{const c=e.target.closest('[data-fcat]');if(c){FND.cat=c.dataset.fcat;FND.q='';$('fnd').scrollTop=0;return fndRender()}
+$('fnd').addEventListener('click',e=>{if(e.target.closest('[data-home]')){if(FREQ){try{FREQ.rec&&FREQ.rec.stop()}catch(x){}FREQ=null;return fndRender()}if(FND.cat||FND.q){FND.cat='';FND.q='';return fndRender()}return showHome()}
+  const c=e.target.closest('[data-fcat]');if(c){FND.cat=c.dataset.fcat;FND.q='';$('fnd').scrollTop=0;return fndRender()}
   const st=e.target.closest('[data-fset]');if(st){const [k,n]=st.dataset.fset.split('|'),old=(D.contacts[k]||{}).name;if(old&&old!==n&&!confirm(`Replace ${old} by ${n} as your ${CT[k].t.toLowerCase()}?`))return;
     const ph=(fndList().find(x=>x.name===n)||{}).phone||'';D.contacts[k]=Object.assign({},old===n?D.contacts[k]:{},{name:n},ph?{phone:ph}:{});save();flash(n+' is now your '+CT[k].t.toLowerCase());return fndRender()}
   const nw=e.target.closest('[data-fnew]');if(nw){const [k,n]=nw.dataset.fnew.split('|');$('fnd').scrollTop=0;return freqOpen(n,k)}
