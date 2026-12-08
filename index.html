@@ -1990,7 +1990,10 @@ const CT={
 const PROVIDERS={
   bm:[['Nautic Services'],['Ultimate Boat Services'],['LM Yacht'],['Yacht Management'],['Grand Gaube Boat Park'],['Azuri JPH'],['Azuri La Balise']],
   dealer:[['Emcar','','Suzuki'],['Espace Marin','','Mercury · Mariner'],['Kalachand','','Yamaha'],['Seco Marine','','Honda'],['Imersea','','Evinrude']],
-  prov:[['Professional Boat Services'],['Nautic Services'],['Imersea'],['Fibre Marine'],['Resiglas'],['Stingray'],['Taylor Smith Ship Yard']]
+  prov:[['Professional Boat Services'],['Nautic Services'],['Imersea'],['Fibre Marine'],['Resiglas'],['Stingray'],['Taylor Smith Ship Yard']],
+  inox:[['Imersea'],['DNS Inox'],['ISOI'],['Jean Eric Le Gallant']],
+  cush:[['Asso Tex'],['Aah Upholstery'],['Aktar Upholstery'],['Didier Upholstery']],
+  import:[['UYC'],['Blue Latitude'],['Imersea'],['Yacht Management'],['Saxdor']]
 };
 const BM_ACT={in:['Launch','⬇'],out:['Retrieve','⬆'],fuel:['Fuel up','⛽'],clean:['Clean','🧽']};
 const waNum=v=>{let d=String(v||'').replace(/\D/g,'');if(d.length===7||d.length===8)d='230'+d;return d};
@@ -2792,7 +2795,7 @@ function fndReqRender(){const R=FREQ,c=fndCat(R.cat)||FND_CATS[0],b=$('fndBody')
 function attHtml(c){return (c.att||[]).length?`<div class="dcard"><small class="note">Attachments 🔒</small><div class="atts">${c.att.map((a,i)=>`<div class="att" data-att="${i}">${a.type==='img'?'🖼':'🎙'} …</div>`).join('')}</div></div>`:''}
 function showFind(){['navd','pro','home','svc','chr'].forEach(id=>$(id).hidden=true);$('fnd').hidden=false;$('fnd').scrollTop=0;fndRender()}
 function fndRequest(k){showSvc('menu');svcTargetKey=k;svcTarget=waNum((D.contacts[k]||{}).phone)||'';svcTargetName=(D.contacts[k]||{}).name;svcRender('tech')}
-function proCompanies(){const m=new Map();Object.entries(PROVIDERS).forEach(([k,l])=>l.forEach(([n])=>{if(!m.has(n))m.set(n,[]);m.get(n).push(CT[k].t)}));m.set(DEMO_OP,['Charter operator (demo)']);Object.entries(D.contacts||{}).forEach(([k,c])=>{if(c&&c.name&&CT[k]&&!['ta','ins'].includes(k)&&!m.has(c.name))m.set(c.name,[CT[k].t])});DIVE.forEach(c=>m.set(c.name,['Dive centre (demo)']));HOTELS.forEach(h=>{if(!m.has(h.name))m.set(h.name,[]);m.get(h.name).push('Hotel: stays and mooring')});return [...m.entries()]}
+function proCompanies(){const m=new Map();Object.entries(PROVIDERS).forEach(([k,l])=>l.forEach(([n])=>{if(!m.has(n))m.set(n,[]);m.get(n).push(CT[k]?CT[k].t:(fndCat(k)||[,k])[1])}));m.set(DEMO_OP,['Charter operator (demo)']);Object.entries(D.contacts||{}).forEach(([k,c])=>{if(c&&c.name&&CT[k]&&!['ta','ins'].includes(k)&&!m.has(c.name))m.set(c.name,[CT[k].t])});DIVE.forEach(c=>m.set(c.name,['Dive centre (demo)']));HOTELS.forEach(h=>{if(!m.has(h.name))m.set(h.name,[]);m.get(h.name).push('Hotel: stays and mooring')});return [...m.entries()]}
 const OWN_COL=['#1e63d6','#d9480f','#2b9a5f','#9c36b5','#c2255c','#0c8599','#e67700','#4c6ef5','#5c940d','#862e9c'];
 function ownCol(n){let h=0;for(const ch of String(n||'?').toLowerCase())h=(h*31+ch.charCodeAt(0))>>>0;return OWN_COL[h%OWN_COL.length]}
 const ownIni=n=>String(n||'?').replace(/^(mr|mrs|ms|dr)\.?\s+/i,'').split(/[\s.]+/).filter(x=>x).map(x=>x[0]).slice(0,2).join('').toUpperCase()||'?';
