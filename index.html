@@ -2107,7 +2107,9 @@ function dashHtml(){const o=D.owner,C=D.contacts;
 const field=(id,label,type,val,ph)=>`<div><label class="f" for="${id}">${label}</label><input id="${id}" type="${type||'text'}"${type==='number'?' step="any" inputmode="decimal"':''} value="${esc(val||'')}" ${ph?`placeholder="${esc(ph)}"`:''}></div>`;
 // Boat models built or sold in Mauritius (list to complete) and engine brands
 const BOAT_BRANDS=['Imersea','Cobra','Legend','Resicraft','Stingray','Northern Boatworks','Taylor Smith','Beneteau','Jeanneau','Quicksilver','Axopar','Saxdor','Revenger','Avanger','Pantera','Avanti','Donzi',"Al'Dhaen",'Scout','De Speville Craft'];
-const BRAND_MODELS={Imersea:['F20','F28']};
+// [model, draft in metres]
+const BRAND_MODELS={Imersea:[['F28',.53],['Azur 25',.53],['F20',.40]]};
+const mDraft=(b,m)=>{const x=(BRAND_MODELS[b]||[]).find(y=>y[0].toLowerCase()===String(m||'').trim().toLowerCase());return x?x[1]:null};
 const ENGINE_BRANDS=['Yamaha','Suzuki','Mercury','Honda','Tohatsu','Evinrude','Selva','Parsun','Volvo Penta','MerCruiser','Yanmar','Cummins','Other'];
 const engTxt=E=>{if(!E||!E.length)return '';const one=e=>[e.brand,e.hp&&e.hp+' hp',e.ref].filter(x=>x).join(' ');const same=E.every(e=>one(e)===one(E[0]));return same&&E.length>1?E.length+' × '+one(E[0]):E.map(one).join(' + ')};
 function boatEdit(b){const o=D.owner;let E=(o.engines&&o.engines.length?o.engines:[{brand:'',hp:'',ref:''}]).map(e=>Object.assign({},e));
@@ -2116,7 +2118,7 @@ function boatEdit(b){const o=D.owner;let E=(o.engines&&o.engines.length?o.engine
   const draw=()=>{b.innerHTML=`<button class="btn alt" type="button" data-back-svc style="align-self:flex-start">‹ My boat</button><h3 style="margin:0;font-size:22px">My boat</h3>
   <form id="boatForm" style="display:flex;flex-direction:column;gap:10px">
     ${field('bName','Boat name','text',o.boat)}
-    <div class="grid2"><div><label class="f" for="bModelSel">Brand</label><select id="bModelSel"><option value="">— choose —</option>${BOAT_BRANDS.map(m=>`<option${m===o.brand?' selected':''}>${esc(m)}</option>`).join('')}<option value="__other"${custom?' selected':''}>Other brand…</option></select></div><div><label class="f" for="bMod">Model</label><input id="bMod" list="bModL" value="${esc(o.modelName||'')}" placeholder="e.g. F28"><datalist id="bModL">${(BRAND_MODELS[o.brand]||[]).map(m=>`<option value="${esc(m)}">`).join('')}</datalist></div></div>
+    <div class="grid2"><div><label class="f" for="bModelSel">Brand</label><select id="bModelSel"><option value="">— choose —</option>${BOAT_BRANDS.map(m=>`<option${m===o.brand?' selected':''}>${esc(m)}</option>`).join('')}<option value="__other"${custom?' selected':''}>Other brand…</option></select></div><div><label class="f" for="bMod">Model</label><input id="bMod" list="bModL" value="${esc(o.modelName||'')}" placeholder="e.g. F28"><datalist id="bModL">${(BRAND_MODELS[o.brand]||[]).map(m=>`<option value="${esc(m[0])}">`).join('')}</datalist></div></div>
     <div id="bModelRow"${custom?'':' hidden'}>${field('bModel','Brand name','text',custom?o.brand:'','e.g. Boston Whaler')}</div>
     <div class="grid2">${field('bDraft','Draft (m)','number',o.draft,'e.g. 0.6')}${field('bLen','Length (m)','number',o.len)}</div>
     <div class="grid2">${field('bReg','Registration no.','text',o.reg)}${field('bYear','Year','number',o.year)}</div>
@@ -2128,7 +2130,8 @@ function boatEdit(b){const o=D.owner;let E=(o.engines&&o.engines.length?o.engine
     <p class="note" style="margin:0">Your name and phone come from your account.</p>
     <button class="btn" type="submit" style="min-height:50px">Save</button></form>`;
   const rd=()=>{E=E.map((e,i)=>({brand:$('eB'+i).value,hp:$('eH'+i).value.trim(),ref:$('eR'+i).value.trim()}))};
-  $('bModelSel').onchange=()=>{const v=$('bModelSel').value;$('bModelRow').hidden=v!=='__other';$('bModL').innerHTML=(BRAND_MODELS[v]||[]).map(m=>`<option value="${esc(m)}">`).join('');if(!$('bModelRow').hidden)$('bModel').focus()};
+  $('bModelSel').onchange=()=>{const v=$('bModelSel').value;$('bModelRow').hidden=v!=='__other';$('bModL').innerHTML=(BRAND_MODELS[v]||[]).map(m=>`<option value="${esc(m[0])}">`).join('');$('bMod').value='';if(!$('bModelRow').hidden)$('bModel').focus()};
+  $('bMod').oninput=()=>{const d=mDraft($('bModelSel').value,$('bMod').value);if(d!=null){$('bDraft').value=d;flash('Draft '+Math.round(d*100)+' cm')}};
   $('bEngN').onchange=()=>{rd();const n=+$('bEngN').value,keep={boat:$('bName').value,year:$('bYear').value,reg:$('bReg').value,len:$('bLen').value,hours:$('bHrs').value,sel:$('bModelSel').value,mod:$('bModel').value,mn:$('bMod').value,dr:$('bDraft').value};
     while(E.length<n)E.push(Object.assign({},E[E.length-1]));E.length=n;draw();$('bName').value=keep.boat;$('bYear').value=keep.year;$('bReg').value=keep.reg;$('bLen').value=keep.len;$('bHrs').value=keep.hours;$('bModelSel').value=keep.sel;$('bModel').value=keep.mod;$('bMod').value=keep.mn;$('bDraft').value=keep.dr;$('bModelRow').hidden=keep.sel!=='__other'};
   $('boatForm').onsubmit=e=>{e.preventDefault();rd();const g=id=>$(id).value.trim(),sel=$('bModelSel').value,brand=sel==='__other'?g('bModel'):sel,modelName=g('bMod'),model=[brand,modelName].filter(x=>x).join(' ');
