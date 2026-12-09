@@ -2141,6 +2141,15 @@ function logHtml(){const L=logAll(),y=String(new Date().getFullYear()),spent=L.f
   return `<div class="dcard"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="dsec">📒 Boat log</div><small class="note">${L.length} entr${L.length===1?'y':'ies'}${spent?' · Rs '+spent.toLocaleString('en-GB')+' in '+y:''}</small></div>
    <div class="bmacts" style="margin:6px 0 4px"><button data-svc="logadd:scan"><span>📷</span>Scan an invoice</button><button data-svc="logadd"><span>✏️</span>Add by hand</button></div>
    ${L.length?L.slice(0,30).map(x=>`<button class="logrow2" data-svc="${x.src==='case'?'case:'+x.caseId:'log:'+x.id}"><span class="ld">${new Date(x.date).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}<small>${x.date.slice(0,4)}</small></span><span class="lt"><b>${esc(x.title||'Intervention')}</b><small>${esc([x.prov,x.hours&&x.hours+' h'].filter(z=>z).join(' · '))}${(x.items||[]).length?' · '+x.items.length+' item'+(x.items.length>1?'s':''):''}</small></span><span class="lc">${x.cost?'Rs '+(+x.cost).toLocaleString('en-GB'):''}${x.img?'<i>📎</i>':''}${x.src==='case'?'<i>✓</i>':''}</span></button>`).join(''):'<p class="note" style="margin:6px 0 0">Every service, repair and part goes here, with its invoice. Requests marked done by a pro are added automatically.</p>'}</div>`}
+// PDF invoices: first page drawn as a picture, and the text read directly when the PDF has text
+async function pdfLoad(f){if(!window.pdfjsLib)await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  const buf=await f.arrayBuffer(),pdf=await pdfjsLib.getDocument({data:buf}).promise;let text='';
+  for(let i=1;i<=Math.min(pdf.numPages,4);i++){const pg=await pdf.getPage(i),tc=await pg.getTextContent();let last=null,line='';tc.items.forEach(it=>{const y=Math.round(it.transform[5]);if(last!==null&&Math.abs(y-last)>3){text+=line.trim()+'\n';line=''}line+=it.str+' ';last=y});text+=line.trim()+'\n'}
+  const p1=await pdf.getPage(1),v0=p1.getViewport({scale:1}),sc=Math.min(2,1100/v0.width),v=p1.getViewport({scale:sc}),cv=document.createElement('canvas');cv.width=v.width;cv.height=v.height;
+  const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);await p1.render({canvasContext:cx,viewport:v}).promise;
+  const pdfUrl=f.size<700e3?await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)}):'';
+  return {img:cv.toDataURL('image/jpeg',.75),text:text.trim(),pdf:pdfUrl,name:f.name,pages:pdf.numPages}}
 async function ocrRead(img,cb){cb('Loading the reader…');
   if(!window.Tesseract)await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
   const r=await Tesseract.recognize(img,'eng',{logger:m=>{if(m.status==='recognizing text')cb('Reading the invoice… '+Math.round(m.progress*100)+'%')}});return r.data.text||''}
@@ -2153,7 +2162,7 @@ function invParse(t){const lines=t.split('\n').map(x=>x.trim()).filter(x=>x),out
 function logEdit(b,id,scan){const o=D.owner;o.log=o.log||[];const old=o.log.find(x=>x.id===id),e=old?Object.assign({},old):{id:'l'+Date.now().toString(36),date:isoD(Date.now()),title:'',prov:'',hours:o.hours||'',cost:'',notes:'',items:[],img:''};
   const provs=[...new Set(Object.values(D.contacts||{}).map(c=>c&&c.name).filter(x=>x))];
   const draw=()=>{b.innerHTML=`<button class="btn alt" type="button" data-back-svc style="align-self:flex-start">‹ My boat</button><h3 style="margin:0;font-size:22px">${old?'Log entry':'New log entry'}</h3>
-   <div class="dcard"><label class="f">Invoice or photo</label><div class="bphrow"><div class="bphprev" id="lgPrev" style="width:72px;height:72px">${e.img?`<img src="${e.img}" alt="">`:'🧾'}</div><label class="btn alt" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">📷 ${e.img?'Change':'Take or upload'}<input type="file" accept="image/*" id="lgF" hidden></label></div>
+   <div class="dcard"><label class="f">Invoice or photo</label><div class="bphrow"><div class="bphprev" id="lgPrev" style="width:72px;height:72px">${e.img?`<img src="${e.img}" alt="">`:'🧾'}</div><div style="flex:1;display:flex;flex-direction:column;gap:6px"><label class="btn alt" style="display:flex;align-items:center;justify-content:center;cursor:pointer">📷 ${e.img?'Change':'Photo or PDF'}<input type="file" accept="image/*,application/pdf" id="lgF" hidden></label>${e.pdfName?`<small class="note" style="margin:0">📄 ${e.pdf?`<a href="${e.pdf}" download="${esc(e.pdfName)}">${esc(e.pdfName)}</a>`:esc(e.pdfName)}</small>`:''}</div></div>
     ${e.img?`<button class="btn" type="button" id="lgScan" style="width:100%;margin-top:8px">🤖 Read the invoice</button>`:''}<div id="lgMsg" class="note" style="margin:6px 0 0"></div></div>
    <form id="lgForm" style="display:flex;flex-direction:column;gap:10px">
     <div class="grid2">${field('lgD','Date','date',e.date)}${field('lgH','Engine hours','number',e.hours)}</div>
@@ -2165,16 +2174,19 @@ function logEdit(b,id,scan){const o=D.owner;o.log=o.log||[];const old=o.log.find
     <button class="btn" type="submit" style="min-height:50px">Save</button>${old?'<button class="btn danger" type="button" id="lgDel">Delete</button>':''}</form>`;
    const rd=()=>{e.date=$('lgD').value;e.hours=$('lgH').value;e.title=$('lgT').value.trim();e.prov=$('lgP').value.trim();e.cost=$('lgC').value;e.notes=$('lgN').value};
    b.querySelectorAll('[data-lgi]').forEach(x=>x.onclick=()=>{rd();const n=x.dataset.lgi;e.items=e.items.includes(n)?e.items.filter(y=>y!==n):e.items.concat([n]);draw()});
-   $('lgF').onchange=async ev=>{rd();const f=ev.target.files[0];if(!f)return;const u=await fndImg(f);if(!u)return flash('Could not read this picture');e.img=u;draw();if($('lgScan'))$('lgScan').click()};
+   $('lgF').onchange=async ev=>{rd();const f=ev.target.files[0];if(!f)return;
+     if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){$('lgMsg').textContent='Opening the PDF…';try{const P=await pdfLoad(f);e.img=P.img;e.pdf=P.pdf;e.pdfName=P.name;e.pdfText=P.text}catch(x){$('lgMsg').textContent='Could not open this PDF (needs internet the first time).';return}}
+     else{const u=await fndImg(f);if(!u)return flash('Could not read this picture');e.img=u;e.pdf='';e.pdfName='';e.pdfText=''}
+     draw();if($('lgScan'))$('lgScan').click()};
    if($('lgScan'))$('lgScan').onclick=async()=>{rd();const msg=t=>{if($('lgMsg'))$('lgMsg').textContent=t};$('lgScan').disabled=true;
-     try{const txt=await ocrRead(e.img,msg),r=invParse(txt),got=[];
+     try{const txt=e.pdfText&&e.pdfText.length>40?(msg('Reading the PDF…'),e.pdfText):await ocrRead(e.img,msg),r=invParse(txt),got=[];
        if(r.date&&!old){e.date=r.date;got.push('date')}if(r.prov){e.prov=r.prov;got.push('provider')}if(r.cost){e.cost=r.cost;got.push('total')}if(r.hours){e.hours=r.hours;got.push('engine hours')}
        if(r.items.length){e.items=[...new Set(e.items.concat(r.items))];got.push(r.items.length+' item'+(r.items.length>1?'s':''))}if(r.title&&!e.title)e.title=r.title;
        e.ocr=txt.slice(0,4000);draw();$('lgMsg').innerHTML=got.length?`✅ Found: ${got.join(', ')}. Check and save.`:'I could not read much. Fill in the fields by hand.'}
      catch(x){msg('The reader needs internet the first time. Fill in the fields by hand, or try again online.');$('lgScan').disabled=false}};
    $('lgForm').onsubmit=ev=>{ev.preventDefault();rd();if(!e.title&&!e.items.length){flash('Say what was done');return $('lgT').focus()}if(!e.title)e.title=e.items.join(' + ');
      if(old)Object.assign(old,e);else o.log.push(e);if(e.hours&&(+e.hours>(+o.hours||0)))o.hours=e.hours;
-     try{localStorage.setItem(KEY,JSON.stringify(D))}catch(x){e.img='';save();flash('Phone storage full: saved without the picture')}flash('Saved in the boat log');SVC_TAB='papers';svcRender('menu')};
+     try{localStorage.setItem(KEY,JSON.stringify(D))}catch(x){const t=old||o.log.find(z=>z.id===e.id);if(t){t.pdf='';try{localStorage.setItem(KEY,JSON.stringify(D))}catch(y){t.img='';save();flash('Phone storage full: saved without the invoice')}}}flash('Saved in the boat log');SVC_TAB='papers';svcRender('menu')};
    if($('lgDel'))$('lgDel').onclick=()=>{if(!confirm('Delete this entry?'))return;o.log=o.log.filter(x=>x!==old);save();SVC_TAB='papers';svcRender('menu')}};
   draw();if(scan)setTimeout(()=>$('lgF').click(),50)}
 function boatTabsHtml(){const o=D.owner,g=asGuest(),P=DASH_P,U=unread('owner');
