@@ -2167,6 +2167,16 @@ function invLine(l){let s=l.replace(/\b(non[- ]?taxable|taxable|exempt|zero[- ]r
   if(/discount|remise|rebate/i.test(name)&&amt>0)amt=-amt;
   if(!(Math.abs(amt)>=10)||name.length<3||name.length>70||/^\d/.test(name))return null;
   return{name,qty,unit,amt:Math.round(amt)}}
+// The main job: an explicit label anywhere on the invoice, else the labour line's description, else a sentence saying what was done
+function invJob(lines,out){const VERB=/\b(replac|servic|repair|install|drain|clean|chang|fitt?|overhaul|diagnos|rebuil|refit|paint|polish|antifoul|weld|rewir|tun(ed|ing)|launch|haul|remov|supply and fit|check(ed)? and|fix|restor|upgrad|wash|survey)/i;
+  const clean=x=>x.replace(/^\s*(labou?r|main d'?(oe|œ)uvre|workshop)\b\s*(charges?)?\s*(for|:|-|–)?\s*/i,'').replace(/^(for|to)\s+/i,'').replace(/\s*[x×]\s*\d+\s*$/,'').replace(/\s+–\s+/,' – ').replace(/[\s.:;,\-–]+$/,'').trim();
+  const fin=x=>{x=clean(x);const f=x.match(/^(\S+(?:\s\S+){0,2})\s+for\s+(.+)$/i);if(f)x=f[2]+' – '+f[1];{const P=x.split(/\s+–\s+/);if(P.length>2)x=P[0]+' ('+P.slice(1,-1).join(', ').toLowerCase()+') – '+P[P.length-1]}if(x.length>70)x=x.slice(0,69).replace(/\s+\S*$/,'')+'…';return x.charAt(0).toUpperCase()+x.slice(1)};
+  const lab=/^(?:subject|re|object|objet|job(?: description)?|work(?:s)?(?: done| carried out| performed)?|description of (?:the )?works?|scope of works?|nature of (?:the )?works?|service|intervention|travaux(?: effectu[ée]s)?|repairs?|details?|for)\s*[:\-–]\s*(?<j>.{4,})$/i;
+  for(const l of lines){const m=l.match(lab);if(m&&/[a-z]{3}/i.test(m.groups.j)&&!/\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}\s*$/.test(m.groups.j))return fin(m.groups.j)}
+  const L=out.lines.find(x=>/^\s*(labou?r|main d|workshop)/i.test(x.name)&&/[a-z]{4}/i.test(clean(x.name).replace(/\d+\s*(h|hrs|hours|heures)\b/gi,'')));if(L)return fin(L.name);
+  const T=out.rows.filter(r=>/^(Text|Note|Info)$/.test(r.k)&&r.t.length>=10&&r.t.length<=160&&!/\b(next|due|recommend|advi[cs]e|should|please|made on)\b/i.test(r.t)&&VERB.test(r.t)).map(r=>r.t)[0];if(T)return fin(T.replace(/^(notes?|remarks?)\s*[:\-]\s*/i,''));
+  if(out.items.includes('100-hour service'))return '100-hour service';
+  return null}
 function invParse(t){t=ocrFix(t);const lines=t.split('\n').flatMap(x=>{const m=x.match(/^(.*[a-z].*?)\s{3,}((?:sub-?)?total\b.*)$/i);return m&&!/total/i.test(m[1])?[m[1],m[2]]:[x]}).map(x=>x.trim()).filter(x=>x),out={items:[]};
   const prov=lines.find(l=>/[a-z]{3}/i.test(l)&&!/invoice|facture|date|tel|phone|vat|tax|receipt/i.test(l));if(prov)out.prov=prov.replace(/[^\w &'.-]/g,'').trim().slice(0,40);
   {const dOf=l=>{const R=/(?<![\d\/.-])(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d{2}|\d{2})(?![\d\/.-])/g;let m;while((m=R.exec(l))){let [,d,mo,y]=m;if(y.length===2)y='20'+y;if(+mo>=1&&+mo<=12&&+d>=1&&+d<=31){const iso=`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;if(!isNaN(new Date(iso)))return iso}}return null};
@@ -2187,8 +2197,9 @@ function invParse(t){t=ocrFix(t);const lines=t.split('\n').flatMap(x=>{const m=x
     if(prevItem&&/[a-z]{2}/i.test(l)&&l.length<60&&!/\d{3,}/.test(l)){const it=out.lines[out.lines.length-1];it.name=(it.name.replace(/[\s\-–]+$/,'')+' – '+l.replace(/\s*\d+(\.\d+)?\s*%/g,'').replace(/^[\s\-–]+/,'').trim()).slice(0,120);T('Item +');return}
     if(/^\d+(\.\d+)?\s*%$/.test(l)){T('Text');prevItem=out.rows.length>1&&/^Item/.test(out.rows[out.rows.length-2].k);return}
     T(seen?'Text':'Header')});
-  if(!out.title&&!out.items.length&&out.lines.length){const f=(out.lines.find(x=>!/^labou?r$/i.test(x.name))||out.lines[0]).name.replace(/^labou?r\s+(for\s+)?/i,'').split(' – ')[0];out.title=f.charAt(0).toUpperCase()+f.slice(1)}
-  if(out.items.includes('100-hour service'))out.title='100-hour service';else if(out.items.length){const I=out.items.map((x,i)=>i?x.toLowerCase():x);out.title=I.length>3?I.slice(0,2).join(', ')+' and more':I.length>1?I.slice(0,-1).join(', ')+' and '+I[I.length-1]:I[0]}return out}
+  out.job=invJob(lines,out);if(out.job)out.title=out.job;
+  else if(!out.title&&out.lines.length){const f=(out.lines.find(x=>!/^labou?r$/i.test(x.name))||out.lines[0]).name.replace(/^labou?r\s+(for\s+)?/i,'').split(' – ')[0];out.title=f.charAt(0).toUpperCase()+f.slice(1)}
+  if(out.job)out.title=out.job;else if(out.items.includes('100-hour service'))out.title='100-hour service';else if(out.items.length){const I=out.items.map((x,i)=>i?x.toLowerCase():x);out.title=I.length>3?I.slice(0,2).join(', ')+' and more':I.length>1?I.slice(0,-1).join(', ')+' and '+I[I.length-1]:I[0]}return out}
 function invShort(e){const L=(e.lines||[]).filter(x=>+x.amt>0),cut=(t,n)=>t.length>n?t.slice(0,n-1).replace(/\s+\S*$/,'')+'…':t;
   let W=L.map(x=>{let n=x.name.replace(/^\s*labou?r\s*(for|:|-)?\s*/i,'').replace(/^for\s+/i,'').replace(/\s*[x×]\s*\d+\s*$/i,'').trim();if(!n)return'';const p=n.split(/\s+–\s+/);n=p[0]+(p[1]?' ('+p.slice(1).join(', ').toLowerCase()+')':'');return cut(n,64)}).filter(x=>x&&!/^(transport|delivery|travel)\b/i.test(x));
   const I=(e.items||[]).filter(x=>!/^(transport|100-hour service)$/i.test(x));if(!W.length||(W.length>=3&&I.length))W=I.slice();W=[...new Set(W)];const svc=(e.items||[]).includes('100-hour service');
@@ -2245,7 +2256,7 @@ function logEdit(b,id,scan){const o=D.owner;o.log=o.log||[];const old=o.log.find
    if($('lgScan'))$('lgScan').onclick=async()=>{rd();const msg=t=>{if($('lgMsg'))$('lgMsg').textContent=t};$('lgScan').disabled=true;
      try{const txt=e.pdfText&&e.pdfText.length>40?(msg('Reading the PDF…'),e.pdfText):await ocrRead(e.img,msg),r=invParse(txt),got=[];
        if(r.date&&!old){e.date=r.date;got.push('date')}if(r.prov){e.prov=r.prov;got.push('provider')}if(r.cost){e.cost=r.cost;got.push('total')}if(r.hours){e.hours=r.hours;got.push('engine hours')}
-       if(r.items.length){e.items=[...new Set(e.items.concat(r.items))];got.push(r.items.length+' item'+(r.items.length>1?'s':''))}if(r.title&&!e.title)e.title=r.title;
+       if(r.items.length){e.items=[...new Set(e.items.concat(r.items))];got.push(r.items.length+' item'+(r.items.length>1?'s':''))}if(r.title&&(!e.title||e.title===e.titleAuto)){e.title=r.title;e.titleAuto=r.title;if(r.job)got.unshift('main job')}
        e.lines=r.lines;e.rows=r.rows.slice(0,150);e.vat=r.vat||'';e.sub=r.sub||'';e.pnotes=r.notes.slice(0,4);if(r.notes.length&&!e.notes)e.notes=r.notes.join('\n');e.ocr=txt.slice(0,4000);e.summary=invSummary(e);e.shortEd=false;e.short=invShort(e);got.push(r.lines.length+' line'+(r.lines.length>1?'s':'')+' read');draw();$('lgMsg').innerHTML=got.length?`✅ Found: ${got.join(', ')}. Check and save.`:'I could not read much. Fill in the fields by hand.'}
      catch(x){msg('The reader needs internet the first time. Fill in the fields by hand, or try again online.');$('lgScan').disabled=false}};
    $('lgForm').onsubmit=ev=>{ev.preventDefault();rd();if(!e.title&&!e.items.length){flash('Say what was done');return $('lgT').focus()}if(!e.title)e.title=e.items.join(' + ');delete e._ed;if(e.lines)e.lines=e.lines.filter(l=>l.name.trim()||+l.amt);if(e.summary||(e.lines||[]).length){e.summary=invSummary(e);if(!e.shortEd)e.short=invShort(e)}
