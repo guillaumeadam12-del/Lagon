@@ -2133,7 +2133,7 @@ function bwEdit(b){const on=D.owner.widgets||[];
   b.querySelectorAll('[data-bwk]').forEach(el=>el.onchange=()=>{const k=el.dataset.bwk;let W=D.owner.widgets||[];W=el.checked?W.concat([k]):W.filter(x=>x!==k);D.owner.widgets=W;save();bwEdit(b)});
   b.querySelectorAll('[data-bwup]').forEach(el=>el.onclick=()=>{const W=D.owner.widgets,i=W.indexOf(el.dataset.bwup);[W[i-1],W[i]]=[W[i],W[i-1]];save();bwEdit(b)})}
 // ---- Boat log: every intervention, with invoices read by a scan (on-device text reading + rules; AI on the server later) ----
-const LOG_KW=[['Engine oil change',/engine oil|oil change|huile moteur|vidange/i],['Oil filter',/oil filter|filtre (a|à) huile/i],['Gear oil',/gear oil|lower unit|huile (de )?embase/i],['Water pump impeller',/impeller|turbine|water pump/i],['Spark plugs',/spark plug|bougie/i],['Fuel filter',/fuel filter|filtre (a|à) (essence|carburant)|water separator/i],['Anodes',/anode|zinc/i],['Antifouling',/antifouling|anti-fouling/i],['Battery',/battery|batterie/i],['Propeller',/propeller|prop |h(e|é)lice/i],['Thermostat',/thermostat/i],['Timing belt',/timing belt|courroie/i],['Hull cleaning',/hull clean|carenage|carénage|nettoyage coque/i],['Electrical work',/wiring|electric|c(a|â)blage/i],['100-hour service',/100\s?h(ou)?rs?|100 hours/i]];
+const LOG_KW=[['Engine oil change',/engine oil|oil change|huile moteur|vidange/i],['Oil filter',/oil filter|filtre (a|à) huile/i],['Gear oil',/gear oil|lower unit|huile (de )?embase/i],['Water pump impeller',/impeller|turbine|water pump/i],['Spark plugs',/spark plug|bougie/i],['Fuel filter',/fuel filter|filtre (a|à) (essence|carburant)|water separator/i],['Anodes',/anode|zinc/i],['Antifouling',/antifouling|anti-fouling/i],['Battery',/battery|batterie/i],['Propeller',/propeller|prop |h(e|é)lice/i],['Thermostat',/thermostat/i],['Timing belt',/timing belt|courroie/i],['Hull cleaning',/hull clean|carenage|carénage|nettoyage coque/i],['Electrical work',/wiring|electric|c(a|â)blage/i],['100-hour service',/100\s?h(ou)?rs?|100 hours/i],['Fuel system',/fuel system|water in (the )?fuel|drain(ing)? (the )?fuel|fuel tank|réservoir/i],['Transport',/transport|towing|remorqu|convoy/i]];
 function logAll(){const o=D.owner,man=(o.log||[]).map(x=>Object.assign({src:'manual'},x));
   const fromCases=D.cases.filter(c=>!String(c.id).startsWith('d')&&c.status==='done').filter(c=>!man.some(m=>m.caseId===c.id)).map(c=>({id:'case:'+c.id,caseId:c.id,src:'case',date:isoD(c.doneAt||c.created),title:c.kind,prov:c.to}));
   return man.concat(fromCases).sort((a,b)=>a.date<b.date?1:-1)}
@@ -2145,7 +2145,9 @@ function logHtml(){const L=logAll(),y=String(new Date().getFullYear()),spent=L.f
 async function pdfLoad(f){if(!window.pdfjsLib)await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
   const buf=await f.arrayBuffer(),pdf=await pdfjsLib.getDocument({data:buf}).promise;let text='';
-  for(let i=1;i<=Math.min(pdf.numPages,4);i++){const pg=await pdf.getPage(i),tc=await pg.getTextContent();let last=null,line='';tc.items.forEach(it=>{const y=Math.round(it.transform[5]);if(last!==null&&Math.abs(y-last)>3){text+=line.trim()+'\n';line=''}line+=it.str+' ';last=y});text+=line.trim()+'\n'}
+  for(let i=1;i<=Math.min(pdf.numPages,4);i++){const pg=await pdf.getPage(i),tc=await pg.getTextContent(),W=tc.items.filter(it=>it.str&&it.str.trim()).map(it=>({s:it.str,x:it.transform[4],y:it.transform[5],w:it.width||0})).sort((a,b)=>b.y-a.y||a.x-b.x),rows=[];
+   W.forEach(w=>{const r=rows.find(r=>Math.abs(r.y-w.y)<=3);r?r.w.push(w):rows.push({y:w.y,w:[w]})});
+   rows.sort((a,b)=>b.y-a.y).forEach(r=>{let line='',end=null;r.w.sort((a,b)=>a.x-b.x).forEach(w=>{line+=(end===null?'':w.x-end>15?'   ':w.x-end>1?' ':'')+w.s;end=w.x+w.w});text+=line.trim()+'\n'})}
   const p1=await pdf.getPage(1),v0=p1.getViewport({scale:1}),sc=Math.min(2,1100/v0.width),v=p1.getViewport({scale:sc}),cv=document.createElement('canvas');cv.width=v.width;cv.height=v.height;
   const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);await p1.render({canvasContext:cx,viewport:v}).promise;
   const pdfUrl=f.size<700e3?await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)}):'';
@@ -2154,9 +2156,9 @@ async function ocrRead(img,cb){cb('Loading the reader…');
   if(!window.Tesseract)await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
   const r=await Tesseract.recognize(img,'eng',{logger:m=>{if(m.status==='recognizing text')cb('Reading the invoice… '+Math.round(m.progress*100)+'%')}});return r.data.text||''}
 function ocrFix(t){return t.replace(/\b[Q0]il\b/g,'Oil').replace(/\b[Q0]IL\b/g,'OIL').replace(/\bRs\s?[,.]/gi,'Rs ').replace(/[“”]/g,'"').replace(/—/g,'-')}
-function invLine(l){let s=l.replace(/(\d),(?=\d{3}(?:\.\d{1,2})?\b)/g,'$1').replace(/\b(rs|mur)\.?\s*/gi,' ').replace(/[|_]/g,' ').replace(/\s{2,}/g,' ').trim();
+function invLine(l){let s=l.replace(/\b(non[- ]?taxable|taxable|exempt|zero[- ]rated|vat|tva)\b\s*-?\s*(\d+(\.\d+)?\s*%)?/gi,' ').replace(/\s\d+(\.\d+)?\s*%/g,' ').replace(/\s[-–]\s/g,' ').replace(/(\d),(?=\d{3}(?:\.\d{1,2})?\b)/g,'$1').replace(/\b(rs|mur)\.?\s*/gi,' ').replace(/[|_]/g,' ').replace(/\s{2,}/g,' ').trim();
   const m=s.match(/^(.*?[a-z]{2}.*?)((?:\s+[x×@*]?\s*-?\d+(?:\.\d{1,2})?)+)\s*$/i);if(!m)return null;
-  let name=m[1].replace(/[\s:;,.\-x×]+$/i,'').trim();const N=[...m[2].matchAll(/-?\d+(?:\.\d{1,2})?/g)].map(x=>parseFloat(x[0]));
+  let name=m[1].replace(/\s[x×*@]\s*$/i,'').replace(/[\s:;,.\-–]+$/,'').trim();const N=[...m[2].matchAll(/-?\d+(?:\.\d{1,2})?/g)].map(x=>parseFloat(x[0]));
   let qty=null,unit=null,amt=N[N.length-1];const ok=(q,u,a)=>q>0&&q<=500&&Math.abs(q*u-a)<=Math.max(2,Math.abs(a)*.02);
   if(N.length>=3&&ok(N[N.length-3],N[N.length-2],amt)){qty=N[N.length-3];unit=N[N.length-2];if(N.length>3)name+=' '+N.slice(0,-3).join(' ')}
   else if(N.length>=3&&ok(N[N.length-2],N[N.length-3],amt)){qty=N[N.length-2];unit=N[N.length-3];if(N.length>3)name+=' '+N.slice(0,-3).join(' ')}
@@ -2165,27 +2167,34 @@ function invLine(l){let s=l.replace(/(\d),(?=\d{3}(?:\.\d{1,2})?\b)/g,'$1').repl
   if(/discount|remise|rebate/i.test(name)&&amt>0)amt=-amt;
   if(!(Math.abs(amt)>=10)||name.length<3||name.length>70||/^\d/.test(name))return null;
   return{name,qty,unit,amt:Math.round(amt)}}
-function invParse(t){t=ocrFix(t);const lines=t.split('\n').map(x=>x.trim()).filter(x=>x),out={items:[]};
+function invParse(t){t=ocrFix(t);const lines=t.split('\n').flatMap(x=>{const m=x.match(/^(.*[a-z].*?)\s{3,}((?:sub-?)?total\b.*)$/i);return m&&!/total/i.test(m[1])?[m[1],m[2]]:[x]}).map(x=>x.trim()).filter(x=>x),out={items:[]};
   const prov=lines.find(l=>/[a-z]{3}/i.test(l)&&!/invoice|facture|date|tel|phone|vat|tax|receipt/i.test(l));if(prov)out.prov=prov.replace(/[^\w &'.-]/g,'').trim().slice(0,40);
-  const dm=t.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);if(dm){let [,d,m,y]=dm;if(y.length===2)y='20'+y;const iso=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;if(!isNaN(new Date(iso)))out.date=iso}
+  {const dOf=l=>{const R=/(?<![\d\/.-])(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d{2}|\d{2})(?![\d\/.-])/g;let m;while((m=R.exec(l))){let [,d,mo,y]=m;if(y.length===2)y='20'+y;if(+mo>=1&&+mo<=12&&+d>=1&&+d<=31){const iso=`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;if(!isNaN(new Date(iso)))return iso}}return null};
+   const pick=f=>{for(const l of lines.filter(f)){const v=dOf(l);if(v)return v}return null};
+   out.date=pick(l=>/intervention|work (done|carried)|made on|performed|service date|date of (work|service)/i.test(l))||pick(l=>/date/i.test(l)&&!/due/i.test(l))||pick(()=>true)||undefined}
   const tl=lines.filter(l=>/total|amount due|net payable|montant|à payer|grand/i.test(l)).pop();const num=s=>{const m=(s||'').replace(/,(?=\d{3})/g,'').match(/(\d+(?:[.,]\d{1,2})?)\s*$/)||(s||'').replace(/,(?=\d{3})/g,'').match(/(\d{3,}(?:[.,]\d{1,2})?)/);return m?Math.round(parseFloat(m[1].replace(',','.'))):null};
   if(tl)out.cost=num(tl);{const hl=lines.filter(l=>!/next|due|prochain|every|interval|labou?r|main d/i.test(l)).join('\n').match(/(\d{2,5})\s*(h|hrs|hours|heures)\b/i);if(hl)out.hours=hl[1]}
-  LOG_KW.forEach(([n,re])=>{if(re.test(t))out.items.push(n)});out.lines=[];out.rows=[];out.notes=[];let seen=false;
-  lines.forEach(l=>{const L=invLine(l),T=x=>out.rows.push({k:x,t:l.slice(0,120)});
+  LOG_KW.forEach(([n,re])=>{if(re.test(t))out.items.push(n)});out.lines=[];out.rows=[];out.notes=[];let seen=false,prevItem=false;const colH=l=>(l.match(/\b(description|qty|quantity|rate|amount|unit price|price|montant|désignation|qt[eé])\b/gi)||[]).length>=2,hasHead=lines.some(colH);let inTable=!hasHead;
+  lines.forEach(l=>{const L=inTable?invLine(l):null,T=x=>{out.rows.push({k:x,t:l.slice(0,120)});prevItem=x==='Item'||x==='Item +'};
+    if(colH(l)){T('Columns');inTable=true;return}
     if(/sub-?total|total (ht|excl)|before vat|hors tax/i.test(l)){T('Subtotal');const n=num(l);if(n)out.sub=n;return}
-    if(/\b(vat|tva|tax)\b/i.test(l)&&!/incl|ttc/i.test(l)){T('VAT');const v=invLine(l);if(v&&v.amt<(out.cost||1e9))out.vat=v.amt;return}
+    if(/\b(tax invoice|invoice|facture)\b/i.test(l)){T(seen?'Info':'Header');return}
+    if(/\b(vat|tva|tax)\b/i.test(l)&&!/incl|ttc/i.test(l)){T('VAT');const v=num(l);if(v&&v<(out.cost||1e9))out.vat=v;return}
     if(/total|amount due|net payable|à payer|balance due/i.test(l)){T('Total');return}
     if(/\b(tel|phone|fax|email|e-mail|www|brn|vat reg|invoice|facture|receipt|date|customer|client|bill to|n[o°]\b|page|road|street|rue|avenue|lane|mauritius|maurice)\b|@/i.test(l)){T(seen?'Info':'Header');return}
     if(L){seen=true;out.lines.push(L);T(L.amt<0?'Discount':'Item');return}
-    if(seen&&/next|recommend|advi[cs]e|due|warrant|garantie|prochain|replace|check|noted|remark|note/i.test(l)){out.notes.push(l.replace(/^(notes?|remarks?)\s*[:\-]\s*/i,''));T('Note');return}
+    if(seen&&/next|recommend|advi[cs]e|due|warrant|garantie|prochain|replace|check|noted|remark|note|intervention|made on|work done|performed/i.test(l)){{const n=l.replace(/^(notes?|remarks?)\s*[:\-]\s*/i,'');out.notes.push(n.charAt(0).toUpperCase()+n.slice(1).replace(/([^.!?])$/,'$1.'))}T('Note');return}
+    if(prevItem&&/[a-z]{2}/i.test(l)&&l.length<60&&!/\d{3,}/.test(l)){const it=out.lines[out.lines.length-1];it.name=(it.name.replace(/[\s\-–]+$/,'')+' – '+l.replace(/\s*\d+(\.\d+)?\s*%/g,'').replace(/^[\s\-–]+/,'').trim()).slice(0,120);T('Item +');return}
+    if(/^\d+(\.\d+)?\s*%$/.test(l)){T('Text');prevItem=out.rows.length>1&&/^Item/.test(out.rows[out.rows.length-2].k);return}
     T(seen?'Text':'Header')});
+  if(!out.title&&!out.items.length&&out.lines.length){const f=(out.lines.find(x=>!/^labou?r$/i.test(x.name))||out.lines[0]).name.replace(/^labou?r\s+(for\s+)?/i,'').split(' – ')[0];out.title=f.charAt(0).toUpperCase()+f.slice(1)}
   if(out.items.includes('100-hour service'))out.title='100-hour service';else if(out.items.length){const I=out.items.map((x,i)=>i?x.toLowerCase():x);out.title=I.length>3?I.slice(0,2).join(', ')+' and more':I.length>1?I.slice(0,-1).join(', ')+' and '+I[I.length-1]:I[0]}return out}
 function invSummary(e){const fmt=n=>'Rs '+(+n).toLocaleString('en-GB'),L=e.lines||[],sum=L.reduce((n,x)=>n+x.amt,0),lab=L.filter(x=>/labou?r|main d|workshop|hours? of work/i.test(x.name)).reduce((n,x)=>n+x.amt,0);
-  const what=L.length?L.filter(x=>x.amt>0&&!/labou?r|main d/i.test(x.name)).map(x=>x.name.replace(/\s*x\s*\d+[a-z]*\s*$/i,m=>' '+m.trim())).slice(0,8):e.items||[];
+  const what=L.length?L.filter(x=>x.amt>0&&!/^\s*(labou?r|main d'?(oe|œ)uvre|workshop)\s*(\d.*)?$/i.test(x.name)).map(x=>({...x,name:x.name.replace(/^labou?r\s+(for\s+)?/i,'').replace(/^./,c=>c.toUpperCase())})).map(x=>x.name.replace(/\s*x\s*\d+[a-z]*\s*$/i,m=>' '+m.trim())).slice(0,8):e.items||[];
   const d=e.date?new Date(e.date).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):'';
   let t=`${e.title||'Intervention'}${e.prov?' by '+e.prov:''}${d?' on '+d:''}${e.hours?', at '+e.hours+' engine hours':''}.`;
   if(what.length)t+=` Done: ${what.join(', ')}.`;
-  if(e.cost)t+=` Total ${fmt(e.cost)}${lab&&+e.cost?` (parts ${fmt(Math.max(0,sum-lab))}, labour ${fmt(lab)})`:''}.`;
+  if(e.cost)t+=` Total ${fmt(e.cost)}${lab&&+e.cost?` (labour ${fmt(lab)}, parts and other ${fmt(Math.max(0,sum-lab))})`:''}.`;
   const disc=L.filter(x=>x.amt<0).reduce((n,x)=>n-x.amt,0);if(disc)t=t.replace(/\.$/,'')+`, after a discount of ${fmt(disc)}.`;
   if(e.vat&&e.cost)t=t.replace(/\.$/,'')+`, including VAT ${fmt(e.vat)}.`;
   const base=e.sub||(e.cost&&e.vat?e.cost-e.vat:e.cost);
