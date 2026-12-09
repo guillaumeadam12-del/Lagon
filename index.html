@@ -1403,11 +1403,15 @@ function openTrip(){
 }
 // ---- Navigation plan (paid). Free: map, passes and spots, choose A and B. Paid: routes, guidance and zones. ----
 const navPaid=()=>D.navPlan==='on';
+// Free routes to try the Navigation plan (both directions): [start pattern, destination pattern, label]
+const FREE_TRIPS=[[/grand ba(y|ie)/i,/casita/i,'Grand Bay ↔ Casita'],[/grand ba(y|ie)/i,/mont choisy/i,'Grand Bay ↔ Mont Choisy']];
+const tripFree=t=>!!(t&&t.a&&t.b&&FREE_TRIPS.some(([x,y])=>(x.test(t.a.label)&&y.test(t.b.label))||(y.test(t.a.label)&&x.test(t.b.label))));
 const navB='<span class="proB" style="background:linear-gradient(90deg,#1e63d6,#5aa0ff);color:#fff">Navigation plan</span>';
 function navPaywall(r){const t=TRIP;
   modal(`<div style="text-align:center"><div style="font-size:40px">🧭</div>${navB}<h2 style="margin:8px 0 4px">${r?'Your route is ready':'Safe routes in the lagoon'}</h2>
    ${r&&t?`<p style="margin:0 0 4px"><b>${esc(t.a.label)} → ${esc(t.b.label)}</b></p><p class="note" style="margin:0">${fmtMin(r.cost)} · ${(r.len/1852).toFixed(1)} NM · ${t.results.length} way${t.results.length>1?'s':''} found${r.when==='later'?' · needs '+r.req+'% tide':''}</p>`:''}</div>
    <ul class="navul"><li>🛥 <b>The safe way</b> from A to B, through the right passes</li><li>🌊 <b>Adapted to the tide</b>: which way works now, and from when</li><li>🧭 <b>Turn-by-turn guidance</b> on the water</li><li>🪸 <b>Shallow and coral zones</b> shown on the map</li></ul>
+   <p class="note" style="margin:0 0 10px;text-align:center">🎁 Free to try: <b>${FREE_TRIPS.map(f=>f[2]).join('</b> and <b>')}</b></p>
    <div class="btns" style="flex-direction:column"><button class="btn" data-a="navBuy" style="min-height:50px">Unlock with the Navigation plan (demo)</button><button class="btn alt" data-a="close">Not now</button></div>`)}
 ACTIONS.navWall=()=>navPaywall(null);
 ACTIONS.navBuy=()=>{D.navPlan='on';save();closeModal();flash('Navigation plan active (demo)');drawMap();if(TRIP&&TRIP.results&&TRIP.results.length)ACTIONS.tripShow(TRIP.sel||0)};
@@ -1428,10 +1432,10 @@ function tripPick(i){if(+i===TRIP.sel){ACTIONS.tripShow(i,false,true);return}con
     <div class="btns"><button class="btn alt" data-a="close">OK</button><button class="btn danger" data-a="tripShowKeep" data-id="${i}">Show it anyway</button></div>`);return}
   ACTIONS.tripShow(i,false,true)}
 ACTIONS.tripShowKeep=i=>ACTIONS.tripShow(i,false,true);
-ACTIONS.tripShow=(i,all,keep)=>{if(!navPaid()){TRIP.sel=+i;TRIP.focus=false;drawMap();return navPaywall(TRIP.results[+i])}TRIP.sel=+i;TRIP.focus=true;closeModal();$('sheet').classList.add('min');sizeSheet();const r=TRIP.results[TRIP.sel];drawMap();
+ACTIONS.tripShow=(i,all,keep)=>{if(!navPaid()&&!tripFree(TRIP)){TRIP.sel=+i;TRIP.focus=false;drawMap();return navPaywall(TRIP.results[+i])}TRIP.sel=+i;TRIP.focus=true;closeModal();$('sheet').classList.add('min');sizeSheet();const r=TRIP.results[TRIP.sel];drawMap();
   if(!keep)map.fitBounds((all?TRIP.results:[r]).flatMap(x=>x.legs.flatMap(l=>l.pts)),{paddingTopLeft:[30,170],paddingBottomRight:[70,$('sheet').offsetHeight+30]});
   const n=TRIP.results.length;
-  sticky(`<div>${esc(TRIP.a.label)} → ${esc(TRIP.b.label)}: <b>${fmtMin(r.cost)}</b> · ${(r.len/1852).toFixed(2)} NM${r.when==='later'?` <b style="color:#fff;background:#a61b1b;padding:1px 6px;border-radius:6px">⚠ needs ${r.req}% tide</b>`:''}${r.when==='later'?'':sunWarn(nowMs()+r.cost*6e4)}${tripExitWarn(r)}</div>${n>1?`<div class="waybar">${TRIP.results.map((x,k)=>`<button data-t="pick" data-i="${k}" class="${k===TRIP.sel?'on':''}${x.when==='later'?' late':''}">${k===TRIP.sel?'✓ ':''}${fmtMin(x.cost)}${x.when==='later'?' ⚠'+x.req+'%':''}</button>`).join('')}</div>`:''}<div class="bb"><button data-t="nav" style="background:#7b2cbf;color:#fff">Navigate</button><button data-t="sim">Simulate</button><button data-t="open">Other ways</button><button data-t="clear">Clear</button></div>`)};
+  sticky(`<div>${!navPaid()&&tripFree(TRIP)?'<b style="background:#2b9a5f;color:#fff;padding:1px 6px;border-radius:6px">🎁 Free route</b> ':''}${esc(TRIP.a.label)} → ${esc(TRIP.b.label)}: <b>${fmtMin(r.cost)}</b> · ${(r.len/1852).toFixed(2)} NM${r.when==='later'?` <b style="color:#fff;background:#a61b1b;padding:1px 6px;border-radius:6px">⚠ needs ${r.req}% tide</b>`:''}${r.when==='later'?'':sunWarn(nowMs()+r.cost*6e4)}${tripExitWarn(r)}</div>${n>1?`<div class="waybar">${TRIP.results.map((x,k)=>`<button data-t="pick" data-i="${k}" class="${k===TRIP.sel?'on':''}${x.when==='later'?' late':''}">${k===TRIP.sel?'✓ ':''}${fmtMin(x.cost)}${x.when==='later'?' ⚠'+x.req+'%':''}</button>`).join('')}</div>`:''}<div class="bb"><button data-t="nav" style="background:#7b2cbf;color:#fff">Navigate</button><button data-t="sim">Simulate</button><button data-t="open">Other ways</button><button data-t="clear">Clear</button></div>`)};
 ACTIONS.tripClear=()=>{TRIP=null;closeModal();hideBanner();drawMap()};
 $('banner').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;if(b.dataset.t==='pick'){tripPick(+b.dataset.i);return}if(b.dataset.t==='nav'||b.dataset.t==='sim'){const simIt=b.dataset.t==='sim';TRIP.focus=false;const r=TRIP.results[TRIP.sel];startNav(TRIP.a.label+' → '+TRIP.b.label,r.legs.flatMap((l,i)=>i?l.pts.slice(1):l.pts),r.legs.flatMap(l=>{const n=l.pts.length-1;return Array.from({length:n},(_,k)=>l.kind==='pass'?'slow':'plane')}),false);if(simIt){NAV.simKn=Math.round(r.len/1852/(r.cost/60))||10;simStart()}return}if(b.dataset.t==='open'){TRIP.focus=false;drawMap();openTrip()}else ACTIONS.tripClear()});
 $('goBtn').onclick=()=>openTrip();
@@ -1582,7 +1586,7 @@ const brg=(a,b)=>{const p1=a[0]*Math.PI/180,p2=b[0]*Math.PI/180,dl=(b[1]-a[1])*M
   return (Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl))*180/Math.PI+360)%360};
 const deg3=d=>String(Math.round(d)%360).padStart(3,'0')+'°';
 const nm=m=>m<926?Math.round(m)+' m':(m/1852).toFixed(2)+' NM';
-function startNav(name,pts,speeds,orient){if(!navPaid())return navPaywall(null);
+function startNav(name,pts,speeds,orient){if(!navPaid()&&!tripFree(TRIP))return navPaywall(null);
   pts=pts.slice();speeds=(speeds||[]).slice();
   if(orient&&me&&map.distance(me,pts[pts.length-1])<map.distance(me,pts[0])){pts.reverse();speeds.reverse()}
   const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+map.distance(pts[i-1],pts[i]));
