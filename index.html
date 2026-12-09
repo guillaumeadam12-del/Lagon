@@ -245,6 +245,7 @@ h1,h2,.top h1,.modal h2,#card h2{font-family:var(--serif);font-weight:400;letter
 .shead{background:var(--sand);color:var(--deep);border-bottom:1px solid var(--line)}.shead h2{font-family:var(--serif);font-weight:400;font-size:26px;color:var(--deep)}.shead .round2{background:var(--turqbg);color:var(--deep)}
 .bt-head b{font-family:var(--serif);font-weight:400;font-size:26px;color:var(--deep)}.bt-head small{color:var(--coral);letter-spacing:1px;text-transform:uppercase;font-size:12px}
 .tile b{font-family:var(--serif);font-weight:400;font-size:21px;color:var(--deep)}.herotxt .brand{font-family:var(--serif);font-weight:400}
+.smr{display:flex;align-items:center;gap:8px;margin:6px 0 2px;font-weight:600;font-size:14px}.smr input{flex:1;height:30px;accent-color:#2ab3b8;padding:0;border:0;background:none}.smr b{min-width:58px;text-align:right}
 input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select:focus,textarea:focus{outline:2px solid var(--turq);outline-offset:0;border-color:var(--turq)}
 </style>
 </head>
@@ -856,9 +857,10 @@ function drawMap(){
       L.polyline(v.points,{color:'#fff',weight:9,opacity:.9,interactive:false}).addTo(layer);
       const blk2=iss.filter(x=>x.sev==='no');
       if(blk2.length&&!ed)[v.points[0],v.points[v.points.length-1]].forEach(q=>tapPop(L.marker(q,{icon:L.divIcon({className:'',html:'<div class="warnmk">!</div>',iconSize:[26,26],iconAnchor:[13,13]}),title:'Why?'}).addTo(layer),()=>popAt(q,r.name+': not possible now',[...new Set(blk2.map(x=>x.why||x.txt))],'#a61b1b')));
+      if(ed&&v.smooth>0&&v.points.length>2){L.polyline(splinePts(v.points,v.speeds,v.smooth).pts,{color:'#2ab3b8',weight:5,opacity:.95,interactive:false}).addTo(layer)}
       for(let i=0;i<v.points.length-1;i++){
         const sp=segSpeed(v,i),seg=[v.points[i],v.points[i+1]];
-        const ln=L.polyline(seg,{color:blk?COL.no:sp==='plane'?RCOL:COL.slow,weight:5,dashArray:sp==='idle'?'10 7':null}).addTo(layer).bindTooltip(esc(r.name)+' · '+esc(v.label||'')+(vTime(v)?' · '+vTime(v):'')+(sp!=='plane'?' · '+SPEEDS[sp]:''),{className:'lbl',sticky:true});
+        const ln=L.polyline(seg,{color:blk?COL.no:sp==='plane'?RCOL:COL.slow,weight:5,opacity:ed&&v.smooth>0?.35:1,dashArray:sp==='idle'?'10 7':null}).addTo(layer).bindTooltip(esc(r.name)+' · '+esc(v.label||'')+(vTime(v)?' · '+vTime(v):'')+(sp!=='plane'?' · '+SPEEDS[sp]:''),{className:'lbl',sticky:true});
         if(ed)ln.on('click',e=>{L.DomEvent.stop(e);chooseSpeed(i)});else tap(ln,()=>previewRoute(r.id));
         const a=map.latLngToLayerPoint(seg[0]),b=map.latLngToLayerPoint(seg[1]),len=a.distanceTo(b);
         if(false){const deg=0;
@@ -1093,9 +1095,20 @@ function finishDrawing(){
   const p={id:uid(),name:'New passage',minDepth:'',notes:'',points:pts};D.passages.push(p);save();drawMap();openPassage(p.id);
 }
 // ---- Editing shapes ----
+// Route smoothing: Catmull-Rom curve through the route's own points, blended with the straight line by v.smooth (0 = straight, 1 = full curve).
+// The points you place are kept in v.ctrl; v.points holds the curve, so navigation, timings and checks all follow the curve.
+function splinePts(P,S,k){if(!k||P.length<3)return{pts:P.map(x=>x.slice()),sp:(S||[]).slice()};const out=[P[0].slice()],sp=[],cl=Math.cos(P[0][0]*Math.PI/180);
+  for(let i=0;i<P.length-1;i++){const p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(P.length-1,i+2)];
+    const dm=Math.hypot((p2[0]-p1[0])*111320,(p2[1]-p1[1])*111320*cl),n=Math.max(2,Math.min(16,Math.round(dm/20)));
+    for(let j=1;j<=n;j++){const t=j/n,t2=t*t,t3=t2*t,c=d=>.5*((2*p1[d])+(-p0[d]+p2[d])*t+(2*p0[d]-5*p1[d]+4*p2[d]-p3[d])*t2+(-p0[d]+3*p1[d]-3*p2[d]+p3[d])*t3),l=d=>p1[d]+(p2[d]-p1[d])*t;
+      out.push(j===n?p2.slice():[0,1].map(d=>+(l(d)+(c(d)-l(d))*k).toFixed(6)));sp.push((S||[])[i]||'plane')}}
+  return{pts:out,sp}}
+function vBake(v){if(v.ctrl&&!(v.smooth>0)){v.points=v.ctrl;v.speeds=v.ctrlSpeeds||v.speeds;delete v.ctrl;delete v.ctrlSpeeds;return}
+  if(!(v.smooth>0))return;const C=v.ctrl||v.points,CS=v.ctrlSpeeds||v.speeds||[];const r=splinePts(C,CS,v.smooth);v.ctrl=C.map(x=>x.slice());v.ctrlSpeeds=CS.slice();v.points=r.pts;v.speeds=r.sp}
 function editItem(){if(!editing)return null;if(editing.kind==='variant')return findVariant(editing.id).v;return(editing.kind==='passage'?D.passages:D.zones).find(x=>x.id===editing.id)}
 function startEdit(kind,id){
   closeModal();editing={kind,id,sel:null};const it=editItem();
+  if(kind==='variant'&&it.ctrl){it.points=it.ctrl;it.speeds=it.ctrlSpeeds||[];delete it.ctrl;delete it.ctrlSpeeds}
   if(kind==='passage'||kind==='variant'){it.speeds=it.speeds||[];while(it.speeds.length<it.points.length-1)it.speeds.push('plane');it.speeds.length=it.points.length-1}
   $('sheet').classList.add('min');sizeSheet();map.fitBounds(it.points,{paddingTopLeft:[40,150],paddingBottomRight:[70,$('sheet').offsetHeight+40],maxZoom:18});$('addBtn').textContent='✓';drawMap();editBanner();
 }
@@ -1103,9 +1116,10 @@ function editBanner(){
   if(!editing)return;
   const msg=editing.kind==='variant'?'Drag dots to move the route · tap + to add a point · tap the line to mark where to slow down':editing.kind==='passage'?'Drag round dots to move the channel · drag each edge diamond to move that side · tap + to add a point · tap the channel to set its speed':'Drag points to move them · tap + to add a point';
   const it=editItem(),wctl=editing.kind==='passage'&&editing.sel!=null?`<button data-e="wm" aria-label="Narrower">−</button><span style="align-self:center">Width here ${pwTot(it,editing.sel)} m</span><button data-e="wp" aria-label="Wider">+</button>`:'';
-  sticky(`<div>${msg}</div><div class="bb">${wctl}${editing.sel!=null?'<button data-e="del">Delete point</button>':''}<button data-e="done">Done</button></div>`);
+  const sm=editing.kind==='variant'?`<label class="smr">Curves <input type="range" min="0" max="100" step="5" data-smooth value="${Math.round((it.smooth||0)*100)}"><b>${it.smooth>0?Math.round(it.smooth*100)+'%':'Straight'}</b></label>`:'';
+  sticky(`<div>${msg}</div>${sm}<div class="bb">${wctl}${editing.sel!=null?'<button data-e="del">Delete point</button>':''}<button data-e="done">Done</button></div>`);
 }
-function finishEdit(){editing=null;hideBanner();$('addBtn').textContent='+';save();drawMap();render()}
+function finishEdit(){if(editing&&editing.kind==='variant'){const v=editItem();if(v)vBake(v)}editing=null;hideBanner();$('addBtn').textContent='+';save();drawMap();render()}
 function drawHandles(){
   const it=editItem();if(!it)return;const pts=it.points,closed=editing.kind==='zone';
   const n=closed?pts.length:pts.length-1;
@@ -1129,6 +1143,7 @@ function drawHandles(){
     }));
   }
 }
+$('banner').addEventListener('input',e=>{const r=e.target.closest('[data-smooth]');if(!r||!editing||editing.kind!=='variant')return;const v=editItem();v.smooth=+r.value/100;const b=r.parentNode.querySelector('b');if(b)b.textContent=v.smooth>0?r.value+'%':'Straight';drawMap()});
 $('banner').addEventListener('click',e=>{
   const b=e.target.closest('[data-e]');if(!b||!editing)return;
   if(b.dataset.e==='done')return finishEdit();
