@@ -384,7 +384,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v149 · 10 Dec 19:10';
+const KEY='lagon.grandbaie.v14',APPV='v150 · 10 Dec 19:20';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -912,12 +912,13 @@ function startGPS(){
   if(watch!==null)return;
   $('gpsChip').textContent='GPS …';
   watch=navigator.geolocation.watchPosition(pos=>{
+    if(NAV&&NAV.sim)return; // simulating: the virtual boat is the position, the phone's GPS is ignored
     me=[pos.coords.latitude,pos.coords.longitude];
     const acc=Math.round(pos.coords.accuracy);
     $('gpsChip').textContent='GPS ±'+acc+' m';
     if(!meMk){meAcc=L.circle(me,{radius:acc,color:'#4fc3f7',weight:1,fillOpacity:.15}).addTo(map);
       meMk=L.circleMarker(me,{radius:8,color:'#fff',weight:3,fillColor:'#0288d1',fillOpacity:1}).addTo(map)}
-    else{meMk.setLatLng(me);meAcc.setLatLng(me).setRadius(acc)}
+    else{meMk.setLatLng(me);if(meAcc)meAcc.setLatLng(me).setRadius(acc);else meAcc=L.circle(me,{radius:acc,color:'#4fc3f7',weight:1,fillOpacity:.15}).addTo(map)}
     if(follow)map.panTo(me);
     if(recording)recordPoint(me);
     if(NAV&&!NAV.sim)navUpdate(pos);
@@ -1729,8 +1730,8 @@ function startNav(name,pts,speeds,orient,W,sim){if(!navPaid()&&!tripFree(TRIP)&&
   NAV={name,pts,speeds,cum,W,idx:0,last:null,cog:null,sog:null,target:null,man:maneuvers(pts,cum,speeds),warned:{}};
   closeModal();hideBanner();document.body.classList.add('navmode');$('navp').hidden=false;$('navBanner').hidden=false;$('navName').textContent=name;
   document.documentElement.style.setProperty('--navh',$('navp').offsetHeight+'px');
-  startGPS();follow=true;$('locBtn').classList.add('on');
-  map.fitBounds(pts,{padding:[40,40]});drawMap();if(use3d)open3d();else close3d();if(me)navUpdate({coords:{latitude:me[0],longitude:me[1],speed:null,heading:null}});
+  if(!sim)startGPS();follow=true;$('locBtn').classList.add('on');
+  map.fitBounds(pts,{padding:[40,40]});drawMap();if(use3d)open3d();else close3d();if(sim){NAV.along=0;NAV.simMode=true;return}if(me)navUpdate({coords:{latitude:me[0],longitude:me[1],speed:null,heading:null}});
 }
 function maneuvers(pts,cum,speeds){
   const out=[];let acc=0,accAt=null;
@@ -1935,11 +1936,11 @@ $('pvDet').onclick=()=>{const id=PREV.rid;endPreview();openRoute(id)};
 // ---- Simulation: a virtual boat follows the route ----
 function simStart(){
   const N=NAV;if(!N)return;const kn=N.simKn||10;
-  N.sim={dist:Math.max(0,N.along||0),kn,last:performance.now(),lastNav:0,phase:0,off:0};$('simLR').hidden=false;
+  N.sim={dist:N.simMode&&!N.simUsed?0:Math.max(0,N.along||0),kn,last:performance.now(),lastNav:0,phase:0,off:0};$('simLR').hidden=false;N.simUsed=true;if(meAcc){map.removeLayer(meAcc);meAcc=null}
   $('simBtn').textContent='Stop sim';$('simBtn').classList.add('on');$('simX').hidden=false;
   requestAnimationFrame(simLoop);
 }
-function simStop(){const N=NAV;if(N&&N.sim){N.sim=null;N.simP=null}$('simBtn').textContent='Simulate';$('simBtn').classList.remove('on');$('simX').hidden=true;$('simLR').hidden=true}
+function simStop(){const N=NAV;if(N&&N.sim){N.sim=null;N.simP=null;if(!N.simMode)startGPS()}$('simBtn').textContent='Simulate';$('simBtn').classList.remove('on');$('simX').hidden=true;$('simLR').hidden=true}
 function routeAt(N,d){let k=0;while(k<N.pts.length-2&&N.cum[k+1]<d)k++;const f=(d-N.cum[k])/((N.cum[k+1]-N.cum[k])||1),a=N.pts[k],b=N.pts[k+1];return{k,p:[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]}}
 function simLoop(ts){
   const N=NAV;if(!N||!N.sim)return;const S=N.sim,dt=Math.min(.1,(ts-S.last)/1000);S.last=ts;
