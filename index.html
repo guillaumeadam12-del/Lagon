@@ -293,6 +293,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
   <div class="pvopts" id="pvOpts"></div>
   <div id="pvIss"></div>
   <div class="btns" style="margin-top:8px"><button class="btn" style="background:#7b2cbf;flex:1" id="pvNav">Navigate</button><button class="btn alt" id="pvSim">Simulate</button><button class="btn alt" id="pvDet">Details</button></div>
+  <button class="btn alt" id="pvEdit" hidden style="width:100%;margin-top:8px">✏️ Edit line, width and speeds</button>
 </div>
 <div id="navBanner" hidden>
   <svg id="turnIcon" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 L80 44 L60 44 L60 94 L40 94 L40 44 L20 44Z"/></svg>
@@ -384,7 +385,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 const KEY='lagon.grandbaie.v14';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
-  let d=document.getElementById('errbar');if(!d){d=document.createElement('div');d.id='errbar';d.onclick=()=>d.remove();document.body.appendChild(d)}d.textContent='⚠ Bug: '+m+' (tap to hide)'}catch(e){}};
+  }catch(e){}}; // logged only (Data tab), no red bar on screen
   window.addEventListener('error',e=>show((e.message||'error')+(e.lineno?' @'+e.lineno:'')));window.addEventListener('unhandledrejection',e=>show('promise: '+((e.reason&&e.reason.message)||e.reason)));
   try{ERRS=JSON.parse(localStorage.getItem(KEY+'.errs'))||[]}catch(e){}
   // Freeze detector: if the page was blocked for more than 2 s, note what screen it was on.
@@ -1330,7 +1331,7 @@ function issuesHtml(v){const iss=routeIssues(v);if(!iss.length)return'<div class
   return iss.map(x=>`<div class="iss" style="color:${x.sev==='no'?'#a61b1b':'#8a4b00'}"><b>${x.sev==='no'?'⚠':'•'}</b>${esc(x.txt)}</div>`).join('')}
 function openVariant(vid){
   const{r,v}=findVariant(vid);if(!v)return;
-  modal(`<h2>${esc(r.name)}</h2><p class="note">Tide option · ${vDist(v)}${vTime(v)?' · '+vTime(v):''} · check at tide ${tidePct()}%</p>${issuesHtml(v)}
+  modal(`<h2>${esc(r.name)}</h2><button class="btn" data-a="editVar" data-id="${v.id}" style="width:100%;margin:4px 0 8px">✏️ Edit line, width and speeds</button><p class="note">Tide option · ${vDist(v)}${vTime(v)?' · '+vTime(v):''} · check at tide ${tidePct()}%</p>${issuesHtml(v)}
   <label class="f" for="vR">Route name</label><input id="vR" value="${esc(r.name)}" placeholder="e.g. Yacht Club → Coin de Mire">
   <label class="f" for="vL">This option</label><input id="vL" value="${esc(v.label)}" placeholder="e.g. Short cut via the reef gap">
   <div class="grid2"><div><label class="f" for="vMin">From tide (%)</label><input id="vMin" type="number" min="0" max="100" step="5" inputmode="numeric" placeholder="0" value="${esc(v.minTide)}"></div>
@@ -1897,6 +1898,7 @@ function previewRoute(rid,vid){
   $('pvIss').innerHTML=(!inRange?`<div class="iss" style="color:#a61b1b"><b>⚠</b>This option is for tide ${vMin(v)}–${vMax(v)}%, tide is ${pct}%</div>`:'')
     +(blk.length?blk.map(x=>`<div class="iss" style="color:#a61b1b"><b>⚠</b>${esc(x.why||x.txt)}</div>`).join(''):(inRange?'<div class="iss" style="color:#146c3a"><b>✓</b>Clear at this tide</div>':''))
     +warn.slice(0,3).map(x=>`<div class="iss" style="color:#8a4b00"><b>•</b>${esc(x.txt)}</div>`).join('');
+  $('pvEdit').hidden=!DEV;
   document.documentElement.style.setProperty('--pvh',$('prevp').offsetHeight+'px');
   drawMap();
   map.fitBounds(v.points,{paddingTopLeft:[30,70],paddingBottomRight:[30,$('prevp').offsetHeight+30],maxZoom:17});
@@ -1906,6 +1908,7 @@ $('pvClose').onclick=endPreview;
 $('pvOpts').addEventListener('click',e=>{const b=e.target.closest('[data-pv]');if(b&&PREV)previewRoute(PREV.rid,b.dataset.pv)});
 $('pvNav').onclick=()=>{const id=PREV.vid;endPreview();ACTIONS.navVar(id)};
 $('pvSim').onclick=()=>{const id=PREV.vid;endPreview();ACTIONS.simVar(id)};
+$('pvEdit').onclick=()=>{const id=PREV.vid;endPreview();ACTIONS.editVar(id)};
 $('pvDet').onclick=()=>{const id=PREV.rid;endPreview();openRoute(id)};
 
 // ---- Simulation: a virtual boat follows the route ----
