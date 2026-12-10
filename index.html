@@ -259,6 +259,7 @@ h1,h2,.top h1,.modal h2,#card h2{font-family:var(--serif);font-weight:400;letter
 #wbrush{position:fixed;inset:0;z-index:650;pointer-events:none}#map.brushing,#map.brushing *{cursor:crosshair;touch-action:none!important}
 body.outcor::after{content:'';position:fixed;inset:0;z-index:640;pointer-events:none;box-shadow:inset 0 0 0 10px #e02020,inset 0 0 80px 30px rgba(224,32,32,.55);animation:outp 1s ease-in-out infinite alternate}@keyframes outp{from{opacity:.55}to{opacity:1}}
 #appv{position:fixed;right:6px;bottom:calc(env(safe-area-inset-bottom) + 2px);z-index:5000;font:10px/1 system-ui;color:#173840;opacity:.4;pointer-events:none;letter-spacing:.3px}
+#appupd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 70px);z-index:5001;border:0;border-radius:24px;background:#0e4a5a;color:#fff;font:600 14px system-ui;padding:12px 18px;box-shadow:0 4px 16px rgba(0,0,0,.25);white-space:nowrap}
 input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select:focus,textarea:focus{outline:2px solid var(--turq);outline-offset:0;border-color:var(--turq)}
 </style>
 </head>
@@ -385,7 +386,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v152 · 10 Dec 19:25';
+const KEY='lagon.grandbaie.v14',APPV='v153 · 10 Dec 19:35';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -3660,7 +3661,13 @@ $('svc').addEventListener('change',async e=>{if(e.target.id!=='btPh'&&e.target.i
   flash('Photo saved');if(e.target.id==='bPhF'){const pv=$('bPhPrev');if(pv)pv.innerHTML=`<img src="${u}" alt="">`;const rm=$('bPhDel');if(rm)rm.hidden=false}else svcRender('menu')});
 showHome();e2eSealAll();setTimeout(slaCheck,3000);setInterval(slaCheck,6e5);
 
-drawMap();diveDraw();render();startGPS();loadTide();{const vl=document.createElement('div');vl.id='appv';vl.textContent=APPV.split(' ·')[0];document.body.appendChild(vl)}setInterval(()=>{if(!editing&&!drawing&&!$('modal').classList.contains('open'))refreshTide()},300000);
+drawMap();diveDraw();render();startGPS();loadTide();{const vl=document.createElement('div');vl.id='appv';vl.textContent=APPV.split(' ·')[0];document.body.appendChild(vl)}
+  // New version check: asks the site for the latest file, skipping the phone's cache; if it is newer, offers to load it
+  const vnum=x=>+(String(x).match(/v(\d+)/)||[0,0])[1];
+  const vcheck=async()=>{if(location.protocol==='file:')return;try{const t=await (await fetch(location.pathname+'?nocache='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APPV='(v\d+)/);
+    if(m&&vnum(m[1])>vnum(APPV)&&!document.getElementById('appupd')){const b=document.createElement('button');b.id='appupd';b.textContent='🔄 New version '+m[1]+' — tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1].slice(1)+'-'+Date.now());document.body.appendChild(b)}}catch(e){}};
+  setTimeout(vcheck,3000);setInterval(vcheck,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)vcheck()});
+setInterval(()=>{if(!editing&&!drawing&&!$('modal').classList.contains('open'))refreshTide()},300000);
 {const all=[...D.spots.map(x=>[x.lat,x.lng]),...D.passages.flatMap(x=>x.points),...D.zones.flatMap(x=>x.points)].filter(p=>p[0]<-19.96);if(all.length)map.fitBounds(all,{paddingTopLeft:[30,70],paddingBottomRight:[70,$('sheet').offsetHeight+30],maxZoom:16})}
 }
 </script>
