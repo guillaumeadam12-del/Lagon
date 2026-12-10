@@ -254,6 +254,7 @@ h1,h2,.top h1,.modal h2,#card h2{font-family:var(--serif);font-weight:400;letter
 .ba.sm.in{background:var(--turq);color:#fff;border-color:var(--turq)}.ba.sm.out{background:var(--deep);color:#fff;border-color:var(--deep)}.ba:active{transform:scale(.98)}
 .docth{float:right;width:84px;height:56px;object-fit:cover;border-radius:8px;margin:6px 0 4px 10px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.15)}.docscan{background:var(--turqbg);display:flex;flex-direction:column;gap:2px}.docscan small{color:var(--muted)}.docimg{width:100%;max-height:180px;object-fit:cover;border-radius:12px;margin-bottom:8px;cursor:zoom-in}input.filled{background:#eefaf8;border-color:var(--turq)}
 .licpop{background:var(--coralbg);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:2px;margin:6px 0}.licpop b{font-size:22px;color:#b3492e;font-family:var(--serif);font-weight:400}.licpop.bad{background:#fde2e0}.licpop span{font-weight:600}.licpop small{color:var(--muted)}
+.why{display:flex;flex-direction:column;gap:6px;margin-top:6px;font-size:13.5px;line-height:1.4}.whyv{font-size:14.5px;background:#f6f1e7;border-radius:8px;padding:6px 8px}
 input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select:focus,textarea:focus{outline:2px solid var(--turq);outline-offset:0;border-color:var(--turq)}
 </style>
 </head>
@@ -839,7 +840,7 @@ function drawMap(){
     if(wxOn(p)&&!ed){ // weather check at the lagoon end: green / yellow / red
       const q=passEnds(p).lag,c=exitCheck(p,nowMs()),L0=c?LVL[c.lvl]:null;
       tapPop(L.marker(q,{zIndexOffset:500,icon:L.divIcon({className:'',html:`<div class="exitmk2 ${c?L0.c:'unk'}"><span>${c?L0.i:'?'}</span></div>`,iconSize:[30,30],iconAnchor:s.c==='no'?[-4,15]:[15,15]}),title:'Weather'}).addTo(layer),
-        ()=>popAt(q,p.name+': weather now',!c?['Wind and swell not loaded yet (needs internet).']:[L0.i+' '+L0.t].concat(exitLines(p,c),['Tide: '+passStatus(p).t]).filter(Boolean),!c?'#555':L0.col));
+        ()=>!c?popAt(q,p.name+': weather now',['Wind and swell not loaded yet (needs internet).'],'#555'):popAtHtml(q,p.name+': '+L0.i+' '+L0.t,exitWhy(p,c),L0.col));
     }
     else if(p.alwaysSlow&&map.getZoom()>=15&&!ed)tapPop(L.marker(pm,{icon:L.divIcon({className:'',html:'<span class="spd">SLOW</span>',iconSize:null,iconAnchor:[18,24]})}).addTo(layer),()=>popAt(pm,p.name+': slow speed',['Slow speed anytime on this pass',hasMinTide(p)?tideWhy(p):''].filter(Boolean),'#8a4b00'));
     for(let i=0;i<p.points.length-1;i++){
@@ -925,7 +926,7 @@ map.on('dragstart',()=>{follow=false;$('locBtn').classList.remove('on')});
 function passEnds(p){const a=p.points[0],b=p.points[p.points.length-1];return p.lagoonEnd==='end'?{lag:b,sea:a}:{lag:a,sea:b}}
 // Weather check on passes: each parameter has a yellow (from) and red (from) threshold, set per pass or as default
 const WXLIM_DEF={wind:[15,25],swell:[1,1.8]};
-const DIR_TOL=15,DIR_HARD=.7; // within ±15° of the pass's bad direction → limits 30% lower
+const DIR_TOL=15,DIR_HARD=.8,DIR_PCT=Math.round((1-DIR_HARD)*100); // wind or swell from the pass's bad direction → limits 20% lower
 const WXP={wind:{n:'Wind',u:'kn',st:1,h:'mean wind (gusts not counted)'},swell:{n:'Swell',u:'m',st:.1,h:''}};
 const angDiff=(a,b)=>Math.abs(((a-b)%360+540)%360-180);
 const LVL=[{c:'ok',i:'✓',t:'Good conditions',col:'#1b7a3d'},{c:'warn',i:'!',t:'Be careful',col:'#a66a00'},{c:'no',i:'✗',t:'Not recommended',col:'#c81414'}];
@@ -948,7 +949,7 @@ function exitCheck(p,ms){ // wind, gusts & swell near the sea side of the pass, 
   const lvl=Math.max(lv.wind,lv.swell);
   return{lvl,ok:lvl===0,w,wv,sw,lv,L,hit,wOk:lv.wind<2,sOk:lv.swell<2}}
 function exitLines(p,c){const ic=n=>['🟢','🟡','🔴'][n],f=(k,v,d)=>`${ic(c.lv[k])} ${WXP[k].n} ${v.toFixed(d)} ${WXP[k].u} <span class="note">(🟡 ${c.L[k][0]} · 🔴 ${c.L[k][1]})</span>`;
-  const hd=k=>c.hit[k]?` <b style="color:#c81414">· bad direction, limits −30%</b>`:'';
+  const hd=k=>c.hit[k]?` <b style="color:#c81414">· bad direction, limits −${DIR_PCT}%</b>`:'';
   return [f('wind',c.wv,0)+` from ${compass(c.w.d)} <span class="note">(wind ${Math.round(c.w.s)}, gusts ${Math.round(c.w.g)})</span>`+hd('wind'),c.sw?f('swell',c.sw.h,1)+` from ${compass(c.sw.d)}${c.sw.p?' · '+Math.round(c.sw.p)+' s':''}`+hd('swell'):'']}
 // direction dial: a range of "bad" directions (clockwise from a to b); drag either handle
 const dirRange=v=>v==null?null:Array.isArray(v)?v:[(v-DIR_TOL+360)%360,(v+DIR_TOL)%360]; // older passes stored one direction (±15°)
@@ -976,8 +977,21 @@ document.addEventListener('pointerdown',e=>{const el=e.target.closest&&e.target.
   r[h]=a;knobSet(el,r);knobDrag={el,h}});
 document.addEventListener('pointermove',e=>{if(!knobDrag)return;const a=knobAng(knobDrag.el,e);if(a==null)return;const r=knobGet(knobDrag.el);if(r[1-knobDrag.h]===a)return;r[knobDrag.h]=a;knobSet(knobDrag.el,r)});
 document.addEventListener('pointerup',()=>knobDrag=null);document.addEventListener('pointercancel',()=>knobDrag=null);
+// Plain-language reason for the colour of a pass: each factor against its limits, then which one decides
+function exitWhy(p,c){const L0=passLim(p),dr=dirRange,lab=['green','yellow','red'],col=['#1b7a3d','#a66a00','#c81414'],dot=['🟢','🟡','🔴'],out=[];
+  const f=(k,v,d,from)=>{const u=WXP[k].u,l=c.L[k],x=n=>(+n).toFixed(d)+' '+u,lv=c.lv[k];
+    let t=`${dot[lv]} <b>${WXP[k].n} ${x(v)}</b>${from!=null?' from '+compass(from):''}: `+(lv===2?`above the red limit (${x(l[1])})`:lv===1?`above the yellow limit (${x(l[0])}), below red (${x(l[1])})`:`below the yellow limit (${x(l[0])})`)+'.';
+    if(c.hit[k])t+=` <span style="color:#c81414">It comes from this pass's bad direction (${dirTxt(dr((p.dir||{})[k]))}), so the limits are ${DIR_PCT}% lower than usual (${x(L0[k][0])} / ${x(L0[k][1])}).</span>`;
+    return t};
+  out.push(f('wind',c.wv,0,c.w.d)+(c.w.g?` <span class="note">Gusts ${Math.round(c.w.g)} kn are not counted.</span>`:''));
+  if(c.sw)out.push(f('swell',c.sw.h,1,c.sw.d)+(c.sw.p?` <span class="note">Period ${Math.round(c.sw.p)} s.</span>`:''));else out.push('<span class="note">No swell forecast here: wind only.</span>');
+  const K=['wind','swell'].filter(k=>c.lv[k]===c.lvl&&(k==='wind'||c.sw)),nm=K.map(k=>'the '+WXP[k].n.toLowerCase()).join(' and ');
+  const why=c.lvl===0?`<b style="color:${col[0]}">Green</b> because the wind${c.sw?' and the swell are':' is'} below the yellow limits.`:
+    `<b style="color:${col[c.lvl]}">${lab[c.lvl][0].toUpperCase()+lab[c.lvl].slice(1)}</b> because ${nm} ${K.length>1?'are':'is'} above the ${lab[c.lvl]} limit${K.length>1?'s':''}${K.some(k=>c.hit[k])?' (lowered for the bad direction)':''}.`;
+  return `<div class="why"><div class="whyv">${why}</div>${out.map(x=>`<div>${x}</div>`).join('')}<div class="note">Tide: ${esc(passStatus(p).t)}. The tide does not change this colour: a red ! on the pass means too shallow.</div></div>`}
+function popAtHtml(ll,title,html,col){L.popup({className:'whyp',maxWidth:290}).setLatLng(ll).setContent(`<b style="color:${col||'#173840'}">${esc(title)}</b>${html}`).openOn(map)}
 function exitCheckHtml(p,ms){const c=exitCheck(p,ms);if(!c)return '<span class="note">Wind/swell not loaded yet (needs internet).</span>';
-  const L0=LVL[c.lvl];return `<b style="color:${L0.col}">${L0.i} ${L0.t}</b><br>`+exitLines(p,c).filter(Boolean).join('<br>')}
+  const L0=LVL[c.lvl];return `<b style="color:${L0.col}">${L0.i} ${L0.t}</b>`+exitWhy(p,c)}
 // approaching a pass from the lagoon side -> show the check once
 const exitSeen={};let exitLoading=false;
 function passCheck(pos){
@@ -1230,7 +1244,7 @@ function openPassage(id){
     <table style="width:100%;border-collapse:collapse;margin-top:8px"><tr><th></th><th style="text-align:left">🟡 Yellow from</th><th style="text-align:left">🔴 Red from</th></tr>
     ${Object.keys(WXP).map(k=>{const l=passLim(p)[k];return `<tr><td style="padding-right:6px"><b>${WXP[k].n}</b><br><span class="note">${WXP[k].u}</span></td><td><input id="pL_${k}0" type="number" step="${WXP[k].st}" inputmode="decimal" value="${l[0]}"></td><td><input id="pL_${k}1" type="number" step="${WXP[k].st}" inputmode="decimal" value="${l[1]}"></td></tr>`}).join('')}</table>
     <p class="note" style="margin:6px 0 0">Below yellow = 🟢 green. Wind = mean wind, gusts not counted. Defaults: wind ${defLim().wind.join('/')} kn, swell ${defLim().swell.join('/')} m.</p>
-    <p style="margin:10px 0 2px"><b>Bad direction</b> <span class="note">– when the wind or swell comes from inside the red range, the limits are 30% lower. Tap the dial, then drag the two red handles to set the range.</span></p>
+    <p style="margin:10px 0 2px"><b>Bad direction</b> <span class="note">– when the wind or swell comes from inside the red range, the limits are ${DIR_PCT}% lower. Tap the dial, then drag the two red handles to set the range.</span></p>
     <div style="display:flex;justify-content:space-around;gap:8px">${knobHtml('wind',(p.dir||{}).wind)}${knobHtml('swell',(p.dir||{}).swell)}</div>
     <div class="btns" style="margin-top:6px"><button class="btn alt" data-a="limDefault" data-id="${p.id}">Use these for all passes</button><button class="btn alt" data-a="limReset" data-id="${p.id}">Back to defaults</button></div>
     <label class="f" for="pXS">Sea side / lagoon side: the lagoon is at the</label><select id="pXS"><option value="start"${p.lagoonEnd!=='end'?' selected':''}>Start of the line (first point drawn)</option><option value="end"${p.lagoonEnd==='end'?' selected':''}>End of the line (last point drawn)</option></select>
