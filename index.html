@@ -384,7 +384,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v150 · 10 Dec 19:20';
+const KEY='lagon.grandbaie.v14',APPV='v151 · 10 Dec 19:30';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1727,7 +1727,7 @@ function startNav(name,pts,speeds,orient,W,sim){if(!navPaid()&&!tripFree(TRIP)&&
   pts=pts.slice();speeds=(speeds||[]).slice();W=W?{l:W.l.slice(),r:W.r.slice()}:null;
   if(orient&&me&&map.distance(me,pts[pts.length-1])<map.distance(me,pts[0])){pts.reverse();speeds.reverse();if(W)W={l:W.r.reverse(),r:W.l.reverse()}}
   const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+map.distance(pts[i-1],pts[i]));
-  NAV={name,pts,speeds,cum,W,idx:0,last:null,cog:null,sog:null,target:null,man:maneuvers(pts,cum,speeds),warned:{}};
+  NAV={name,pts,speeds,cum,W,inPass:null,outR:false,steerWarn:false,idx:0,last:null,cog:null,sog:null,target:null,man:maneuvers(pts,cum,speeds),warned:{}};
   closeModal();hideBanner();document.body.classList.add('navmode');$('navp').hidden=false;$('navBanner').hidden=false;$('navName').textContent=name;
   document.documentElement.style.setProperty('--navh',$('navp').offsetHeight+'px');
   if(!sim)startGPS();follow=true;$('locBtn').classList.add('on');
@@ -1752,14 +1752,19 @@ $('navStop').onclick=stopNav;
 // ---- Staying inside the drawn width: route corridor and pass channels ----
 function navWidthAt(N,d){if(!N.W)return null;let k=0;while(k<N.pts.length-2&&N.cum[k+1]<d)k++;const f=Math.max(0,Math.min(1,(d-N.cum[k])/((N.cum[k+1]-N.cum[k])||1)));return{l:N.W.l[k]+(N.W.l[k+1]-N.W.l[k])*f,r:N.W.r[k]+(N.W.r[k+1]-N.W.r[k])*f}}
 function inPoly(P,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a[0]>P[0])!==(b[0]>P[0]))&&(P[1]<(b[1]-a[1])*(P[0]-a[0])/(b[0]-a[0])+a[1]))c=!c}return c}
-function passHere(P){for(const p of D.passages){if(p.points.length<2||!p.points.some(q=>map.distance(P,q)<400))continue;const ch=channel(p),poly=ch.Lf.concat(ch.Rt.slice().reverse());if(inPoly(P,poly))return{p,inside:true};
-    const lat0=P[0],X=toXY(P,lat0);let best=Infinity,bt=0;for(let i=0;i<p.points.length-1;i++){const A=toXY(p.points[i],lat0),B=toXY(p.points[i+1],lat0),dx=B[0]-A[0],dy=B[1]-A[1],L2=dx*dx+dy*dy||1,t=((X[0]-A[0])*dx+(X[1]-A[1])*dy)/L2,tc=Math.max(0,Math.min(1,t)),d=Math.hypot(X[0]-(A[0]+tc*dx),X[1]-(A[1]+tc*dy));if(d<best){best=d;bt=(i===0&&t<0)||(i===p.points.length-2&&t>1)?-1:1}}
-    if(bt>0&&best<pw(p,0)*1.5+25)return{p,inside:false,d:best}}return null}
+function passHere(P,N){const lat0=P[0],X=toXY(P,lat0);
+  for(const p of D.passages){if(p.points.length<2||!p.points.some(q=>map.distance(P,q)<500))continue;const ch=channel(p),poly=ch.Lf.concat(ch.Rt.slice().reverse()),inside=inPoly(P,poly);
+    if(inside){N.inPass=p.id;return{p,inside:true}}
+    if(N.inPass!==p.id)continue; // never entered this pass: a route that only goes near it is fine
+    let best=Infinity,beyond=false;for(let i=0;i<p.points.length-1;i++){const A=toXY(p.points[i],lat0),B=toXY(p.points[i+1],lat0),dx=B[0]-A[0],dy=B[1]-A[1],L2=dx*dx+dy*dy||1,t=((X[0]-A[0])*dx+(X[1]-A[1])*dy)/L2,tc=Math.max(0,Math.min(1,t)),d=Math.hypot(X[0]-(A[0]+tc*dx),X[1]-(A[1]+tc*dy));if(d<best){best=d;beyond=(i===0&&t<0)||(i===p.points.length-2&&t>1)}}
+    if(beyond||best>pw(p,0)*2+60){N.inPass=null;continue} // left by one end (normal) or far away
+    return{p,inside:false,d:best}}
+  return null}
 function corridorCheck(N,best,along){const out={};
-  if(N.W){const w=navWidthAt(N,along),lim=best.side>0?w.l:w.r;out.route={out:best.d>lim,lim,w:w.l+w.r};
+  if(N.W){const w=navWidthAt(N,along),lim=best.side>0?w.l:w.r;N.outR=N.outR?best.d>lim-2:best.d>lim+2;out.route={out:N.outR,lim,w:w.l+w.r};
     let mn=null;for(let d=20;d<=250;d+=10){const a=along+d;if(a>N.cum[N.cum.length-1])break;const x=navWidthAt(N,a),tw=x.l+x.r;if(!mn||tw<mn.w)mn={w:tw,d}}
     if(mn&&mn.w<out.route.w*.65)out.narrow=mn}
-  const ph=passHere(N.pos||[0,0]);if(ph)out.pass=ph;return out}
+  const ph=passHere(N.pos||[0,0],N);if(ph)out.pass=ph;return out}
 function corridorShow(N,c){const B=$('navBanner'),bad=(c.route&&c.route.out)||(c.pass&&!c.pass.inside);document.body.classList.toggle('outcor',!!bad);
   const key=bad?(c.pass&&!c.pass.inside?'p'+c.pass.p.id:'route'):null;if(bad&&!N.warned[key]){N.warned[key]=1;if(navigator.vibrate)navigator.vibrate([400,150,400])}if(!bad)N.warned={...N.warned,route:0,...(c.pass?{['p'+c.pass.p.id]:0}:{})};
   if(c.pass&&!c.pass.inside){B.classList.add('off');$('nbDist').textContent=Math.round(c.pass.d)+' m';$('nbInstr').textContent='Outside '+c.pass.p.name+' channel!'}
@@ -1789,7 +1794,7 @@ function navUpdate(pos){
   // steering vs course over ground
   const B=$('navBanner'),I=$('turnIcon');B.classList.remove('warn','off','done');
   let steer='';const offLim=25;
-  if(N.cog!=null){const diff=((cts-N.cog+540)%360)-180;steer=Math.abs(diff)<10?'On course ✓':`Steer ${Math.round(Math.abs(diff))}° ${diff<0?'left':'right'} (${deg3(cts)})`;if(Math.abs(diff)>=10)B.classList.add('warn')}
+  if(N.cog!=null){const diff=((cts-N.cog+540)%360)-180,ad=Math.abs(diff);N.steerWarn=N.steerWarn?ad>8:ad>=15;steer=!N.steerWarn?'On course ✓':`Steer ${Math.round(ad)}° ${diff<0?'left':'right'} (${deg3(cts)})`;if(N.steerWarn)B.classList.add('warn')}
   else steer='Steer '+deg3(cts);
   // next maneuver, car-GPS style
   const nx=N.man.find(m=>m.at>along+5);let dist='–',instr='',ang=0;
@@ -1947,10 +1952,10 @@ function simLoop(ts){
   const x=+$('simX').value||1,total=N.cum[N.cum.length-1];
   const here=routeAt(N,S.dist),sp=N.speeds[here.k]||'plane',kn=sp==='idle'?3:sp==='slow'?6:S.kn;
   S.dist=Math.min(total,S.dist+kn/1.94384*dt*x);
-  const cur=routeAt(N,S.dist),ahead=routeAt(N,Math.min(total,S.dist+25)),h=brg(cur.p,ahead.p);
+  const cur=routeAt(N,S.dist),ahead=routeAt(N,Math.min(total,S.dist+60)),h=brg(cur.p,ahead.p);
   // gentle sideways drift so you can see the corrections
-  S.phase+=dt*x*.12;const off=S.off+Math.sin(S.phase)*3,hr=(h+90)*Math.PI/180;
-  const p=[cur.p[0]+off*Math.cos(hr)/110540,cur.p[1]+off*Math.sin(hr)/(111320*Math.cos(cur.p[0]*Math.PI/180))],hd=(h+Math.cos(S.phase)*3+360)%360;
+  const off=S.off,hr=(h+90)*Math.PI/180;
+  const p=[cur.p[0]+off*Math.cos(hr)/110540,cur.p[1]+off*Math.sin(hr)/(111320*Math.cos(cur.p[0]*Math.PI/180))],hd=h;
   N.simP={p,h:hd};me=p;
   if(!meMk){meMk=L.circleMarker(me,{radius:8,color:'#fff',weight:3,fillColor:'#0288d1',fillOpacity:1}).addTo(map)}else meMk.setLatLng(me);
   if(ts-S.lastNav>250){S.lastNav=ts;passCheck(p);navUpdate({coords:{latitude:p[0],longitude:p[1],speed:kn/1.94384,heading:hd}});$('gpsChip').textContent='SIM '+x+'×'}
