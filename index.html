@@ -252,6 +252,7 @@ h1,h2,.top h1,.modal h2,#card h2{font-family:var(--serif);font-weight:400;letter
 .ba.big{min-height:112px;justify-content:flex-end;color:#fff}.ba.in{background:var(--turq)}.ba.out{background:var(--deep)}
 .ba.sm{flex-direction:row;align-items:center;justify-content:center;text-align:center;gap:10px;min-height:60px;padding:10px 14px;background:#fff;color:var(--deep);border:1.5px solid var(--line);box-shadow:none}.ba.sm i{font-size:22px}.ba.sm b{font-size:16px;font-family:inherit}.ba.sm small{display:none}
 .ba.sm.in{background:var(--turq);color:#fff;border-color:var(--turq)}.ba.sm.out{background:var(--deep);color:#fff;border-color:var(--deep)}.ba:active{transform:scale(.98)}
+.docth{float:right;width:84px;height:56px;object-fit:cover;border-radius:8px;margin:6px 0 4px 10px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.15)}.docscan{background:var(--turqbg);display:flex;flex-direction:column;gap:2px}.docscan small{color:var(--muted)}.docimg{width:100%;max-height:180px;object-fit:cover;border-radius:12px;margin-bottom:8px;cursor:zoom-in}input.filled{background:#eefaf8;border-color:var(--turq)}
 input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select:focus,textarea:focus{outline:2px solid var(--turq);outline-offset:0;border-color:var(--turq)}
 </style>
 </head>
@@ -2259,7 +2260,7 @@ async function pdfLoad(f){if(!window.pdfjsLib)await new Promise((res,rej)=>{cons
   return {img:cv.toDataURL('image/jpeg',.75),text:text.trim(),pdf:pdfUrl,name:f.name,pages:pdf.numPages}}
 async function ocrRead(img,cb){cb('Loading the reader…');
   if(!window.Tesseract)await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
-  const r=await Tesseract.recognize(img,'eng',{logger:m=>{if(m.status==='recognizing text')cb('Reading the invoice… '+Math.round(m.progress*100)+'%')}});return r.data.text||''}
+  const r=await Tesseract.recognize(img,'eng',{logger:m=>{if(m.status==='recognizing text')cb('Reading… '+Math.round(m.progress*100)+'%')}});return r.data.text||''}
 function ocrFix(t){return t.replace(/\b[Q0]il\b/g,'Oil').replace(/\b[Q0]IL\b/g,'OIL').replace(/\bRs\s?[,.]/gi,'Rs ').replace(/[“”]/g,'"').replace(/—/g,'-')}
 function invLine(l){let s=l.replace(/\b(non[- ]?taxable|taxable|exempt|zero[- ]rated|vat|tva)\b\s*-?\s*(\d+(\.\d+)?\s*%)?/gi,' ').replace(/\s\d+(\.\d+)?\s*%/g,' ').replace(/\s[-–]\s/g,' ').replace(/(\d),(?=\d{3}(?:\.\d{1,2})?\b)/g,'$1').replace(/\b(rs|mur)\.?\s*/gi,' ').replace(/[|_]/g,' ').replace(/\s{2,}/g,' ').trim();
   const m=s.match(/^(.*?[a-z]{2}.*?)((?:\s+[x×@*]?\s*-?\d+(?:\.\d{1,2})?)+)\s*$/i);if(!m)return null;
@@ -2416,9 +2417,9 @@ function dashHtml(){const o=D.owner,C=D.contacts;
     const pct=d==null?0:Math.max(0,Math.min(100,Math.round(d/365*100)));
     const has=c.ref||c.name||c.expiry;
     return `<div class="adminfo"><button class="adhead" data-svc="ct:${k}"><span class="ti" style="background:#0e4a5a"><svg viewBox="0 0 24 24">${CT[k].ic}</svg></span><span style="flex:1"><b>${k==='ta'?'MTA licence':'Insurance'}</b><small>${esc(c.name||(k==='ta'?'Mauritius Tourism Authority':'Add your insurer'))}</small></span><em class="${st[0]}">${st[1]}</em></button>
-    ${has?`<div class="arows">${k==='ta'?rs('Licence no.',c.ref)+rs('Category',c.cat):rs('Policy no.',c.ref)+rs('Cover',c.cover)+rs('Insured value',c.value?'Rs '+(+c.value).toLocaleString('en-GB'):'')+rs('Yearly premium',c.premium?'Rs '+(+c.premium).toLocaleString('en-GB'):'')}${rs('Expiry',c.expiry?new Date(c.expiry).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+(d!=null&&d>=0?' · '+d+' days left':''):'')}${rs('Contact',[c.person,c.phone].filter(x=>x).join(' · '))}</div>
+    ${c.doc?`<img class="docth" src="${c.doc}" alt="" data-svc="ct:${k}">`:''}${has?`<div class="arows">${k==='ta'?rs('Licence no.',c.ref)+rs('Category',c.cat):rs('Policy no.',c.ref)+rs('Cover',c.cover)+rs('Insured value',c.value?'Rs '+(+c.value).toLocaleString('en-GB'):'')+rs('Yearly premium',c.premium?'Rs '+(+c.premium).toLocaleString('en-GB'):'')}${rs('Expiry',c.expiry?new Date(c.expiry).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+(d!=null&&d>=0?' · '+d+' days left':''):'')}${rs('Contact',[c.person,c.phone].filter(x=>x).join(' · '))}</div>
     ${c.expiry?`<div class="abar"><i class="${st[0]}" style="width:${pct}%"></i></div>`:''}`:`<p class="note" style="margin:6px 0 0">${k==='ta'?'Add your licence number and expiry date to get a reminder before it runs out.':'Add your policy and its expiry date to get a reminder before renewal.'}</p>`}
-    <div class="bmacts" style="margin-top:8px"><button data-svc="ct:${k}"><span>✏️</span>${has?'Edit':'Add'}</button><button data-admren="${k}"><span>🔁</span>${k==='ta'?'Renewal help':'Renew'}</button>${c.phone?`<a class="btn alt" href="tel:${esc(c.phone)}" style="text-decoration:none;display:flex;align-items:center;justify-content:center;gap:6px">📞 Call</a>`:''}</div></div>`}).join('');
+    <div class="bmacts" style="margin-top:8px">${c.doc?'':`<button data-svc="ct:${k}"><span>📷</span>Scan</button>`}<button data-svc="ct:${k}"><span>✏️</span>${has?'Edit':'Add'}</button><button data-admren="${k}"><span>🔁</span>${k==='ta'?'Renewal help':'Renew'}</button>${c.phone?`<a class="btn alt" href="tel:${esc(c.phone)}" style="text-decoration:none;display:flex;align-items:center;justify-content:center;gap:6px">📞 Call</a>`:''}</div></div>`}).join('');
   const admin=`<div class="dcard"><div class="dsec">Admin</div>${adm}</div>`;
   const bm=C.bm||{},dl=C.dealer||{};
   const dflag=dl.nextDate?(()=>{const d=daysTo(dl.nextDate);return d<0?'<em class="bad">Service overdue</em>':d<=30?`<em class="warn">Service in ${d} d</em>`:`<em class="ok">Service ${new Date(dl.nextDate).toLocaleDateString('en-GB')}</em>`})():'';
@@ -2475,8 +2476,36 @@ function boatEdit(b){const o=D.owner;let E=(o.engines&&o.engines.length?o.engine
     const engines=E.filter(x=>x.brand||x.hp||x.ref);Object.assign(o,{boat:g('bName'),brand,modelName,model,draft:g('bDraft'),year:g('bYear'),reg:g('bReg'),len:g('bLen'),engines,engine:engTxt(engines),hours:g('bHrs'),diveCenter:g('bDive')});
     if(engines.length&&D.eng)D.eng.n=engines.length;save();svcRender('menu');flash('Boat saved')}};
   draw()}
+// Read an MTA licence or insurance certificate (photo or PDF): licence/policy number, dates, insurer, cover, value, premium, boat
+const INSURERS=['Swan','MUA','Mauritius Union','Eagle','SICOM','Phoenix','La Prudence','Jubilee','Ascencia','Bramer','Hannover','Allianz','AXA','Lloyd','Pantaenius','Navigators','Island Insurance','State Insurance','Albatross'];
+function docDates(t){const M={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12,janv:1,fév:2,fev:2,mars:3,avr:4,mai:5,juin:6,juil:7,août:8,aout:8,sept:9,déc:12},out=[],iso=(y,m,d)=>{y=+y<100?2000+ +y:+y;if(m<1||m>12||d<1||d>31||y<2000||y>2100)return null;return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`};
+  let m;const R1=/(?<![\d\/.-])(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d{2}|\d{2})(?![\d\/.-])/g;while((m=R1.exec(t))){const v=iso(m[3],+m[2],+m[1]);if(v)out.push({v,i:m.index})}
+  const R2=/(\d{1,2})(?:st|nd|rd|th)?\s+([a-zéû]{3,9})\.?\s+(20\d{2})/gi;while((m=R2.exec(t))){const mo=M[m[2].toLowerCase()]||M[m[2].toLowerCase().slice(0,3)];if(mo){const v=iso(m[3],mo,+m[1]);if(v)out.push({v,i:m.index})}}
+  const R3=/(20\d{2})-(\d{2})-(\d{2})/g;while((m=R3.exec(t))){const v=iso(m[1],+m[2],+m[3]);if(v)out.push({v,i:m.index})}
+  return out.sort((a,b)=>a.i-b.i)}
+function docParse(k,t){t=t.replace(/[|]/g,' ');const L=t.split('\n').map(x=>x.trim()).filter(x=>x),r={},num=x=>+String(x).replace(/[^\d.]/g,'')||0;
+  const lineDate=(re,last)=>{for(let i=0;i<L.length;i++)if(re.test(L[i])){let d=docDates(L[i]);if(!d.length)d=docDates(L[i+1]||'');if(d.length)return d[last?d.length-1:0].v}return null};
+  r.expiry=lineDate(/expir|valid (until|till|up to)|\bto\b|until|end date|échéance|date of expiry|valable jusqu|period|\bau\b/i,true);
+  r.start=lineDate(/from|effective|commenc|issue|start|delivered|date of issue|\bdu\b|period/i,false);if(r.start&&r.start===r.expiry)r.start=null;
+  const all=docDates(t).map(x=>x.v).sort();if(!r.expiry&&all.length>1)r.expiry=all[all.length-1];
+  const refOf=re=>{for(const m of t.matchAll(re)){const v=m[1].trim();if(/\d/.test(v))return v.replace(/[.\-\/]+$/,'')}return null};
+  if(k==='ins'){r.ref=refOf(/(?:policy|police)[ \t]*(?:no\.?|number|n[o°º]\.?|#|num[eé]ro)?[ \t]*[:#]?[ \t]*([A-Z0-9]{1,6}[ \-\/]?[A-Z0-9\/\-.]{2,22})/gi)||refOf(/(?:certificate|cert\.?)[ \t]*(?:no\.?|number|n[o°º]\.?|#)[ \t]*[:#]?[ \t]*([A-Z0-9]{1,6}[ \-\/]?[A-Z0-9\/\-.]{2,22})/gi);
+    const ins=INSURERS.find(n=>new RegExp('\\b'+n.replace(/ /g,'\\s+')+'\\b','i').test(t));if(ins){const ln=L.find(l=>new RegExp(ins,'i').test(l)&&/insur|assur|ltd|limited|co\b|company/i.test(l));r.name=ln&&ln.length<60?ln.replace(/\s{2,}.*/,''):ins+(ins.length<8?' Insurance':'')}
+    const cv=t.match(/comprehensive|third[- ]party(?:,? fire and theft)?|all risks|tous risques|tiers/i);if(cv)r.cover=cv[0].replace(/^./,c=>c.toUpperCase());
+    const sv=t.match(/(?:sum insured|insured value|value insured|agreed value|hull value|valeur assur[ée]e|capital assur[ée])\s*[:\-]?\s*(?:rs\.?|mur)?\s*([\d][\d,. ]{2,})/i);if(sv)r.value=Math.round(num(sv[1].replace(/\s/g,'')));
+    const pr=t.match(/(?:total premium|annual premium|premium|prime)\s*(?:payable|due|ttc)?\s*[:\-]?\s*(?:rs\.?|mur)?\s*([\d][\d,. ]{1,})/i);if(pr)r.premium=Math.round(num(pr[1].replace(/\s/g,'')))}
+  else{r.ref=refOf(/(?:licen[cs]e|permit|certificate)[ \t]*(?:no\.?|number|n[o°º]\.?|#)?[ \t]*[:#]?[ \t]*([A-Z0-9]{1,6}[ \-\/]?[A-Z0-9\/\-.]{2,22})/gi);
+    const ct=t.match(/(?:category|class|type of licen[cs]e|licen[cs]e type)\s*[:\-]?\s*([A-Za-z][A-Za-z ,()\/-]{3,40})/i)||t.match(/pleasure craft[^\n]{0,25}|commercial[^\n]{0,25}|charter[^\n]{0,20}/i);if(ct)r.cat=(ct[1]||ct[0]).trim().replace(/\s{2,}.*/,'');
+    if(/tourism authority/i.test(t))r.name='Tourism Authority'}
+  const vn=t.match(/(?:vessel|boat|craft|name of (?:vessel|boat|craft)|nom du bateau)\s*(?:name)?\s*[:\-]\s*([A-Za-z0-9][^\n]{1,30})/i);if(vn)r.boat=vn[1].trim().replace(/\s{2,}.*/,'');
+  const rg=t.match(/(?:reg(?:istration)?\.?\s*(?:no\.?|number|n[o°º])?|immatriculation)\s*[:\-]?\s*([A-Z]{1,4}[\s\-]?\d[A-Z0-9\-\/]{1,12})/i);if(rg&&!(r.ref&&rg[1]===r.ref))r.reg=rg[1].trim();
+  return r}
 function contactEdit(b,k){const t=CT[k],c=D.contacts[k]||{};
   b.innerHTML=`<button class="btn alt" type="button" data-back-svc style="align-self:flex-start">‹ My boat</button><h3 style="margin:0;font-size:22px;color:${t.c}">${t.t}</h3><p class="note" style="margin:0">${t.sub}</p>
+  ${['ta','ins'].includes(k)?`<div class="dcard docscan">${c.doc?`<img src="${c.doc}" class="docimg" id="docView" alt="${k==='ta'?'MTA licence':'Insurance certificate'}">`:''}
+    <b>${c.doc?'Scan a new card':(k==='ta'?'📷 Scan your MTA licence':'📷 Scan your insurance certificate')}</b><small>Take a photo of the card or upload the document (photo or PDF). The app reads it and fills in the details below.</small>
+    <div class="ba2" style="margin-top:8px"><label class="btn" style="display:grid;place-items:center">📷 Take a photo<input type="file" accept="image/*" capture="environment" id="docCam" hidden></label><label class="btn alt" style="display:grid;place-items:center">📎 Upload<input type="file" accept="image/*,application/pdf,.pdf" id="docF" hidden></label></div>
+    <p class="note" id="docMsg" style="margin:6px 0 0"></p></div>`:''}
   <form id="ctForm" style="display:flex;flex-direction:column;gap:10px">
     ${PROVIDERS[k]?`<label class="f">Choose your ${t.t.toLowerCase()}</label><div class="plist">${PROVIDERS[k].map(([n,ph,br])=>`<button type="button" class="pick ${c.name===n?'on':''}" data-n="${esc(n)}" data-ph="${esc(ph||'')}"><b>${esc(n)}</b>${br?`<small>${esc(br)}</small>`:''}</button>`).join('')}<button type="button" class="pick ${c.name&&!PROVIDERS[k].some(p=>p[0]===c.name)?'on':''}" data-n=""><b>Other</b><small>Type the name</small></button></div>`:''}
     <div id="cNameRow" ${PROVIDERS[k]&&!(c.name&&!PROVIDERS[k].some(p=>p[0]===c.name))?'hidden':''}>${field('cName',k==='ta'?'Office or officer':k==='ins'?'Insurance company':'Company name','text',c.name)}</div><div class="grid2">${field('cPerson','Contact person','text',c.person)}${field('cPhone','Phone / WhatsApp','tel',c.phone,'e.g. 5 712 3456')}</div>
@@ -2485,7 +2514,18 @@ function contactEdit(b,k){const t=CT[k],c=D.contacts[k]||{};
     ${k==='bm'?`<label class="mgchk"><input type="checkbox" id="cMg"${D.owner.carerManages?' checked':''}><span>🤝 <b>My boat carer manages my other providers</b><small>Your boat carer can choose your engine dealer, boat service and electrician, send them requests and follow them for you. You see everything and get notified.</small></span></label>`:''}
     <button class="btn" type="submit" style="min-height:50px">Save</button>${c.name||c.phone?'<button class="btn danger" type="button" id="ctDel">Remove</button>':''}</form>`;
   b.querySelectorAll('.pick').forEach(x=>x.onclick=()=>{b.querySelectorAll('.pick').forEach(y=>y.classList.toggle('on',y===x));$('cNameRow').hidden=!!x.dataset.n;$('cName').value=x.dataset.n;if(!x.dataset.n)$('cName').focus();if(x.dataset.ph&&!$('cPhone').value)$('cPhone').value=x.dataset.ph});
-  $('ctForm').onsubmit=e=>{e.preventDefault();if(PROVIDERS[k]&&!$('cName').value.trim()){flash('Choose a '+t.t.toLowerCase()+' or type a name');return}const g=id=>$(id).value.trim(),n={name:g('cName'),person:g('cPerson'),phone:g('cPhone'),note:g('cNote')};t.fields.forEach(([f])=>n[f]=g('cf_'+f));D.contacts[k]=n;if(k==='bm'&&$('cMg'))D.owner.carerManages=$('cMg').checked;save();svcRender('menu');flash(t.t+' saved')};
+  if($('docView'))$('docView').onclick=()=>modal(`<img src="${c.doc}" style="width:100%;border-radius:10px"><div class="btns"><button class="btn alt" data-a="close">Close</button></div>`);
+  const docGo=async f=>{if(!f)return;const msg=t=>{$('docMsg').textContent=t};let img='',text='';
+    try{if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){msg('Opening the PDF…');const P=await pdfLoad(f);img=P.img;text=P.text}else{img=await fndImg(f);if(!img)return msg('Could not read this picture')}
+      if(!text||text.length<40)text=await ocrRead(img,msg)}catch(x){return msg('Could not read it (the reader needs internet the first time). You can type the details below.')}
+    const r=docParse(k,text),got=[],set=(id,v,l)=>{if(v&&$(id)){$(id).value=v;$(id).classList.add('filled');got.push(l)}};
+    pendDoc=img;set('cf_ref',r.ref,k==='ta'?'licence no.':'policy no.');set('cf_expiry',r.expiry,'expiry');set('cf_cat',r.cat,'category');set('cf_cover',r.cover,'cover');set('cf_value',r.value,'value');set('cf_premium',r.premium,'premium');
+    if(r.name){const pk=[...b.querySelectorAll('.pick')].find(x=>x.dataset.n&&new RegExp(x.dataset.n.split(/\s/)[0],'i').test(r.name));if(pk)pk.click();else if(!$('cName').value){$('cNameRow').hidden=false;$('cName').value=r.name}got.push(k==='ta'?'office':'insurer')}
+    const nt=[r.start&&('From '+new Date(r.start).toLocaleDateString('en-GB')),r.boat&&('Boat: '+r.boat),r.reg&&('Reg. '+r.reg)].filter(x=>x).join(' · ');if(nt&&!$('cNote').value){$('cNote').value=nt}
+    if(r.reg&&!D.owner.reg){D.owner.reg=r.reg;got.push('boat registration')}
+    msg(got.length?'✓ Read: '+got.join(', ')+'. Check and tap Save.':'Could not find the details on this document. The picture is kept: type the details below.')};
+  let pendDoc=null;['docCam','docF'].forEach(id=>{if($(id))$(id).onchange=ev=>docGo(ev.target.files[0])});
+  $('ctForm').onsubmit=e=>{e.preventDefault();if(PROVIDERS[k]&&!$('cName').value.trim()){flash('Choose a '+t.t.toLowerCase()+' or type a name');return}const g=id=>$(id).value.trim(),n={name:g('cName'),person:g('cPerson'),phone:g('cPhone'),note:g('cNote')};t.fields.forEach(([f])=>n[f]=g('cf_'+f));n.doc=pendDoc||c.doc||'';if(!n.doc)delete n.doc;D.contacts[k]=n;if(k==='bm'&&$('cMg'))D.owner.carerManages=$('cMg').checked;save();svcRender('menu');flash(t.t+' saved')};
   if($('ctDel'))$('ctDel').onclick=()=>{delete D.contacts[k];if(k==='bm')D.owner.carerManages=false;save();svcRender('menu')}}
 function sentScreen(b,to,phone,msg){
   b.innerHTML=`<div class="sentok"><div class="big">✓</div><h3>Request sent to ${esc(to)}</h3><p>It is now in their <b>Professional</b> dashboard. They reply within 3 days. You can follow it in "My requests".</p></div>
