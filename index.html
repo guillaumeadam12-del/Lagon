@@ -255,7 +255,7 @@ h1,h2,.top h1,.modal h2,#card h2{font-family:var(--serif);font-weight:400;letter
 .docth{float:right;width:84px;height:56px;object-fit:cover;border-radius:8px;margin:6px 0 4px 10px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.15)}.docscan{background:var(--turqbg);display:flex;flex-direction:column;gap:2px}.docscan small{color:var(--muted)}.docimg{width:100%;max-height:180px;object-fit:cover;border-radius:12px;margin-bottom:8px;cursor:zoom-in}input.filled{background:#eefaf8;border-color:var(--turq)}
 .licpop{background:var(--coralbg);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:2px;margin:6px 0}.licpop b{font-size:22px;color:#b3492e;font-family:var(--serif);font-weight:400}.licpop.bad{background:#fde2e0}.licpop span{font-weight:600}.licpop small{color:var(--muted)}
 .why{display:flex;flex-direction:column;gap:6px;margin-top:6px;font-size:13.5px;line-height:1.4}.whyv{font-size:14.5px;background:#f6f1e7;border-radius:8px;padding:6px 8px}
-#wbrush{position:fixed;inset:0;z-index:650;touch-action:none;cursor:crosshair}#wbrush svg{pointer-events:none}
+#wbrush{position:fixed;inset:0;z-index:650;pointer-events:none}#map.brushing{cursor:crosshair}
 input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select:focus,textarea:focus{outline:2px solid var(--turq);outline-offset:0;border-color:var(--turq)}
 </style>
 </head>
@@ -892,7 +892,7 @@ function drawMap(){
   }
   if(NAV){L.polyline(NAV.pts,{color:'#fff',weight:18,opacity:.95,interactive:false}).addTo(layer);L.polyline(NAV.pts,{color:'#7b2cbf',weight:11,interactive:false}).addTo(layer);
     NAV.l2={done:L.polyline([],{color:'#9aa9ad',weight:11,opacity:.9,interactive:false}).addTo(layer),aim:L.polyline([],{color:'#ffd08a',weight:3,dashArray:'4 6',interactive:false}).addTo(layer)}}
-  if(editing)drawHandles();
+  if(editing&&!wBrush)drawHandles();
   D.spots.forEach(s=>{
     const col=(TYPES[s.type]||TYPES.other)[1];
     tap(L.circleMarker([s.lat,s.lng],{radius:10,color:'#fff',weight:3,fillColor:col,fillOpacity:1}).addTo(layer).bindTooltip(esc(s.name),{className:'lbl',permanent:map.getZoom()>=15,direction:'right',offset:[10,0]}),()=>openSpot(s.id));
@@ -1076,6 +1076,7 @@ let DRL=null;
 function drawDrawing(){if(!DRL)DRL=L.layerGroup().addTo(map);DRL.clearLayers();
   if(drawing&&drawing.points.length){(drawing.kind==='zone'&&drawing.points.length>2?L.polygon:L.polyline)(drawing.points,{color:'#e07a5f',weight:4,dashArray:'4 6',fillOpacity:.2,interactive:false}).addTo(DRL);drawing.points.forEach(pt=>L.circleMarker(pt,{radius:5,color:'#fff',weight:2,fillColor:'#e07a5f',fillOpacity:1,interactive:false}).addTo(DRL))}}
 function mapClick(e){
+  if(wBrush)return;
   if(divePick){divePick.c=[e.latlng.lat,e.latlng.lng];hideBanner();diveDraw();diveForm();return}
   if(ancPick){const r=ancPick;ancPick=false;hideBanner();ancDrop([e.latlng.lat,e.latlng.lng],r);return}
   if(pickExit&&!pickExit.pt){exitChoose(pickExit.vid,[e.latlng.lat,e.latlng.lng]);return}
@@ -1147,15 +1148,19 @@ function startEdit(kind,id){
 // ---- Draw the channel width with a finger: each stroke across the passage sets the left and right width at that spot ----
 let wBrush=null;
 function wBrushOn(){if(!editing||!['passage','variant'].includes(editing.kind))return;if(map.getZoom()<15)map.setZoom(16);
+  // one finger (or the mouse) draws; two fingers pan and zoom the map as usual; the mouse wheel zooms
   const ov=document.createElement('div');ov.id='wbrush';ov.innerHTML='<svg width="100%" height="100%"><line id="wbl" stroke="#ffd84d" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 8"/><circle id="wbc0" r="7" fill="#ffd84d"/><circle id="wbc1" r="7" fill="#ffd84d"/></svg>';document.body.appendChild(ov);
-  wBrush={undo:[],a:null,ov};const ln=ov.querySelector('#wbl'),c0=ov.querySelector('#wbc0'),c1=ov.querySelector('#wbc1'),xy=e=>[e.clientX,e.clientY];
-  const show=(a,b)=>{[['x1',a[0]],['y1',a[1]],['x2',b[0]],['y2',b[1]]].forEach(([k,v])=>ln.setAttribute(k,v));c0.setAttribute('cx',a[0]);c0.setAttribute('cy',a[1]);c1.setAttribute('cx',b[0]);c1.setAttribute('cy',b[1])};
-  ov.addEventListener('pointerdown',e=>{e.preventDefault();ov.setPointerCapture(e.pointerId);wBrush.a=xy(e);show(wBrush.a,wBrush.a)});
-  ov.addEventListener('pointermove',e=>{if(wBrush&&wBrush.a)show(wBrush.a,xy(e))});
-  const up=e=>{if(!wBrush||!wBrush.a)return;const a=wBrush.a,b=xy(e);wBrush.a=null;show([-99,-99],[-99,-99]);if(Math.hypot(a[0]-b[0],a[1]-b[1])<12)return;
-    const r=map.getContainer().getBoundingClientRect(),ll=q=>map.containerPointToLatLng([q[0]-r.left,q[1]-r.top]);wApply(ll(a),ll(b))};
-  ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',()=>{if(wBrush)wBrush.a=null})}
-function wBrushOff(){if(wBrush){wBrush.ov.remove();wBrush=null}}
+  const el=map.getContainer(),ln=ov.querySelector('#wbl'),c0=ov.querySelector('#wbc0'),c1=ov.querySelector('#wbc1'),xy=e=>[e.clientX,e.clientY],P=new Map();
+  const show=(a,b)=>{[['x1',a[0]],['y1',a[1]],['x2',b[0]],['y2',b[1]]].forEach(([k,v])=>ln.setAttribute(k,v));c0.setAttribute('cx',a[0]);c0.setAttribute('cy',a[1]);c1.setAttribute('cx',b[0]);c1.setAttribute('cy',b[1])},hide=()=>show([-99,-99],[-99,-99]);
+  const down=e=>{if(e.target.closest('.leaflet-control,.leaflet-popup'))return;P.set(e.pointerId,1);if(P.size>1||(e.pointerType==='mouse'&&e.button!==0)){wBrush.a=null;hide();return}wBrush.a=xy(e);show(wBrush.a,wBrush.a)};
+  const move=e=>{if(wBrush&&wBrush.a&&P.size===1)show(wBrush.a,xy(e))};
+  const up=e=>{const had=P.has(e.pointerId);P.delete(e.pointerId);if(!wBrush||!wBrush.a||!had)return;const a=wBrush.a,b=xy(e);wBrush.a=null;hide();if(Math.hypot(a[0]-b[0],a[1]-b[1])<12)return;
+    wBrush.skipClick=Date.now();const r=el.getBoundingClientRect(),ll=q=>map.containerPointToLatLng([q[0]-r.left,q[1]-r.top]);wApply(ll(a),ll(b))};
+  const cancel=e=>{P.delete(e.pointerId);if(wBrush){wBrush.a=null;hide()}};
+  el.addEventListener('pointerdown',down,true);window.addEventListener('pointermove',move,true);window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',cancel,true);
+  map.dragging.disable();el.classList.add('brushing');
+  wBrush={undo:[],a:null,ov,off:()=>{el.removeEventListener('pointerdown',down,true);window.removeEventListener('pointermove',move,true);window.removeEventListener('pointerup',up,true);window.removeEventListener('pointercancel',cancel,true);map.dragging.enable();el.classList.remove('brushing')}};drawMap()}
+function wBrushOff(){if(wBrush){wBrush.off();wBrush.ov.remove();wBrush=null;if(editing)drawMap()}}
 function wApply(A,B){const it=editItem(),P=it.points,lat0=P[0][0]*Math.PI/180,kx=111320*Math.cos(lat0),ky=110540,X=q=>[(q.lng!=null?q.lng:q[1])*kx,(q.lat!=null?q.lat:q[0])*ky];
   const a=X(A),b=X(B),xy=P.map(X);let hit=null;
   for(let i=0;i<xy.length-1&&!hit;i++){const p=xy[i],q=xy[i+1],r=[q[0]-p[0],q[1]-p[1]],s2=[b[0]-a[0],b[1]-a[1]],den=r[0]*s2[1]-r[1]*s2[0];if(Math.abs(den)<1e-9)continue;
@@ -1171,7 +1176,7 @@ function editBanner(){
   if(!editing)return;
   const msg=editing.kind==='variant'?'Drag dots to move the route · tap + to add a point · tap the line to mark where to slow down':editing.kind==='passage'?'Drag round dots to move the channel · drag each edge diamond to move that side · tap + to add a point · tap the channel to set its speed':'Drag points to move them · tap + to add a point';
   const it=editItem(),wctl=editing.kind==='passage'&&editing.sel!=null?`<button data-e="wm" aria-label="Narrower">−</button><span style="align-self:center">Width here ${pwTot(it,editing.sel)} m</span><button data-e="wp" aria-label="Wider">+</button>`:'';
-  if(wBrush){sticky(`<div>✋ <b>Draw the width with your finger</b>: draw a line across the ${editing.kind==='variant'?'route':'channel'}, from one side to the other. Each line sets the width at that spot. Draw as many as you need.${wBrush.last==='miss'?`<br><b>⚠ That line did not cross the ${editing.kind==='variant'?'route':'channel'}. Draw from one side to the other.</b>`:wBrush.last?`<br><b>✓ Width there: ${wBrush.last} m</b>`:''}</div><div class="bb"><button data-e="wundo"${wBrush.undo.length?'':' disabled'}>↶ Undo</button><button data-e="brush">Stop drawing</button><button data-e="done">Done</button></div>`);return}
+  if(wBrush){sticky(`<div>✋ <b>Draw the width with your finger</b>: draw a line across the ${editing.kind==='variant'?'route':'channel'}, from one side to the other. Each line sets the width at that spot. Draw as many as you need. Use two fingers to move and zoom the map.${wBrush.last==='miss'?`<br><b>⚠ That line did not cross the ${editing.kind==='variant'?'route':'channel'}. Draw from one side to the other.</b>`:wBrush.last?`<br><b>✓ Width there: ${wBrush.last} m</b>`:''}</div><div class="bb"><button data-e="wundo"${wBrush.undo.length?'':' disabled'}>↶ Undo</button><button data-e="brush">Stop drawing</button><button data-e="done">Done</button></div>`);return}
   const sm=editing.kind==='variant'?`<label class="smr">Curves <input type="range" min="0" max="100" step="5" data-smooth value="${Math.round((it.smooth||0)*100)}"><b>${it.smooth>0?Math.round(it.smooth*100)+'%':'Straight'}</b></label>`:'';
   sticky(`<div>${msg}</div>${sm}<div class="bb">${['passage','variant'].includes(editing.kind)?'<button data-e="brush">✋ Draw width</button>':''}${wctl}${editing.sel!=null?'<button data-e="del">Delete point</button>':''}<button data-e="done">Done</button></div>`);
 }
@@ -1215,7 +1220,7 @@ $('banner').addEventListener('click',e=>{
   ['widths','wl','wr'].forEach(k=>{if(it[k]&&it[k].length)it[k].splice(i,1)});
   editing.sel=null;save();drawMap();editBanner();
 });
-function chooseSpeed(i){
+function chooseSpeed(i){if(wBrush)return;
   const it=editItem(),cur=segSpeed(it,i);
   modal(`<h2>Speed for this section</h2><p class="note">Section ${i+1} of ${it.points.length-1}</p>
   <div class="seg2"><label><input type="radio" name="sc" value="one" checked> This section only</label><label><input type="radio" name="sc" value="rest"> From here to the end</label></div>
