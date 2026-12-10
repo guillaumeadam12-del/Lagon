@@ -864,6 +864,7 @@ function drawMap(){
       const ed=editing&&editing.kind==='variant'&&editing.id===v.id;
       if(v!==act&&!ed){tap(L.polyline(v.points,{color:'#fff',weight:3,opacity:.55,dashArray:'4 8'}).addTo(layer).bindTooltip(esc(r.name)+' · '+esc(v.label||'')+' ('+vMin(v)+'–'+vMax(v)+'%, not now)',{className:'lbl',sticky:true}),()=>previewRoute(r.id,v.id));return}
       const iss=routeIssues(v),blk=iss.some(x=>x.sev==='no');
+      if(hasW(v)){const ch=corridor(v);L.polygon(ch.Lf.concat(ch.Rt.slice().reverse()),{color:'#fff',weight:1.5,opacity:.9,fillColor:blk?COL.no:RCOL,fillOpacity:.22,interactive:false}).addTo(layer)}
       L.polyline(v.points,{color:'#fff',weight:9,opacity:.9,interactive:false}).addTo(layer);
       const blk2=iss.filter(x=>x.sev==='no');
       if(blk2.length&&!ed)[v.points[0],v.points[v.points.length-1]].forEach(q=>tapPop(L.marker(q,{icon:L.divIcon({className:'',html:'<div class="warnmk">!</div>',iconSize:[26,26],iconAnchor:[13,13]}),title:'Why?'}).addTo(layer),()=>popAt(q,r.name+': not possible now',[...new Set(blk2.map(x=>x.why||x.txt))],'#a61b1b')));
@@ -1120,24 +1121,32 @@ function finishDrawing(){
 // ---- Editing shapes ----
 // Route smoothing: Catmull-Rom curve through the route's own points, blended with the straight line by v.smooth (0 = straight, 1 = full curve).
 // The points you place are kept in v.ctrl; v.points holds the curve, so navigation, timings and checks all follow the curve.
-function splinePts(P,S,k){if(!k||P.length<3)return{pts:P.map(x=>x.slice()),sp:(S||[]).slice()};const out=[P[0].slice()],sp=[],cl=Math.cos(P[0][0]*Math.PI/180);
+function splinePts(P,S,k){if(!k||P.length<3)return{pts:P.map(x=>x.slice()),sp:(S||[]).slice(),src:P.map((x,i)=>[i,0])};const out=[P[0].slice()],sp=[],src=[[0,0]],cl=Math.cos(P[0][0]*Math.PI/180);
   for(let i=0;i<P.length-1;i++){const p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(P.length-1,i+2)];
     const dm=Math.hypot((p2[0]-p1[0])*111320,(p2[1]-p1[1])*111320*cl),n=Math.max(2,Math.min(16,Math.round(dm/20)));
     for(let j=1;j<=n;j++){const t=j/n,t2=t*t,t3=t2*t,c=d=>.5*((2*p1[d])+(-p0[d]+p2[d])*t+(2*p0[d]-5*p1[d]+4*p2[d]-p3[d])*t2+(-p0[d]+3*p1[d]-3*p2[d]+p3[d])*t3),l=d=>p1[d]+(p2[d]-p1[d])*t;
-      out.push(j===n?p2.slice():[0,1].map(d=>+(l(d)+(c(d)-l(d))*k).toFixed(6)));sp.push((S||[])[i]||'plane')}}
-  return{pts:out,sp}}
-function vBake(v){if(v.ctrl&&!(v.smooth>0)){v.points=v.ctrl;v.speeds=v.ctrlSpeeds||v.speeds;delete v.ctrl;delete v.ctrlSpeeds;return}
-  if(!(v.smooth>0))return;const C=v.ctrl||v.points,CS=v.ctrlSpeeds||v.speeds||[];const r=splinePts(C,CS,v.smooth);v.ctrl=C.map(x=>x.slice());v.ctrlSpeeds=CS.slice();v.points=r.pts;v.speeds=r.sp}
+      out.push(j===n?p2.slice():[0,1].map(d=>+(l(d)+(c(d)-l(d))*k).toFixed(6)));src.push(j===n?[i+1,0]:[i,t]);sp.push((S||[])[i]||'plane')}}
+  return{pts:out,sp,src}}
+// Route width (drawn with a finger like passages): set at some points, filled in between, so a route can be a corridor
+const hasW=v=>['wl','wr'].some(k=>(v[k]||[]).some(x=>x!=null&&x!==''));
+function wFill(a,n){const I=[];for(let i=0;i<n;i++)if(a&&a[i]!=null&&a[i]!=='')I.push(i);if(!I.length)return null;
+  return [...Array(n)].map((_,i)=>{if(a[i]!=null&&a[i]!=='')return +a[i];const lo=I.filter(x=>x<i).pop(),hi=I.find(x=>x>i);if(lo==null)return +a[hi];if(hi==null)return +a[lo];return +a[lo]+(a[hi]-a[lo])*(i-lo)/(hi-lo)})}
+function corridor(v){const n=v.points.length,l=wFill(v.wl,n)||wFill(v.wr,n),r=wFill(v.wr,n)||l;return channel({points:v.points,wl:l,wr:r})}
+function vBake(v){const unW=()=>{if(v.ctrlWl||v.ctrlWr){v.wl=v.ctrlWl;v.wr=v.ctrlWr}delete v.ctrlWl;delete v.ctrlWr};
+  if(v.ctrl&&!(v.smooth>0)){v.points=v.ctrl;v.speeds=v.ctrlSpeeds||v.speeds;delete v.ctrl;delete v.ctrlSpeeds;unW();return}
+  if(!(v.smooth>0))return;const C=v.ctrl||v.points,CS=v.ctrlSpeeds||v.speeds||[];const r=splinePts(C,CS,v.smooth);
+  const W={wl:v.ctrlWl||v.wl,wr:v.ctrlWr||v.wr};v.ctrl=C.map(x=>x.slice());v.ctrlSpeeds=CS.slice();v.points=r.pts;v.speeds=r.sp;
+  if(hasW(W)){v.ctrlWl=W.wl||null;v.ctrlWr=W.wr||null;['wl','wr'].forEach(k=>{const f=wFill(W[k],C.length);v[k]=f?r.src.map(([i,t])=>Math.round(f[i]+((f[Math.min(i+1,f.length-1)])-f[i])*t)):null})}}
 function editItem(){if(!editing)return null;if(editing.kind==='variant')return findVariant(editing.id).v;return(editing.kind==='passage'?D.passages:D.zones).find(x=>x.id===editing.id)}
 function startEdit(kind,id){
   closeModal();editing={kind,id,sel:null};const it=editItem();
-  if(kind==='variant'&&it.ctrl){it.points=it.ctrl;it.speeds=it.ctrlSpeeds||[];delete it.ctrl;delete it.ctrlSpeeds}
+  if(kind==='variant'&&it.ctrl){it.points=it.ctrl;it.speeds=it.ctrlSpeeds||[];delete it.ctrl;delete it.ctrlSpeeds;if(it.ctrlWl||it.ctrlWr){it.wl=it.ctrlWl;it.wr=it.ctrlWr}delete it.ctrlWl;delete it.ctrlWr}
   if(kind==='passage'||kind==='variant'){it.speeds=it.speeds||[];while(it.speeds.length<it.points.length-1)it.speeds.push('plane');it.speeds.length=it.points.length-1}
   $('sheet').classList.add('min');sizeSheet();map.fitBounds(it.points,{paddingTopLeft:[40,150],paddingBottomRight:[70,$('sheet').offsetHeight+40],maxZoom:18});$('addBtn').textContent='✓';drawMap();editBanner();
 }
 // ---- Draw the channel width with a finger: each stroke across the passage sets the left and right width at that spot ----
 let wBrush=null;
-function wBrushOn(){if(!editing||editing.kind!=='passage')return;if(map.getZoom()<15)map.setZoom(16);
+function wBrushOn(){if(!editing||!['passage','variant'].includes(editing.kind))return;if(map.getZoom()<15)map.setZoom(16);
   const ov=document.createElement('div');ov.id='wbrush';ov.innerHTML='<svg width="100%" height="100%"><line id="wbl" stroke="#ffd84d" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 8"/><circle id="wbc0" r="7" fill="#ffd84d"/><circle id="wbc1" r="7" fill="#ffd84d"/></svg>';document.body.appendChild(ov);
   wBrush={undo:[],a:null,ov};const ln=ov.querySelector('#wbl'),c0=ov.querySelector('#wbc0'),c1=ov.querySelector('#wbc1'),xy=e=>[e.clientX,e.clientY];
   const show=(a,b)=>{[['x1',a[0]],['y1',a[1]],['x2',b[0]],['y2',b[1]]].forEach(([k,v])=>ln.setAttribute(k,v));c0.setAttribute('cx',a[0]);c0.setAttribute('cy',a[1]);c1.setAttribute('cx',b[0]);c1.setAttribute('cy',b[1])};
@@ -1162,9 +1171,9 @@ function editBanner(){
   if(!editing)return;
   const msg=editing.kind==='variant'?'Drag dots to move the route · tap + to add a point · tap the line to mark where to slow down':editing.kind==='passage'?'Drag round dots to move the channel · drag each edge diamond to move that side · tap + to add a point · tap the channel to set its speed':'Drag points to move them · tap + to add a point';
   const it=editItem(),wctl=editing.kind==='passage'&&editing.sel!=null?`<button data-e="wm" aria-label="Narrower">−</button><span style="align-self:center">Width here ${pwTot(it,editing.sel)} m</span><button data-e="wp" aria-label="Wider">+</button>`:'';
-  if(editing.kind==='passage'&&wBrush){sticky(`<div>✋ <b>Draw the width with your finger</b>: draw a line across the channel, from one bank to the other. Each line sets the width at that spot. Draw as many as you need.${wBrush.last==='miss'?'<br><b>⚠ That line did not cross the channel. Draw from one bank to the other.</b>':wBrush.last?`<br><b>✓ Width there: ${wBrush.last} m</b>`:''}</div><div class="bb"><button data-e="wundo"${wBrush.undo.length?'':' disabled'}>↶ Undo</button><button data-e="brush">Stop drawing</button><button data-e="done">Done</button></div>`);return}
+  if(wBrush){sticky(`<div>✋ <b>Draw the width with your finger</b>: draw a line across the ${editing.kind==='variant'?'route':'channel'}, from one side to the other. Each line sets the width at that spot. Draw as many as you need.${wBrush.last==='miss'?`<br><b>⚠ That line did not cross the ${editing.kind==='variant'?'route':'channel'}. Draw from one side to the other.</b>`:wBrush.last?`<br><b>✓ Width there: ${wBrush.last} m</b>`:''}</div><div class="bb"><button data-e="wundo"${wBrush.undo.length?'':' disabled'}>↶ Undo</button><button data-e="brush">Stop drawing</button><button data-e="done">Done</button></div>`);return}
   const sm=editing.kind==='variant'?`<label class="smr">Curves <input type="range" min="0" max="100" step="5" data-smooth value="${Math.round((it.smooth||0)*100)}"><b>${it.smooth>0?Math.round(it.smooth*100)+'%':'Straight'}</b></label>`:'';
-  sticky(`<div>${msg}</div>${sm}<div class="bb">${editing.kind==='passage'?'<button data-e="brush">✋ Draw width</button>':''}${wctl}${editing.sel!=null?'<button data-e="del">Delete point</button>':''}<button data-e="done">Done</button></div>`);
+  sticky(`<div>${msg}</div>${sm}<div class="bb">${['passage','variant'].includes(editing.kind)?'<button data-e="brush">✋ Draw width</button>':''}${wctl}${editing.sel!=null?'<button data-e="del">Delete point</button>':''}<button data-e="done">Done</button></div>`);
 }
 function finishEdit(){wBrushOff();if(editing&&editing.kind==='variant'){const v=editItem();if(v)vBake(v)}editing=null;hideBanner();$('addBtn').textContent='+';save();drawMap();render()}
 function drawHandles(){
