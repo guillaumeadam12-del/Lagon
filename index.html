@@ -11,8 +11,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Flowt">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
-<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=2">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Sora:ital,wght@1,800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -260,12 +262,14 @@ h1,h2,.top h1,.modal h2,#card h2{font-family:var(--serif);font-weight:400;letter
 body.outcor::after{content:'';position:fixed;inset:0;z-index:640;pointer-events:none;box-shadow:inset 0 0 0 10px #e02020,inset 0 0 80px 30px rgba(224,32,32,.55);animation:outp 1s ease-in-out infinite alternate}@keyframes outp{from{opacity:.55}to{opacity:1}}
 #appv{position:fixed;right:6px;bottom:calc(env(safe-area-inset-bottom) + 2px);z-index:5000;font:10px/1 system-ui;color:#173840;opacity:.4;pointer-events:none;letter-spacing:.3px}
 #appupd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 70px);z-index:5001;border:0;border-radius:24px;background:#0e4a5a;color:#fff;font:600 14px system-ui;padding:12px 18px;box-shadow:0 4px 16px rgba(0,0,0,.25);white-space:nowrap}
+.herotxt .brand{display:flex;align-items:center;gap:6px;font-family:'Sora',var(--serif);font-style:italic;font-weight:800;letter-spacing:-2px}.herotxt .brand .wakemk{position:static!important;inset:auto!important;width:1.25em!important;height:.77em!important;flex:none}
+.top h1.toplogo{display:flex;align-items:center;gap:4px;font-family:'Sora',var(--serif);font-style:italic;font-weight:800;letter-spacing:-1px}.top h1.toplogo .wakemk{width:1.3em;height:.8em}
 input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select:focus,textarea:focus{outline:2px solid var(--turq);outline-offset:0;border-color:var(--turq)}
 </style>
 </head>
 <body>
 <div id="map"></div>
-<div class="top"><button class="chip" id="homeBtn" aria-label="Home" style="border:0;font-size:17px">⌂</button><h1>Flowt</h1><button class="chip" id="routesChip" style="border:0;font:inherit;font-weight:600">Routes</button><button class="chip" id="devChip" aria-label="Developer mode on, tap to turn off">DEV</button><span class="chip" id="tideChip">Tide …</span><button class="chip" id="wxChip" style="border:0;font:inherit;font-weight:600" aria-label="Show wind or swell">Wind/Swell</button><span class="chip" id="gpsChip">GPS off</span></div>
+<div class="top"><button class="chip" id="homeBtn" aria-label="Home" style="border:0;font-size:17px">⌂</button><h1 class="toplogo" aria-label="Flowt"><svg class="wakemk" viewBox="0 0 170 104" aria-hidden="true"><path d="M166 52 L130 30 L138 52 L130 74 Z" fill="#e07a5f"/><path d="M126 38 C 96 32, 56 18, 8 8" fill="none" stroke="#2ab3b8" stroke-width="9" stroke-linecap="round"/><path d="M126 66 C 96 72, 56 86, 8 96" fill="none" stroke="#2ab3b8" stroke-width="9" stroke-linecap="round"/></svg><span>flowt</span></h1><button class="chip" id="routesChip" style="border:0;font:inherit;font-weight:600">Routes</button><button class="chip" id="devChip" aria-label="Developer mode on, tap to turn off">DEV</button><span class="chip" id="tideChip">Tide …</span><button class="chip" id="wxChip" style="border:0;font:inherit;font-weight:600" aria-label="Show wind or swell">Wind/Swell</button><span class="chip" id="gpsChip">GPS off</span></div>
 <div class="banner" id="banner"></div>
 <div id="wxBar" hidden><button id="wxPrev" aria-label="Earlier">◀</button><div id="wxTxt"></div><button id="wxNext" aria-label="Later">▶</button></div>
 <button class="fab" id="goBtn" aria-label="Plan a trip from A to B" style="font-size:15px">A→B</button>
@@ -338,7 +342,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
       <g fill="#1f8a55"><path d="M64 150 C54 142 42 142 34 148 C46 146 54 148 64 151Z"/><path d="M64 150 C70 138 82 134 92 136 C82 140 74 144 65 151Z"/><path d="M64 150 C66 140 62 130 56 124 C60 134 61 142 63 151Z"/><path d="M64 150 C76 148 86 154 90 162 C82 156 74 153 64 151Z"/><path d="M64 150 C56 154 50 162 48 170 C54 162 58 156 65 151Z"/>
         <path d="M34 170 C27 164 18 165 12 170 C21 168 27 169 34 171Z" fill="#26a064"/><path d="M34 170 C38 161 46 158 54 160 C46 163 40 166 34 171Z" fill="#26a064"/><path d="M34 170 C42 170 48 175 50 181 C44 176 39 173 34 171Z" fill="#26a064"/></g>
     </svg>
-    <div class="herotxt"><div class="brand">Flowt</div><div class="sub">Grand Baie · Cap Malheureux · Mont Choisy</div></div>
+    <div class="herotxt"><div class="brand" role="img" aria-label="Flowt"><svg class="wakemk" viewBox="0 0 170 104" aria-hidden="true"><path d="M166 52 L130 30 L138 52 L130 74 Z" fill="#e07a5f"/><path d="M126 38 C 96 32, 56 18, 8 8" fill="none" stroke="#2ab3b8" stroke-width="9" stroke-linecap="round"/><path d="M126 66 C 96 72, 56 86, 8 96" fill="none" stroke="#2ab3b8" stroke-width="9" stroke-linecap="round"/></svg><span>flowt</span></div><div class="sub">Grand Baie · Cap Malheureux · Mont Choisy</div></div>
   </div>
   <div class="tiles">
     <button class="tile" id="goNav"><span class="ti" style="background:#1f9aa0"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span><span><b>Navigation</b><small>Map, passes, routes and live tide</small></span><span class="arr">›</span></button>
@@ -386,7 +390,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v158 · 10 Dec 20:40';
+const KEY='lagon.grandbaie.v14',APPV='v159 · 10 Dec 22:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
