@@ -386,7 +386,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v155 · 10 Dec 20:00';
+const KEY='lagon.grandbaie.v14',APPV='v156 · 10 Dec 20:05';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1736,8 +1736,9 @@ function startNav(name,pts,speeds,orient,W,sim){if(!navPaid()&&!tripFree(TRIP)&&
   NAV={name,pts,speeds,cum,W,arrows:null,inPass:null,outR:false,steerWarn:false,idx:0,last:null,cog:null,sog:null,target:null,man:maneuvers(pts,cum,speeds),warned:{}};
   closeModal();hideBanner();document.body.classList.add('navmode');$('navp').hidden=false;$('navBanner').hidden=false;$('navName').textContent=name;
   document.documentElement.style.setProperty('--navh',$('navp').offsetHeight+'px');
+  if(!NAV.W)try{NAV.W=navWidths(pts)}catch(e){}
   try{NAV.arrows=navArrows(NAV)}catch(e){NAV.arrows=[]}
-  try{NAV.corr=channel({points:pts,wl:W?W.l:pts.map(()=>10),wr:W?W.r:pts.map(()=>10)})}catch(e){NAV.corr=null}
+  try{const WW=NAV.W;NAV.corr=channel({points:pts,wl:WW?WW.l:pts.map(()=>10),wr:WW?WW.r:pts.map(()=>10)})}catch(e){NAV.corr=null}
   if(!sim)startGPS();follow=true;$('locBtn').classList.add('on');
   map.fitBounds(pts,{padding:[40,40]});drawMap();if(use3d)open3d();else close3d();if(sim){NAV.along=0;NAV.simMode=true;return}if(me)navUpdate({coords:{latitude:me[0],longitude:me[1],speed:null,heading:null}});
 }
@@ -1765,7 +1766,16 @@ function edgeArrows(P,Lh,Rh){const cum=[0];for(let i=1;i<P.length;i++)cum.push(c
   for(let d=0;d+30<=tot;d+=15){const a=at(d),b=at(d+30),w1=a.l+a.r,w2=b.l+b.r;if(Math.abs(w2-w1)<Math.max(4,w1*.15))continue;const nar=w2<w1,m=at(d+15);
     [[m.l,-90],[m.r,90]].forEach(([hw,side])=>{const e=geoDest(m.c,m.h+side,hw),dir=m.h+(nar?-side*0.6:side*0.6);out.push({p:e,b:(dir+360)%360,nar})});d+=30}
   return out}
-function navArrows(N){const A=[];if(N.W)A.push(...edgeArrows(N.pts,N.W.l,N.W.r));
+// Widths for any navigation line (a route, a trip made of several routes and passes, part of a route): taken from the route or pass it runs on
+function navWidths(pts){const src=[];D.routes.forEach(r=>r.variants.forEach(v=>{if(v.points.length>1&&hasW(v)){const n=v.points.length,l=wFill(v.wl,n)||wFill(v.wr,n),rr=wFill(v.wr,n)||l;src.push({P:v.points,l,r:rr})}}));
+  D.passages.forEach(p=>{if(p.points.length>1)src.push({P:p.points,l:p.points.map((_,i)=>half(p,i,'l')),r:p.points.map((_,i)=>half(p,i,'r'))})});
+  if(!src.length)return null;const lat0=pts[0][0];let found=false;
+  const L=[],R=[],K=[];pts.forEach((q,i)=>{const d=brg(pts[Math.max(0,i-(i===pts.length-1?1:0))],pts[Math.min(pts.length-1,i+(i===pts.length-1?0:1))]),X=toXY(q,lat0);let best=null;
+    src.forEach(S=>{for(let k=0;k<S.P.length-1;k++){const A=toXY(S.P[k],lat0),B=toXY(S.P[k+1],lat0),dx=B[0]-A[0],dy=B[1]-A[1],L2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((X[0]-A[0])*dx+(X[1]-A[1])*dy)/L2)),dd=Math.hypot(X[0]-(A[0]+t*dx),X[1]-(A[1]+t*dy));
+      if(dd<4&&(!best||dd<best.dd)){const wl=S.l[k]+(S.l[k+1]-S.l[k])*t,wr=S.r[k]+(S.r[k+1]-S.r[k])*t,rev=angDiff(d,brg(S.P[k],S.P[k+1]))>90;best={dd,l:rev?wr:wl,r:rev?wl:wr}}}});
+    if(best)found=true;K.push(!!best);L.push(best?best.l:10);R.push(best?best.r:10)});
+  return found?{l:L,r:R,k:K,lookup:true}:null}
+function navArrows(N){const A=[];if(N.W)A.push(...edgeArrows(N.pts,N.W.l,N.W.r));if(N.W&&N.W.lookup)return A;
   D.passages.forEach(p=>{if(p.points.length<2)return;const ch=channel(p),poly=ch.Lf.concat(ch.Rt.slice().reverse()),hit=N.pts.findIndex(q=>inPoly(q,poly));if(hit<0)return;
     const rb=brg(N.pts[Math.max(0,hit-1)],N.pts[Math.min(N.pts.length-1,hit+1)]),pb=brg(p.points[0],p.points[p.points.length-1]),fw=angDiff(rb,pb)<90;
     let P=p.points.slice(),Lh=P.map((_,i)=>half(p,i,'l')),Rh=P.map((_,i)=>half(p,i,'r'));if(!fw){P.reverse();const l2=Rh.slice().reverse();Rh=Lh.slice().reverse();Lh=l2}
@@ -1783,9 +1793,9 @@ function passHere(P,N){const lat0=P[0],X=toXY(P,lat0);
     return{p,inside:false,d:best}}
   return null}
 function corridorCheck(N,best,along){const out={};
-  if(N.W){const w=navWidthAt(N,along),lim=best.side>0?w.l:w.r;N.outR=N.outR?best.d>lim-2:best.d>lim+2;out.route={out:N.outR,lim,w:w.l+w.r};
+  if(N.W){const w=navWidthAt(N,along),lim=best.side>0?w.l:w.r,kn=!N.W.k||(N.W.k[best.i]&&N.W.k[Math.min(best.i+1,N.W.k.length-1)]);N.outR=!kn?false:N.outR?best.d>lim-2:best.d>lim+2;out.route={out:N.outR,lim,w:w.l+w.r};
     let mn=null;for(let d=20;d<=250;d+=10){const a=along+d;if(a>N.cum[N.cum.length-1])break;const x=navWidthAt(N,a),tw=x.l+x.r;if(!mn||tw<mn.w)mn={w:tw,d}}
-    if(mn&&mn.w<out.route.w*.65)out.narrow=mn}
+    if(mn&&kn&&mn.w<out.route.w*.65)out.narrow=mn}
   const ph=passHere(N.pos||[0,0],N);if(ph)out.pass=ph;return out}
 function corridorShow(N,c){const B=$('navBanner'),bad=(c.route&&c.route.out)||(c.pass&&!c.pass.inside);document.body.classList.toggle('outcor',!!bad);
   const key=bad?(c.pass&&!c.pass.inside?'p'+c.pass.p.id:'route'):null;if(bad&&!N.warned[key]){N.warned[key]=1;if(navigator.vibrate)navigator.vibrate([400,150,400])}if(!bad)N.warned={...N.warned,route:0,...(c.pass?{['p'+c.pass.p.id]:0}:{})};
