@@ -246,6 +246,12 @@ h1,h2,.top h1,.modal h2,#card h2{font-family:var(--serif);font-weight:400;letter
 .bt-head b{font-family:var(--serif);font-weight:400;font-size:26px;color:var(--deep)}.bt-head small{color:var(--coral);letter-spacing:1px;text-transform:uppercase;font-size:12px}
 .tile b{font-family:var(--serif);font-weight:400;font-size:21px;color:var(--deep)}.herotxt .brand{font-family:var(--serif);font-weight:400}
 .smr{display:flex;align-items:center;gap:8px;margin:6px 0 2px;font-weight:600;font-size:14px}.smr input{flex:1;height:30px;accent-color:#2ab3b8;padding:0;border:0;background:none}.smr b{min-width:58px;text-align:right}
+.bacts{display:flex;flex-direction:column;gap:10px}.ba2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ba{border:0;border-radius:20px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;cursor:pointer;font:inherit;padding:14px 16px;gap:2px;box-shadow:0 2px 8px rgba(14,74,90,.12)}
+.ba i{font-style:normal;font-size:26px;line-height:1}.ba b{font-size:22px;font-weight:700;font-family:var(--serif)}.ba small{font-size:13px;opacity:.85}
+.ba.big{min-height:112px;justify-content:flex-end;color:#fff}.ba.in{background:var(--turq)}.ba.out{background:var(--deep)}
+.ba.sm{flex-direction:row;align-items:center;gap:10px;min-height:60px;padding:10px 14px;background:#fff;color:var(--deep);border:1.5px solid var(--line);box-shadow:none}.ba.sm i{font-size:22px}.ba.sm b{font-size:16px;font-family:inherit}.ba.sm small{display:none}
+.ba:active{transform:scale(.98)}
 input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select:focus,textarea:focus{outline:2px solid var(--turq);outline-offset:0;border-color:var(--turq)}
 </style>
 </head>
@@ -2122,7 +2128,7 @@ const PROVIDERS={
   chand:[['Espace Marin'],['Fab Marlin']],
   import:[['UYC'],['Blue Latitude'],['Imersea'],['Yacht Management'],['Saxdor']]
 };
-const BM_ACT={in:['Launch','⬇'],out:['Retrieve','⬆'],fuel:['Fuel up','⛽'],clean:['Clean','🧽']};
+const BM_ACT={in:['Launch','⬇'],out:['Retrieve','⬆'],fuel:['Fill up fuel','⛽'],clean:['Clean up','🧽']};
 const waNum=v=>{let d=String(v||'').replace(/\D/g,'');if(d.length===7||d.length===8)d='230'+d;return d};
 const daysTo=iso=>iso?Math.ceil((new Date(iso+'T12:00')-Date.now())/864e5):null;
 function waOpen(num,msg){const a=document.createElement('a');a.href='https://wa.me/'+num+'?text='+encodeURIComponent(msg);a.target='_blank';a.rel='noopener';a.click()}
@@ -2194,8 +2200,8 @@ function upsellView(b){b.innerHTML=`<button class="btn alt" type="button" data-b
   if($('upOff'))$('upOff').onclick=()=>{D.plan='free';save();svcRender('menu')};
   if($('upAsk'))$('upAsk').onclick=()=>{addCase({to:'Imersea',kind:'Pro plan: tracker quote',when:'This month',details:'Quote for a tracker and the Pro plan on '+(D.owner.boat||'my boat')+(D.owner.engine?' ('+D.owner.engine+')':'')});sentScreen(b,'Imersea','','')}}
 // Boat tab widgets the owner chooses: [key, label, needs permission]
-const BW=[['launch','⬇️ Launch','contacts'],['retrieve','⬆️ Retrieve','contacts'],['fuelup','⛽ Fuel up','contacts'],['clean','🧽 Clean','contacts'],['pos','📍 Position','live'],['batt','🔋 Battery','live'],['fuel','⛽ Fuel','eng'],['bilge','💧 Bilge pump','live'],['mta','🏛 MTA licence','admin'],['ins','🛡 Insurance','admin'],['hours','⏱ Engine hours',null],['calendar','📅 Boat calendar','crew']];
-const bwOn=()=>{if(!D.owner.widgets)D.owner.widgets=['launch','retrieve','batt','fuel'];return D.owner.widgets.filter(k=>{const w=BW.find(x=>x[0]===k);return w&&(!w[2]||can(w[2]))})};
+const BW=[['pos','📍 Position','live'],['batt','🔋 Battery','live'],['fuel','⛽ Fuel','eng'],['bilge','💧 Bilge pump','live'],['mta','🏛 MTA licence','admin'],['ins','🛡 Insurance','admin'],['hours','⏱ Engine hours',null],['calendar','📅 Boat calendar','crew']];
+const bwOn=()=>{if(!D.owner.widgets)D.owner.widgets=['batt','fuel','hours','ins'];return D.owner.widgets.filter(k=>{const w=BW.find(x=>x[0]===k);return w&&(!w[2]||can(w[2]))})};
 function bwTile(k){const C=D.contacts,pw=PRO_W.includes(k),t=(i,l,v,sub,attr,cls)=>`<button class="bw ${cls||''}" ${attr}><span class="bwi">${i}</span><small>${l}${pw?' '+proB:''}</small><b>${v}</b>${sub?`<em>${sub}</em>`:''}</button>`;
   if(pw&&!isPro()){const w=BW.find(x=>x[0]===k);return t(w[1].split(' ')[0],w[1].replace(/^\S+\s/,''),'🔒','Unlock with Pro plan','data-svc="upsell"','lock')}
   const adm=(k2,l,i)=>{const c=C[k2]||{},d=c.expiry?daysTo(c.expiry):null;return t(i,l,!c.expiry?'Add':d<0?'Expired':d<=60?'Renew in '+d+' d':'Valid',c.expiry?'until '+new Date(c.expiry).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):(c.ref||''),`data-svc="ct:${k2}"`,!c.expiry?'':d<0||d<=30?'bad':d<=60?'warn':'')};
@@ -2373,6 +2379,8 @@ function boatTabsHtml(){const o=D.owner,g=asGuest(),P=DASH_P,U=unread('owner');
   let body='';
   if(SVC_TAB==='boat'){let st='';if(can('live')&&!isPro())st=`<button class="bt-st lockst" data-svc="upsell">📡 See your boat live ${proB}<span>›</span></button>`;try{if(can('live')&&isPro()){const L=liveSum();st=`<button class="bt-st ${L.lvl}" data-svc="watch">${L.lvl==='ok'?'✅ All good':L.al[0][1]+' '+esc(L.al[0][2])}<span>›</span></button>`;
       }}catch(e){}
+    if(can('contacts')){const bmN=(D.contacts.bm||{}).name,A=(a,cls)=>{const [l,i]=BM_ACT[a];return bmN?`<button class="ba ${cls}" data-need="bm" data-svc="bm:${a}"><i>${i}</i><b>${l}</b><small>Ask ${esc(bmN)}</small></button>`:`<button class="ba ${cls}" data-svc="ct:bm"><i>${i}</i><b>${l}</b><small>Choose your boat carer</small></button>`};
+      body+=`<div class="bacts"><div class="ba2">${A('in','big in')}${A('out','big out')}</div><div class="ba2">${A('clean','sm')}${A('fuel','sm')}</div></div>`}
     const W=bwOn();if(W.length)body+=`<div class="bwg">${W.map(bwTile).join('')}</div>`;
     if(can('trip'))body+=tripD().active?`<div id="tripCard">${tripCardHtml()}</div>`:`<button class="bt-go" data-trip="new">🛟 I'm heading out</button>`;
     if(!g)body+=`<button class="bw-cust" data-svc="widgets">＋ Customise my dashboard</button>`;
@@ -2541,9 +2549,9 @@ function ownerCase(b,c){if(!c)return svcRender('menu');markRead('owner',c.id);
   <div><label class="f" for="oMsg">Message to ${esc(c.to)}${c.via?' and '+esc(c.via):''}</label><div style="display:flex;gap:8px"><input id="oMsg" style="flex:1" placeholder="e.g. I will be there at 9"><button class="btn" type="button" id="oSend">Send</button></div></div>`;
   e2eFill(b,c,'owner');
   $('oSend').onclick=async()=>{const v=$('oMsg').value.trim();if(!v)return;const l={t:Date.now(),by:'owner'};if(e2eOk())l.enc=await e2eEnc(c,'owner',v);else l.x=v;c.log.push(l);save();notify('pro',c,'🔒 New message');if(c.via)notifyPro(c.via,c,'🔒 New message from '+(c.owner||'the owner'));ownerCase(b,c);flash('Encrypted message sent to '+c.to)}}
-function bmAction(b,a){const c=D.contacts.bm||{},o=D.owner,[l]=BM_ACT[a];
+function bmAction(b,a){const c=D.contacts.bm||{},o=D.owner,[l,i]=BM_ACT[a];
   const now=new Date(),pad=n=>String(n).padStart(2,'0'),today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
-  b.innerHTML=`<button class="btn alt" type="button" data-back-svc style="align-self:flex-start">‹ My boat</button><h3 style="margin:0;font-size:22px;color:#5b21b6">${l}</h3><p class="note" style="margin:0">Sent to ${esc(c.name||'your boat management')} by WhatsApp.</p>
+  b.innerHTML=`<button class="btn alt" type="button" data-back-svc style="align-self:flex-start">‹ My boat</button><h3 style="margin:0;font-size:26px;color:var(--deep);font-family:var(--serif);font-weight:400">${i} ${l}</h3><p class="note" style="margin:0">Sent to ${esc(c.name||'your boat management')} by WhatsApp.</p>
   <form id="bmForm" style="display:flex;flex-direction:column;gap:10px">
     <div class="grid2">${field('mDate','Day','date',today)}${field('mTime','Time','time','08:00')}</div>
     ${a==='fuel'?field('mQty','How much fuel','text','','Full tank, or litres'):''}${a==='clean'?`<div><label class="f" for="mQty">Cleaning</label><select id="mQty"><option>Rinse and deck</option><option>Full clean inside and out</option><option>Hull cleaning</option></select></div>`:''}
