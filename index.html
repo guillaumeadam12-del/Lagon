@@ -386,7 +386,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v154 · 10 Dec 19:50';
+const KEY='lagon.grandbaie.v14',APPV='v155 · 10 Dec 20:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -895,10 +895,12 @@ function drawMap(){
       L.polyline(l.pts,{color:'#7b2cbf',weight:6,dashArray:l.kind==='hop'?'6 8':null,interactive:false}).addTo(layer)});
     [['A',TRIP.a],['B',TRIP.b]].forEach(([k,q])=>q&&L.marker([q.lat,q.lng],{interactive:false,icon:L.divIcon({className:'',html:`<div class="tripmk">${k}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(layer));
   }
-  if(NAV&&NAV.corr)L.polygon(NAV.corr.Lf.concat(NAV.corr.Rt.slice().reverse()),{color:'#fff',weight:2,opacity:.95,fillColor:'#7b2cbf',fillOpacity:.18,interactive:false}).addTo(layer);
+  // the route as a road: its drawn width (or 20 m), white edge lines and a dashed centre line
+  if(NAV&&NAV.corr){L.polygon(NAV.corr.Lf.concat(NAV.corr.Rt.slice().reverse()),{stroke:false,fillColor:'#3b2266',fillOpacity:.55,interactive:false}).addTo(layer);
+    [NAV.corr.Lf,NAV.corr.Rt].forEach(e=>L.polyline(e,{color:'#fff',weight:3,opacity:.95,interactive:false}).addTo(layer))}
   if(NAV&&NAV.arrows)NAV.arrows.forEach(a=>L.marker(a.p,{interactive:false,zIndexOffset:400,icon:L.divIcon({className:'narw',html:arrowSvg(a.b,a.nar,22),iconSize:[22,22],iconAnchor:[11,11]})}).addTo(layer));
-  if(NAV){L.polyline(NAV.pts,{color:'#fff',weight:18,opacity:.95,interactive:false}).addTo(layer);L.polyline(NAV.pts,{color:'#7b2cbf',weight:11,interactive:false}).addTo(layer);
-    NAV.l2={done:L.polyline([],{color:'#9aa9ad',weight:11,opacity:.9,interactive:false}).addTo(layer),aim:L.polyline([],{color:'#ffd08a',weight:3,dashArray:'4 6',interactive:false}).addTo(layer)}}
+  if(NAV){L.polyline(NAV.pts,{color:'#ffd84d',weight:2.5,opacity:.95,dashArray:'12 14',interactive:false}).addTo(layer);
+    NAV.l2={done:L.polyline([],{color:'#9aa9ad',weight:5,opacity:.9,interactive:false}).addTo(layer),aim:L.polyline([],{color:'#ffd08a',weight:3,dashArray:'4 6',interactive:false}).addTo(layer)}}
   if(editing&&!wBrush)drawHandles();
   D.spots.forEach(s=>{
     const col=(TYPES[s.type]||TYPES.other)[1];
@@ -1734,7 +1736,8 @@ function startNav(name,pts,speeds,orient,W,sim){if(!navPaid()&&!tripFree(TRIP)&&
   NAV={name,pts,speeds,cum,W,arrows:null,inPass:null,outR:false,steerWarn:false,idx:0,last:null,cog:null,sog:null,target:null,man:maneuvers(pts,cum,speeds),warned:{}};
   closeModal();hideBanner();document.body.classList.add('navmode');$('navp').hidden=false;$('navBanner').hidden=false;$('navName').textContent=name;
   document.documentElement.style.setProperty('--navh',$('navp').offsetHeight+'px');
-  try{NAV.arrows=navArrows(NAV);if(W)NAV.corr=channel({points:pts,wl:W.l,wr:W.r})}catch(e){NAV.arrows=[]}
+  try{NAV.arrows=navArrows(NAV)}catch(e){NAV.arrows=[]}
+  try{NAV.corr=channel({points:pts,wl:W?W.l:pts.map(()=>10),wr:W?W.r:pts.map(()=>10)})}catch(e){NAV.corr=null}
   if(!sim)startGPS();follow=true;$('locBtn').classList.add('on');
   map.fitBounds(pts,{padding:[40,40]});drawMap();if(use3d)open3d();else close3d();if(sim){NAV.along=0;NAV.simMode=true;return}if(me)navUpdate({coords:{latitude:me[0],longitude:me[1],speed:null,heading:null}});
 }
@@ -1880,15 +1883,14 @@ function draw3d(){
   D.passages.forEach(p=>{if(p.points.length<2||!near(p.points))return;const ch=channel(p),col=COL[passStatus(p).c];
     h+=`<polygon points="${ch.Lf.concat(ch.Rt.slice().reverse()).map(pr).join(' ')}" fill="${col}" fill-opacity=".45" stroke="#fff" stroke-width="1.5"/>`});
   const N=NAV,w=Math.max(8,Math.min(26,ppm*18));
-  if(N.corr)h+=`<polygon points="${N.corr.Lf.concat(N.corr.Rt.slice().reverse()).map(pr).join(' ')}" fill="#7b2cbf" fill-opacity=".2" stroke="#fff" stroke-width="2"/>`;
+  if(N.corr){h+=`<polygon points="${N.corr.Lf.concat(N.corr.Rt.slice().reverse()).map(pr).join(' ')}" fill="#3b2266" fill-opacity=".6"/>`;[N.corr.Lf,N.corr.Rt].forEach(e=>h+=`<polyline points="${e.map(pr).join(' ')}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`)}
   (N.arrows||[]).forEach(a=>{const q=M3.project([a.p[1],a.p[0]]),t=geoDest(a.p,a.b,8),q2=M3.project([t[1],t[0]]),ang=Math.atan2(q2.x-q.x,-(q2.y-q.y))*180/Math.PI,sz=Math.max(14,Math.min(30,ppm*10));
     h+=`<g transform="translate(${q.x.toFixed(1)},${q.y.toFixed(1)}) rotate(${ang.toFixed(0)}) translate(${-sz/2},${-sz/2}) scale(${sz/24})"><path d="M12 3 L21 19 L12 14 L3 19Z" fill="${a.nar?'#ffcc33':'#5ee0b0'}" stroke="#173840" stroke-width="1.6" stroke-linejoin="round"/></g>`});
   let doneP=[],restP=N.pts;
   if(N.along!=null){const i=N.idx,k=N.cum[i+1]-N.cum[i]||1,f=Math.max(0,Math.min(1,(N.along-N.cum[i])/k)),q=[N.pts[i][0]+(N.pts[i+1][0]-N.pts[i][0])*f,N.pts[i][1]+(N.pts[i+1][1]-N.pts[i][1])*f];
     doneP=N.pts.slice(0,i+1).concat([q]);restP=[q].concat(N.pts.slice(i+1))}
-  if(doneP.length>1)h+=`<polyline points="${doneP.map(pr).join(' ')}" fill="none" stroke="#9aa9ad" stroke-opacity=".85" stroke-width="${w*.7}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  h+=`<polyline points="${restP.map(pr).join(' ')}" fill="none" stroke="#fff" stroke-width="${w+7}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  h+=`<polyline points="${restP.map(pr).join(' ')}" fill="none" stroke="#7b2cbf" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  if(doneP.length>1)h+=`<polyline points="${doneP.map(pr).join(' ')}" fill="none" stroke="#9aa9ad" stroke-opacity=".85" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  h+=`<polyline points="${restP.map(pr).join(' ')}" fill="none" stroke="#ffd84d" stroke-width="3" stroke-dasharray="14 16" stroke-linejoin="round"/>`;
   const e=N.pts[N.pts.length-1];h+=`<circle cx="${pr(e).split(',')[0]}" cy="${pr(e).split(',')[1]}" r="${Math.max(7,w*.6)}" fill="#fff" stroke="#7b2cbf" stroke-width="4"/>`;
   if(N.target&&N.pos)h+=`<polyline points="${pr(N.pos)} ${pr(N.target)}" fill="none" stroke="#ffd08a" stroke-width="3" stroke-dasharray="6 6"/>`;
   ov.innerHTML=h;
