@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lagon Grand Baie</title>
 <meta name="theme-color" content="#0e4a5a">
@@ -382,7 +383,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14';
+const KEY='lagon.grandbaie.v14',APPV='v148 · 10 Dec 18:40';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1177,7 +1178,7 @@ function editBanner(){
   if(!editing)return;
   const msg=editing.kind==='variant'?'Drag dots to move the route · tap + to add a point · tap the line to mark where to slow down':editing.kind==='passage'?'Drag round dots to move the channel · drag each edge diamond to move that side · tap + to add a point · tap the channel to set its speed':'Drag points to move them · tap + to add a point';
   const it=editItem(),wctl=editing.kind==='passage'&&editing.sel!=null?`<button data-e="wm" aria-label="Narrower">−</button><span style="align-self:center">Width here ${pwTot(it,editing.sel)} m</span><button data-e="wp" aria-label="Wider">+</button>`:'';
-  if(wBrush){sticky(`<div>✋ <b>Draw the width with your finger</b>: draw a line across the ${editing.kind==='variant'?'route':'channel'}, from one side to the other. Each line sets the width at that spot. Draw as many as you need. Use two fingers to move and zoom the map.${wBrush.last==='miss'?`<br><b>⚠ That line did not cross the ${editing.kind==='variant'?'route':'channel'}. Draw from one side to the other.</b>`:wBrush.last?`<br><b>✓ Width there: ${wBrush.last} m</b>`:''}</div><div class="bb"><button data-e="wundo"${wBrush.undo.length?'':' disabled'}>↶ Undo</button><button data-e="brush">Stop drawing</button><button data-e="done">Done</button></div>`);return}
+  if(wBrush){sticky(`<div>✋ <b>Draw the width with your finger</b>: draw a line across the ${editing.kind==='variant'?'route':'channel'}, from one side to the other. Each line sets the width at that spot. Draw as many as you need. Use two fingers to move and zoom the map. <span style="opacity:.7;font-weight:400">(${APPV})</span>${wBrush.last==='miss'?`<br><b>⚠ That line did not cross the ${editing.kind==='variant'?'route':'channel'}. Draw from one side to the other.</b>`:wBrush.last?`<br><b>✓ Width there: ${wBrush.last} m</b>`:''}</div><div class="bb"><button data-e="wundo"${wBrush.undo.length?'':' disabled'}>↶ Undo</button><button data-e="brush">Stop drawing</button><button data-e="done">Done</button></div>`);return}
   const sm=editing.kind==='variant'?`<label class="smr">Curves <input type="range" min="0" max="100" step="5" data-smooth value="${Math.round((it.smooth||0)*100)}"><b>${it.smooth>0?Math.round(it.smooth*100)+'%':'Straight'}</b></label>`:'';
   sticky(`<div>${msg}</div>${sm}<div class="bb">${['passage','variant'].includes(editing.kind)?'<button data-e="brush">✋ Draw width</button>':''}${wctl}${editing.sel!=null?'<button data-e="del">Delete point</button>':''}<button data-e="done">Done</button></div>`);
 }
@@ -1623,6 +1624,7 @@ function render(){
     h=`<div class="bkbox ${bkDirty()?'dirty':''}"><b>💾 Backup file</b><small>${(()=>{const b=bkInfo();return b?'Last backup: '+new Date(b.t).toLocaleString()+(bkDirty()?' · <span class="warn">changes not backed up</span>':' · up to date ✓'):'<span class="warn">No backup file yet</span>'})()}</small>
     <div class="btns"><button class="btn" id="bkSave">Save backup file</button><button class="btn alt" id="bkOpen">Open backup file</button></div><input type="file" id="bkFile" accept=".json,application/json" hidden>
     <small>Saves everything (spots, passes, routes, zones, outings) in one file. Keep it in Google Drive, WhatsApp or email. If the phone is wiped, open it here.</small></div>
+    <p class="note" style="text-align:center">App version ${APPV}</p>
     ${ERRS.length?`<div class="dcard"><b>Recent bugs</b><small class="note">Copy and send to Claude</small><textarea rows="4" readonly>${esc(ERRS.join("\n"))}</textarea></div>`:''}
     <p class="note">Your spots and passages are saved on this phone only. Copy them out to keep a backup or send them to Claude.</p>
     <textarea id="json" rows="6" spellcheck="false">${esc(JSON.stringify(D))}</textarea>
