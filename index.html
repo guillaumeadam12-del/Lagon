@@ -258,6 +258,7 @@ h1,h2,.top h1,.modal h2,#card h2{font-family:var(--serif);font-weight:400;letter
 .why{display:flex;flex-direction:column;gap:6px;margin-top:6px;font-size:13.5px;line-height:1.4}.whyv{font-size:14.5px;background:#f6f1e7;border-radius:8px;padding:6px 8px}
 #wbrush{position:fixed;inset:0;z-index:650;pointer-events:none}#map.brushing,#map.brushing *{cursor:crosshair;touch-action:none!important}
 body.outcor::after{content:'';position:fixed;inset:0;z-index:640;pointer-events:none;box-shadow:inset 0 0 0 10px #e02020,inset 0 0 80px 30px rgba(224,32,32,.55);animation:outp 1s ease-in-out infinite alternate}@keyframes outp{from{opacity:.55}to{opacity:1}}
+#appv{position:fixed;right:6px;bottom:calc(env(safe-area-inset-bottom) + 2px);z-index:5000;font:10px/1 system-ui;color:#173840;opacity:.4;pointer-events:none;letter-spacing:.3px}
 input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select:focus,textarea:focus{outline:2px solid var(--turq);outline-offset:0;border-color:var(--turq)}
 </style>
 </head>
@@ -384,7 +385,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v151 · 10 Dec 19:30';
+const KEY='lagon.grandbaie.v14',APPV='v152 · 10 Dec 19:25';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -3659,7 +3660,7 @@ $('svc').addEventListener('change',async e=>{if(e.target.id!=='btPh'&&e.target.i
   flash('Photo saved');if(e.target.id==='bPhF'){const pv=$('bPhPrev');if(pv)pv.innerHTML=`<img src="${u}" alt="">`;const rm=$('bPhDel');if(rm)rm.hidden=false}else svcRender('menu')});
 showHome();e2eSealAll();setTimeout(slaCheck,3000);setInterval(slaCheck,6e5);
 
-drawMap();diveDraw();render();startGPS();loadTide();setInterval(()=>{if(!editing&&!drawing&&!$('modal').classList.contains('open'))refreshTide()},300000);
+drawMap();diveDraw();render();startGPS();loadTide();{const vl=document.createElement('div');vl.id='appv';vl.textContent=APPV.split(' ·')[0];document.body.appendChild(vl)}setInterval(()=>{if(!editing&&!drawing&&!$('modal').classList.contains('open'))refreshTide()},300000);
 {const all=[...D.spots.map(x=>[x.lat,x.lng]),...D.passages.flatMap(x=>x.points),...D.zones.flatMap(x=>x.points)].filter(p=>p[0]<-19.96);if(all.length)map.fitBounds(all,{paddingTopLeft:[30,70],paddingBottomRight:[70,$('sheet').offsetHeight+30],maxZoom:16})}
 }
 </script>
