@@ -251,7 +251,7 @@ h1,h2,.top h1,.modal h2,#card h2{font-family:var(--serif);font-weight:400;letter
 .ba i{font-style:normal;font-size:26px;line-height:1}.ba b{font-size:22px;font-weight:700;font-family:var(--serif)}.ba small{font-size:13px;opacity:.85}
 .ba.big{min-height:112px;justify-content:flex-end;color:#fff}.ba.in{background:var(--turq)}.ba.out{background:var(--deep)}
 .ba.sm{flex-direction:row;align-items:center;gap:10px;min-height:60px;padding:10px 14px;background:#fff;color:var(--deep);border:1.5px solid var(--line);box-shadow:none}.ba.sm i{font-size:22px}.ba.sm b{font-size:16px;font-family:inherit}.ba.sm small{display:none}
-.ba:active{transform:scale(.98)}
+.ba.sm.in{background:var(--turq);color:#fff;border-color:var(--turq)}.ba.sm.out{background:var(--deep);color:#fff;border-color:var(--deep)}.ba:active{transform:scale(.98)}
 input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select:focus,textarea:focus{outline:2px solid var(--turq);outline-offset:0;border-color:var(--turq)}
 </style>
 </head>
@@ -2380,7 +2380,7 @@ function boatTabsHtml(){const o=D.owner,g=asGuest(),P=DASH_P,U=unread('owner');
   if(SVC_TAB==='boat'){let st='';if(can('live')&&!isPro())st=`<button class="bt-st lockst" data-svc="upsell">📡 See your boat live ${proB}<span>›</span></button>`;try{if(can('live')&&isPro()){const L=liveSum();st=`<button class="bt-st ${L.lvl}" data-svc="watch">${L.lvl==='ok'?'✅ All good':L.al[0][1]+' '+esc(L.al[0][2])}<span>›</span></button>`;
       }}catch(e){}
     if(can('contacts')){const bmN=(D.contacts.bm||{}).name,A=(a,cls)=>{const [l,i]=BM_ACT[a];return bmN?`<button class="ba ${cls}" data-need="bm" data-svc="bm:${a}"><i>${i}</i><b>${l}</b><small>Ask ${esc(bmN)}</small></button>`:`<button class="ba ${cls}" data-svc="ct:bm"><i>${i}</i><b>${l}</b><small>Choose your boat carer</small></button>`};
-      body+=`<div class="bacts"><div class="ba2">${A('in','big in')}${A('out','big out')}</div><div class="ba2">${A('clean','sm')}${A('fuel','sm')}</div></div>`}
+      body+=`<div class="bacts"><div class="ba2">${A('in','sm in')}${A('out','sm out')}</div><div class="ba2">${A('clean','sm')}${A('fuel','sm')}</div></div>`}
     const W=bwOn();if(W.length)body+=`<div class="bwg">${W.map(bwTile).join('')}</div>`;
     if(can('trip'))body+=tripD().active?`<div id="tripCard">${tripCardHtml()}</div>`:`<button class="bt-go" data-trip="new">🛟 I'm heading out</button>`;
     if(!g)body+=`<button class="bw-cust" data-svc="widgets">＋ Customise my dashboard</button>`;
