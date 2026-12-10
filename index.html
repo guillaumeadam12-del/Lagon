@@ -255,6 +255,7 @@ h1,h2,.top h1,.modal h2,#card h2{font-family:var(--serif);font-weight:400;letter
 .docth{float:right;width:84px;height:56px;object-fit:cover;border-radius:8px;margin:6px 0 4px 10px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.15)}.docscan{background:var(--turqbg);display:flex;flex-direction:column;gap:2px}.docscan small{color:var(--muted)}.docimg{width:100%;max-height:180px;object-fit:cover;border-radius:12px;margin-bottom:8px;cursor:zoom-in}input.filled{background:#eefaf8;border-color:var(--turq)}
 .licpop{background:var(--coralbg);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:2px;margin:6px 0}.licpop b{font-size:22px;color:#b3492e;font-family:var(--serif);font-weight:400}.licpop.bad{background:#fde2e0}.licpop span{font-weight:600}.licpop small{color:var(--muted)}
 .why{display:flex;flex-direction:column;gap:6px;margin-top:6px;font-size:13.5px;line-height:1.4}.whyv{font-size:14.5px;background:#f6f1e7;border-radius:8px;padding:6px 8px}
+#wbrush{position:fixed;inset:0;z-index:650;touch-action:none;cursor:crosshair}#wbrush svg{pointer-events:none}
 input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select:focus,textarea:focus{outline:2px solid var(--turq);outline-offset:0;border-color:var(--turq)}
 </style>
 </head>
@@ -829,7 +830,7 @@ function drawMap(){
   D.passages.forEach(p=>{
     if(p.points.length<2)return;
     const s=passStatus(p);
-    const ed=editing&&editing.kind==='passage'&&editing.id===p.id,wide=map.getZoom()>=15;
+    const ed=editing&&editing.kind==='passage'&&editing.id===p.id,wide=map.getZoom()>=15||ed;
     let ch=null;
     if(wide){ch=channel(p);
       L.polyline(ch.Lf,{color:'#fff',weight:2.5,opacity:.95,interactive:false}).addTo(layer);
@@ -1134,14 +1135,38 @@ function startEdit(kind,id){
   if(kind==='passage'||kind==='variant'){it.speeds=it.speeds||[];while(it.speeds.length<it.points.length-1)it.speeds.push('plane');it.speeds.length=it.points.length-1}
   $('sheet').classList.add('min');sizeSheet();map.fitBounds(it.points,{paddingTopLeft:[40,150],paddingBottomRight:[70,$('sheet').offsetHeight+40],maxZoom:18});$('addBtn').textContent='✓';drawMap();editBanner();
 }
+// ---- Draw the channel width with a finger: each stroke across the passage sets the left and right width at that spot ----
+let wBrush=null;
+function wBrushOn(){if(!editing||editing.kind!=='passage')return;if(map.getZoom()<15)map.setZoom(16);
+  const ov=document.createElement('div');ov.id='wbrush';ov.innerHTML='<svg width="100%" height="100%"><line id="wbl" stroke="#ffd84d" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 8"/><circle id="wbc0" r="7" fill="#ffd84d"/><circle id="wbc1" r="7" fill="#ffd84d"/></svg>';document.body.appendChild(ov);
+  wBrush={undo:[],a:null,ov};const ln=ov.querySelector('#wbl'),c0=ov.querySelector('#wbc0'),c1=ov.querySelector('#wbc1'),xy=e=>[e.clientX,e.clientY];
+  const show=(a,b)=>{[['x1',a[0]],['y1',a[1]],['x2',b[0]],['y2',b[1]]].forEach(([k,v])=>ln.setAttribute(k,v));c0.setAttribute('cx',a[0]);c0.setAttribute('cy',a[1]);c1.setAttribute('cx',b[0]);c1.setAttribute('cy',b[1])};
+  ov.addEventListener('pointerdown',e=>{e.preventDefault();ov.setPointerCapture(e.pointerId);wBrush.a=xy(e);show(wBrush.a,wBrush.a)});
+  ov.addEventListener('pointermove',e=>{if(wBrush&&wBrush.a)show(wBrush.a,xy(e))});
+  const up=e=>{if(!wBrush||!wBrush.a)return;const a=wBrush.a,b=xy(e);wBrush.a=null;show([-99,-99],[-99,-99]);if(Math.hypot(a[0]-b[0],a[1]-b[1])<12)return;
+    const r=map.getContainer().getBoundingClientRect(),ll=q=>map.containerPointToLatLng([q[0]-r.left,q[1]-r.top]);wApply(ll(a),ll(b))};
+  ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',()=>{if(wBrush)wBrush.a=null})}
+function wBrushOff(){if(wBrush){wBrush.ov.remove();wBrush=null}}
+function wApply(A,B){const it=editItem(),P=it.points,lat0=P[0][0]*Math.PI/180,kx=111320*Math.cos(lat0),ky=110540,X=q=>[(q.lng!=null?q.lng:q[1])*kx,(q.lat!=null?q.lat:q[0])*ky];
+  const a=X(A),b=X(B),xy=P.map(X);let hit=null;
+  for(let i=0;i<xy.length-1&&!hit;i++){const p=xy[i],q=xy[i+1],r=[q[0]-p[0],q[1]-p[1]],s2=[b[0]-a[0],b[1]-a[1]],den=r[0]*s2[1]-r[1]*s2[0];if(Math.abs(den)<1e-9)continue;
+    const t=((a[0]-p[0])*s2[1]-(a[1]-p[1])*s2[0])/den,u=((a[0]-p[0])*r[1]-(a[1]-p[1])*r[0])/den;if(t>=0&&t<=1&&u>=0&&u<=1)hit={i,t}}
+  if(!hit){wBrush.last='miss';editBanner();return}
+  wBrush.undo.push(JSON.stringify({points:it.points,speeds:it.speeds||null,widths:it.widths||null,wl:it.wl||null,wr:it.wr||null}));
+  const {i,t}=hit,p=xy[i],q=xy[i+1],L=Math.hypot(q[0]-p[0],q[1]-p[1]),d=[(q[0]-p[0])/L,(q[1]-p[1])/L],n=[-d[1],d[0]],pc=[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+  let k;if(t*L<6||t<.1)k=i;else if((1-t)*L<6||t>.9)k=i+1;else{k=i+1;P.splice(k,0,[+(pc[1]/ky).toFixed(7),+(pc[0]/kx).toFixed(7)]);if(it.speeds)it.speeds.splice(i,0,it.speeds[i]||'plane');['widths','wl','wr'].forEach(f=>{if(it[f]&&it[f].length)it[f].splice(k,0,null)})}
+  const ctr=X(P[k]),sd=v=>(v[0]-ctr[0])*n[0]+(v[1]-ctr[1])*n[1],da=sd(a),db=sd(b),lw=Math.max(da,db,0),rw=Math.max(-da,-db,0);
+  ['wl','wr'].forEach(f=>{it[f]=it[f]||[];while(it[f].length<P.length)it[f].push(null)});
+  it.wl[k]=Math.round(Math.min(300,Math.max(2,lw)));it.wr[k]=Math.round(Math.min(300,Math.max(2,rw)));wBrush.last=it.wl[k]+it.wr[k];editing.sel=null;save();drawMap();editBanner()}
 function editBanner(){
   if(!editing)return;
   const msg=editing.kind==='variant'?'Drag dots to move the route · tap + to add a point · tap the line to mark where to slow down':editing.kind==='passage'?'Drag round dots to move the channel · drag each edge diamond to move that side · tap + to add a point · tap the channel to set its speed':'Drag points to move them · tap + to add a point';
   const it=editItem(),wctl=editing.kind==='passage'&&editing.sel!=null?`<button data-e="wm" aria-label="Narrower">−</button><span style="align-self:center">Width here ${pwTot(it,editing.sel)} m</span><button data-e="wp" aria-label="Wider">+</button>`:'';
+  if(editing.kind==='passage'&&wBrush){sticky(`<div>✋ <b>Draw the width with your finger</b>: draw a line across the channel, from one bank to the other. Each line sets the width at that spot. Draw as many as you need.${wBrush.last==='miss'?'<br><b>⚠ That line did not cross the channel. Draw from one bank to the other.</b>':wBrush.last?`<br><b>✓ Width there: ${wBrush.last} m</b>`:''}</div><div class="bb"><button data-e="wundo"${wBrush.undo.length?'':' disabled'}>↶ Undo</button><button data-e="brush">Stop drawing</button><button data-e="done">Done</button></div>`);return}
   const sm=editing.kind==='variant'?`<label class="smr">Curves <input type="range" min="0" max="100" step="5" data-smooth value="${Math.round((it.smooth||0)*100)}"><b>${it.smooth>0?Math.round(it.smooth*100)+'%':'Straight'}</b></label>`:'';
-  sticky(`<div>${msg}</div>${sm}<div class="bb">${wctl}${editing.sel!=null?'<button data-e="del">Delete point</button>':''}<button data-e="done">Done</button></div>`);
+  sticky(`<div>${msg}</div>${sm}<div class="bb">${editing.kind==='passage'?'<button data-e="brush">✋ Draw width</button>':''}${wctl}${editing.sel!=null?'<button data-e="del">Delete point</button>':''}<button data-e="done">Done</button></div>`);
 }
-function finishEdit(){if(editing&&editing.kind==='variant'){const v=editItem();if(v)vBake(v)}editing=null;hideBanner();$('addBtn').textContent='+';save();drawMap();render()}
+function finishEdit(){wBrushOff();if(editing&&editing.kind==='variant'){const v=editItem();if(v)vBake(v)}editing=null;hideBanner();$('addBtn').textContent='+';save();drawMap();render()}
 function drawHandles(){
   const it=editItem();if(!it)return;const pts=it.points,closed=editing.kind==='zone';
   const n=closed?pts.length:pts.length-1;
@@ -1169,6 +1194,8 @@ $('banner').addEventListener('input',e=>{const r=e.target.closest('[data-smooth]
 $('banner').addEventListener('click',e=>{
   const b=e.target.closest('[data-e]');if(!b||!editing)return;
   if(b.dataset.e==='done')return finishEdit();
+  if(b.dataset.e==='brush'){wBrush?wBrushOff():wBrushOn();editBanner();return}
+  if(b.dataset.e==='wundo'){if(wBrush&&wBrush.undo.length){Object.assign(editItem(),JSON.parse(wBrush.undo.pop()));editing.sel=null;save();drawMap();editBanner()}return}
   const it=editItem(),i=editing.sel,min=editing.kind==='zone'?3:2;
   if(i==null)return;
   if(b.dataset.e==='wm'||b.dataset.e==='wp'){['l','r'].forEach(sd=>{const k='w'+sd,v=half(it,i,sd);it[k]=it[k]||[];while(it[k].length<it.points.length)it[k].push(null);
