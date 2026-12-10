@@ -257,6 +257,7 @@ h1,h2,.top h1,.modal h2,#card h2{font-family:var(--serif);font-weight:400;letter
 .licpop{background:var(--coralbg);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:2px;margin:6px 0}.licpop b{font-size:22px;color:#b3492e;font-family:var(--serif);font-weight:400}.licpop.bad{background:#fde2e0}.licpop span{font-weight:600}.licpop small{color:var(--muted)}
 .why{display:flex;flex-direction:column;gap:6px;margin-top:6px;font-size:13.5px;line-height:1.4}.whyv{font-size:14.5px;background:#f6f1e7;border-radius:8px;padding:6px 8px}
 #wbrush{position:fixed;inset:0;z-index:650;pointer-events:none}#map.brushing,#map.brushing *{cursor:crosshair;touch-action:none!important}
+body.outcor::after{content:'';position:fixed;inset:0;z-index:640;pointer-events:none;box-shadow:inset 0 0 0 10px #e02020,inset 0 0 80px 30px rgba(224,32,32,.55);animation:outp 1s ease-in-out infinite alternate}@keyframes outp{from{opacity:.55}to{opacity:1}}
 input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select:focus,textarea:focus{outline:2px solid var(--turq);outline-offset:0;border-color:var(--turq)}
 </style>
 </head>
@@ -306,7 +307,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
     <div><b id="nArr">–</b><small>arrival</small></div><div><b id="nEta">–</b><small>to go</small></div><div><b id="nLeft">–</b><small>left</small></div><div><b id="nSog">–</b><small>speed</small></div>
   </div>
   <div class="navtop"><div class="navname" id="navName"></div>
-    <button class="btn alt" id="simBtn">Simulate</button><select id="simX" aria-label="Simulation speed" hidden><option value="1">1×</option><option value="5" selected>5×</option><option value="10">10×</option></select>
+    <button class="btn alt" id="simBtn">Simulate</button><select id="simX" aria-label="Simulation speed" hidden><option value="1">1×</option><option value="5" selected>5×</option><option value="10">10×</option></select><span id="simLR" hidden style="display:inline-flex;gap:6px"><button class="btn alt" id="simL" aria-label="Push the boat left">◀ 10 m</button><button class="btn alt" id="simR" aria-label="Push the boat right">10 m ▶</button></span>
     <button class="btn alt" id="nav3dBtn">2D map</button><button class="btn" id="navStop" style="background:#d93636">Stop</button></div>
   <div class="navsmall"><span>COG <b id="nCog">–</b></span><span>Steer <b id="nCts">–</b></span><span>Off route <b id="nXte">–</b></span></div>
 </div>
@@ -383,7 +384,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v148 · 10 Dec 18:40';
+const KEY='lagon.grandbaie.v14',APPV='v149 · 10 Dec 19:10';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1571,7 +1572,7 @@ ACTIONS.tripShow=(i,all,keep)=>{if(!navPaid()&&!tripFree(TRIP)){TRIP.sel=+i;TRIP
   const n=TRIP.results.length;
   sticky(`<div>${!navPaid()&&tripFree(TRIP)?'<b style="background:#2b9a5f;color:#fff;padding:1px 6px;border-radius:6px">🎁 Free route</b> ':''}${esc(TRIP.a.label)} → ${esc(TRIP.b.label)}: <b>${fmtMin(r.cost)}</b> · ${(r.len/1852).toFixed(2)} NM${r.when==='later'?` <b style="color:#fff;background:#a61b1b;padding:1px 6px;border-radius:6px">⚠ needs ${r.req}% tide</b>`:''}${r.when==='later'?'':sunWarn(nowMs()+r.cost*6e4)}${tripExitWarn(r)}</div>${n>1?`<div class="waybar">${TRIP.results.map((x,k)=>`<button data-t="pick" data-i="${k}" class="${k===TRIP.sel?'on':''}${x.when==='later'?' late':''}">${k===TRIP.sel?'✓ ':''}${fmtMin(x.cost)}${x.when==='later'?' ⚠'+x.req+'%':''}</button>`).join('')}</div>`:''}<div class="bb"><button data-t="nav" style="background:#7b2cbf;color:#fff">Navigate</button><button data-t="sim">Simulate</button><button data-t="open">Other ways</button><button data-t="clear">Clear</button></div>`)};
 ACTIONS.tripClear=()=>{TRIP=null;closeModal();hideBanner();drawMap()};
-$('banner').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;if(b.dataset.t==='pick'){tripPick(+b.dataset.i);return}if(b.dataset.t==='nav'||b.dataset.t==='sim'){const simIt=b.dataset.t==='sim';TRIP.focus=false;const r=TRIP.results[TRIP.sel];startNav(TRIP.a.label+' → '+TRIP.b.label,r.legs.flatMap((l,i)=>i?l.pts.slice(1):l.pts),r.legs.flatMap(l=>{const n=l.pts.length-1;return Array.from({length:n},(_,k)=>l.kind==='pass'?'slow':'plane')}),false);if(simIt){NAV.simKn=Math.round(r.len/1852/(r.cost/60))||10;simStart()}return}if(b.dataset.t==='open'){TRIP.focus=false;drawMap();openTrip()}else ACTIONS.tripClear()});
+$('banner').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;if(b.dataset.t==='pick'){tripPick(+b.dataset.i);return}if(b.dataset.t==='nav'||b.dataset.t==='sim'){const simIt=b.dataset.t==='sim';TRIP.focus=false;const r=TRIP.results[TRIP.sel];startNav(TRIP.a.label+' → '+TRIP.b.label,r.legs.flatMap((l,i)=>i?l.pts.slice(1):l.pts),r.legs.flatMap(l=>{const n=l.pts.length-1;return Array.from({length:n},(_,k)=>l.kind==='pass'?'slow':'plane')}),false,null,simIt);if(simIt&&NAV){NAV.simKn=Math.round(r.len/1852/(r.cost/60))||10;simStart()}return}if(b.dataset.t==='open'){TRIP.focus=false;drawMap();openTrip()}else ACTIONS.tripClear()});
 $('goBtn').onclick=()=>openTrip();
 ACTIONS.delPass=id=>{D.passages=D.passages.filter(x=>x.id!==id);save();drawMap();render();closeModal()};
 
@@ -1721,11 +1722,11 @@ const brg=(a,b)=>{const p1=a[0]*Math.PI/180,p2=b[0]*Math.PI/180,dl=(b[1]-a[1])*M
   return (Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl))*180/Math.PI+360)%360};
 const deg3=d=>String(Math.round(d)%360).padStart(3,'0')+'°';
 const nm=m=>m<926?Math.round(m)+' m':(m/1852).toFixed(2)+' NM';
-function startNav(name,pts,speeds,orient){if(!navPaid()&&!tripFree(TRIP))return navPaywall(null);
-  pts=pts.slice();speeds=(speeds||[]).slice();
-  if(orient&&me&&map.distance(me,pts[pts.length-1])<map.distance(me,pts[0])){pts.reverse();speeds.reverse()}
+function startNav(name,pts,speeds,orient,W,sim){if(!navPaid()&&!tripFree(TRIP)&&!DEV&&!sim)return navPaywall(null);
+  pts=pts.slice();speeds=(speeds||[]).slice();W=W?{l:W.l.slice(),r:W.r.slice()}:null;
+  if(orient&&me&&map.distance(me,pts[pts.length-1])<map.distance(me,pts[0])){pts.reverse();speeds.reverse();if(W)W={l:W.r.reverse(),r:W.l.reverse()}}
   const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+map.distance(pts[i-1],pts[i]));
-  NAV={name,pts,speeds,cum,idx:0,last:null,cog:null,sog:null,target:null,man:maneuvers(pts,cum,speeds)};
+  NAV={name,pts,speeds,cum,W,idx:0,last:null,cog:null,sog:null,target:null,man:maneuvers(pts,cum,speeds),warned:{}};
   closeModal();hideBanner();document.body.classList.add('navmode');$('navp').hidden=false;$('navBanner').hidden=false;$('navName').textContent=name;
   document.documentElement.style.setProperty('--navh',$('navp').offsetHeight+'px');
   startGPS();follow=true;$('locBtn').classList.add('on');
@@ -1745,8 +1746,25 @@ function maneuvers(pts,cum,speeds){
 }
 function manText(m){if(m.arrive)return'Arrive';if(m.speed)return m.speed==='plane'?'Back on plane':m.speed==='idle'?'Idle, engine up':'Slow down';
   const a=Math.abs(m.ang),side=m.ang<0?'left':'right';return(a<60?'Bear ':a<120?'Turn ':'Sharp ')+side}
-function stopNav(){simStop();close3d();NAV=null;document.body.classList.remove('navmode');$('navp').hidden=true;$('navBanner').hidden=true;drawMap()}
+function stopNav(){document.body.classList.remove('outcor');simStop();close3d();NAV=null;document.body.classList.remove('navmode');$('navp').hidden=true;$('navBanner').hidden=true;drawMap()}
 $('navStop').onclick=stopNav;
+// ---- Staying inside the drawn width: route corridor and pass channels ----
+function navWidthAt(N,d){if(!N.W)return null;let k=0;while(k<N.pts.length-2&&N.cum[k+1]<d)k++;const f=Math.max(0,Math.min(1,(d-N.cum[k])/((N.cum[k+1]-N.cum[k])||1)));return{l:N.W.l[k]+(N.W.l[k+1]-N.W.l[k])*f,r:N.W.r[k]+(N.W.r[k+1]-N.W.r[k])*f}}
+function inPoly(P,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a[0]>P[0])!==(b[0]>P[0]))&&(P[1]<(b[1]-a[1])*(P[0]-a[0])/(b[0]-a[0])+a[1]))c=!c}return c}
+function passHere(P){for(const p of D.passages){if(p.points.length<2||!p.points.some(q=>map.distance(P,q)<400))continue;const ch=channel(p),poly=ch.Lf.concat(ch.Rt.slice().reverse());if(inPoly(P,poly))return{p,inside:true};
+    const lat0=P[0],X=toXY(P,lat0);let best=Infinity,bt=0;for(let i=0;i<p.points.length-1;i++){const A=toXY(p.points[i],lat0),B=toXY(p.points[i+1],lat0),dx=B[0]-A[0],dy=B[1]-A[1],L2=dx*dx+dy*dy||1,t=((X[0]-A[0])*dx+(X[1]-A[1])*dy)/L2,tc=Math.max(0,Math.min(1,t)),d=Math.hypot(X[0]-(A[0]+tc*dx),X[1]-(A[1]+tc*dy));if(d<best){best=d;bt=(i===0&&t<0)||(i===p.points.length-2&&t>1)?-1:1}}
+    if(bt>0&&best<pw(p,0)*1.5+25)return{p,inside:false,d:best}}return null}
+function corridorCheck(N,best,along){const out={};
+  if(N.W){const w=navWidthAt(N,along),lim=best.side>0?w.l:w.r;out.route={out:best.d>lim,lim,w:w.l+w.r};
+    let mn=null;for(let d=20;d<=250;d+=10){const a=along+d;if(a>N.cum[N.cum.length-1])break;const x=navWidthAt(N,a),tw=x.l+x.r;if(!mn||tw<mn.w)mn={w:tw,d}}
+    if(mn&&mn.w<out.route.w*.65)out.narrow=mn}
+  const ph=passHere(N.pos||[0,0]);if(ph)out.pass=ph;return out}
+function corridorShow(N,c){const B=$('navBanner'),bad=(c.route&&c.route.out)||(c.pass&&!c.pass.inside);document.body.classList.toggle('outcor',!!bad);
+  const key=bad?(c.pass&&!c.pass.inside?'p'+c.pass.p.id:'route'):null;if(bad&&!N.warned[key]){N.warned[key]=1;if(navigator.vibrate)navigator.vibrate([400,150,400])}if(!bad)N.warned={...N.warned,route:0,...(c.pass?{['p'+c.pass.p.id]:0}:{})};
+  if(c.pass&&!c.pass.inside){B.classList.add('off');$('nbDist').textContent=Math.round(c.pass.d)+' m';$('nbInstr').textContent='Outside '+c.pass.p.name+' channel!'}
+  else if(c.route&&c.route.out){B.classList.add('off');$('nbInstr').textContent='Outside the route: steer back in'}
+  let msg='';if(c.narrow)msg=`⚠ Narrows ahead: ${Math.round(c.narrow.w)} m wide in ${Math.round(c.narrow.d)} m`;if(c.pass&&c.pass.inside)msg=(msg?msg+' · ':'')+`In ${c.pass.p.name}: keep inside the channel`;
+  return msg}
 function navUpdate(pos){
   const N=NAV,P=[pos.coords.latitude,pos.coords.longitude],pts=N.pts,lat0=P[0],XY=toXY(P,lat0);
   // course & speed over ground
@@ -1791,6 +1809,7 @@ function navUpdate(pos){
   const blk=N.issues.find(x=>x.sev==='no'&&x.i>=best.i);$('navNext').textContent=blk?'⚠ '+(blk.why||blk.txt):'';
   document.documentElement.style.setProperty('--navh',$('navp').offsetHeight+'px');
   N.pos=P;N.xte=best.d;N.along=along;N.fixT=performance.now();
+  {const c=corridorCheck(N,best,along),m=corridorShow(N,c);if(m&&left>=30)$('navNext').textContent=m+($('navNext').textContent?' · '+$('navNext').textContent:'')}
   if($('nav3d').hidden){if(follow){if(!N.zoomed){map.setView(P,17,{animate:false});N.zoomed=true}else map.panTo(P,{animate:true,duration:.25})}
     if(N.l2){const i=N.idx,k=N.cum[i+1]-N.cum[i]||1,f=Math.max(0,Math.min(1,(along-N.cum[i])/k));N.l2.done.setLatLngs(N.pts.slice(0,i+1).concat([[N.pts[i][0]+(N.pts[i+1][0]-N.pts[i][0])*f,N.pts[i][1]+(N.pts[i+1][1]-N.pts[i][1])*f]]));N.l2.aim.setLatLngs([P,T])}}
   update3d();
@@ -1916,11 +1935,11 @@ $('pvDet').onclick=()=>{const id=PREV.rid;endPreview();openRoute(id)};
 // ---- Simulation: a virtual boat follows the route ----
 function simStart(){
   const N=NAV;if(!N)return;const kn=N.simKn||10;
-  N.sim={dist:Math.max(0,N.along||0),kn,last:performance.now(),lastNav:0,phase:0};
+  N.sim={dist:Math.max(0,N.along||0),kn,last:performance.now(),lastNav:0,phase:0,off:0};$('simLR').hidden=false;
   $('simBtn').textContent='Stop sim';$('simBtn').classList.add('on');$('simX').hidden=false;
   requestAnimationFrame(simLoop);
 }
-function simStop(){const N=NAV;if(N&&N.sim){N.sim=null;N.simP=null}$('simBtn').textContent='Simulate';$('simBtn').classList.remove('on');$('simX').hidden=true}
+function simStop(){const N=NAV;if(N&&N.sim){N.sim=null;N.simP=null}$('simBtn').textContent='Simulate';$('simBtn').classList.remove('on');$('simX').hidden=true;$('simLR').hidden=true}
 function routeAt(N,d){let k=0;while(k<N.pts.length-2&&N.cum[k+1]<d)k++;const f=(d-N.cum[k])/((N.cum[k+1]-N.cum[k])||1),a=N.pts[k],b=N.pts[k+1];return{k,p:[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]}}
 function simLoop(ts){
   const N=NAV;if(!N||!N.sim)return;const S=N.sim,dt=Math.min(.1,(ts-S.last)/1000);S.last=ts;
@@ -1929,7 +1948,7 @@ function simLoop(ts){
   S.dist=Math.min(total,S.dist+kn/1.94384*dt*x);
   const cur=routeAt(N,S.dist),ahead=routeAt(N,Math.min(total,S.dist+25)),h=brg(cur.p,ahead.p);
   // gentle sideways drift so you can see the corrections
-  S.phase+=dt*x*.12;const off=Math.sin(S.phase)*5,hr=(h+90)*Math.PI/180;
+  S.phase+=dt*x*.12;const off=S.off+Math.sin(S.phase)*3,hr=(h+90)*Math.PI/180;
   const p=[cur.p[0]+off*Math.cos(hr)/110540,cur.p[1]+off*Math.sin(hr)/(111320*Math.cos(cur.p[0]*Math.PI/180))],hd=(h+Math.cos(S.phase)*3+360)%360;
   N.simP={p,h:hd};me=p;
   if(!meMk){meMk=L.circleMarker(me,{radius:8,color:'#fff',weight:3,fillColor:'#0288d1',fillOpacity:1}).addTo(map)}else meMk.setLatLng(me);
@@ -1938,9 +1957,11 @@ function simLoop(ts){
   requestAnimationFrame(simLoop);
 }
 $('simBtn').onclick=()=>{if(NAV&&NAV.sim)simStop();else simStart()};
-ACTIONS.simVar=id=>{const{r,v}=findVariant(id);startNav(r.name+(r.variants.length>1&&v.label?' ('+v.label+')':''),v.points,v.speeds||[],false);NAV.simKn=+v.speedKn||10;simStart()};
+$('simL').onclick=()=>{if(NAV&&NAV.sim)NAV.sim.off-=10};$('simR').onclick=()=>{if(NAV&&NAV.sim)NAV.sim.off+=10};
+const vW=v=>{if(!hasW(v))return null;const n=v.points.length,l=wFill(v.wl,n)||wFill(v.wr,n),r=wFill(v.wr,n)||l;return{l,r}};
+ACTIONS.simVar=id=>{const{r,v}=findVariant(id);startNav(r.name+(r.variants.length>1&&v.label?' ('+v.label+')':''),v.points,v.speeds||[],false,vW(v),true);if(!NAV)return;NAV.simKn=+v.speedKn||10;simStart()};
 
-ACTIONS.navVar=id=>{const{r,v}=findVariant(id);startNav(r.name+(r.variants.length>1&&v.label?' ('+v.label+')':''),v.points,v.speeds||[],true)};
+ACTIONS.navVar=id=>{const{r,v}=findVariant(id);startNav(r.name+(r.variants.length>1&&v.label?' ('+v.label+')':''),v.points,v.speeds||[],true,vW(v))};
 
 // ---- Routes on/off ----
 function routesChipUpdate(){const c=$('routesChip');c.classList.toggle('off',!D.settings.routesOn);c.setAttribute('aria-pressed',D.settings.routesOn)}
