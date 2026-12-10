@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Flow’t</title>
+<title>Flowt</title>
 <meta name="theme-color" content="#0e4a5a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Flow’t">
+<meta name="apple-mobile-web-app-title" content="Flowt">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
@@ -265,7 +265,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 </head>
 <body>
 <div id="map"></div>
-<div class="top"><button class="chip" id="homeBtn" aria-label="Home" style="border:0;font-size:17px">⌂</button><h1>Flow’t</h1><button class="chip" id="routesChip" style="border:0;font:inherit;font-weight:600">Routes</button><button class="chip" id="devChip" aria-label="Developer mode on, tap to turn off">DEV</button><span class="chip" id="tideChip">Tide …</span><button class="chip" id="wxChip" style="border:0;font:inherit;font-weight:600" aria-label="Show wind or swell">Wind/Swell</button><span class="chip" id="gpsChip">GPS off</span></div>
+<div class="top"><button class="chip" id="homeBtn" aria-label="Home" style="border:0;font-size:17px">⌂</button><h1>Flowt</h1><button class="chip" id="routesChip" style="border:0;font:inherit;font-weight:600">Routes</button><button class="chip" id="devChip" aria-label="Developer mode on, tap to turn off">DEV</button><span class="chip" id="tideChip">Tide …</span><button class="chip" id="wxChip" style="border:0;font:inherit;font-weight:600" aria-label="Show wind or swell">Wind/Swell</button><span class="chip" id="gpsChip">GPS off</span></div>
 <div class="banner" id="banner"></div>
 <div id="wxBar" hidden><button id="wxPrev" aria-label="Earlier">◀</button><div id="wxTxt"></div><button id="wxNext" aria-label="Later">▶</button></div>
 <button class="fab" id="goBtn" aria-label="Plan a trip from A to B" style="font-size:15px">A→B</button>
@@ -338,7 +338,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
       <g fill="#1f8a55"><path d="M64 150 C54 142 42 142 34 148 C46 146 54 148 64 151Z"/><path d="M64 150 C70 138 82 134 92 136 C82 140 74 144 65 151Z"/><path d="M64 150 C66 140 62 130 56 124 C60 134 61 142 63 151Z"/><path d="M64 150 C76 148 86 154 90 162 C82 156 74 153 64 151Z"/><path d="M64 150 C56 154 50 162 48 170 C54 162 58 156 65 151Z"/>
         <path d="M34 170 C27 164 18 165 12 170 C21 168 27 169 34 171Z" fill="#26a064"/><path d="M34 170 C38 161 46 158 54 160 C46 163 40 166 34 171Z" fill="#26a064"/><path d="M34 170 C42 170 48 175 50 181 C44 176 39 173 34 171Z" fill="#26a064"/></g>
     </svg>
-    <div class="herotxt"><div class="brand">Flow’t</div><div class="sub">Grand Baie · Cap Malheureux · Mont Choisy</div></div>
+    <div class="herotxt"><div class="brand">Flowt</div><div class="sub">Grand Baie · Cap Malheureux · Mont Choisy</div></div>
   </div>
   <div class="tiles">
     <button class="tile" id="goNav"><span class="ti" style="background:#1f9aa0"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span><span><b>Navigation</b><small>Map, passes, routes and live tide</small></span><span class="arr">›</span></button>
@@ -360,7 +360,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <section id="chr" class="screen" hidden>
   <div class="shead"><button class="round2" data-home aria-label="Back">‹</button><h2>Charter</h2></div>
   <div class="sbody" id="chrBody"></div>
-  <p class="note chrlegal">Flow’t is a directory. Trips are operated, priced and invoiced by the licensed charter company shown, which is responsible for the trip, safety and insurance.</p>
+  <p class="note chrlegal">Flowt is a directory. Trips are operated, priced and invoiced by the licensed charter company shown, which is responsible for the trip, safety and insurance.</p>
 </section>
 
 <section id="navd" class="screen" hidden>
@@ -386,7 +386,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v157 · 10 Dec 20:35';
+const KEY='lagon.grandbaie.v14',APPV='v158 · 10 Dec 20:40';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -460,7 +460,7 @@ function diveForm(){const P=divePick,rs=[50,100,150,200,300,500],ms=[[30,'30 min
    <label class="f">Zone radius</label><div class="btns" style="flex-wrap:wrap">${rs.map(r=>`<button class="btn ${r===P.r?'':'alt'}" data-dvr="${r}" style="min-width:60px">${r} m</button>`).join('')}</div>
    <label class="f">How long</label><div class="btns" style="flex-wrap:wrap">${ms.map(([m,l])=>`<button class="btn ${m===P.min?'':'alt'}" data-dvm="${m}" style="min-width:60px">${l}</button>`).join('')}</div>
    <label class="f" for="dvN">Divers (optional)</label><input id="dvN" type="number" inputmode="numeric" min="1" placeholder="e.g. 8" value="${P.n||''}">
-   <p class="note">Every Flow’t user, free or paid, sees this zone on the map and gets a warning when they come close. It disappears by itself at the end.</p>
+   <p class="note">Every Flowt user, free or paid, sees this zone on the map and gets a warning when they come close. It disappears by itself at the end.</p>
    <div class="btns"><button class="btn" id="dvGo">Show the zone</button><button class="btn alt" id="dvMove">Move point</button><button class="btn alt" id="dvX">Cancel</button></div>`);
   document.querySelectorAll('[data-dvr]').forEach(b=>b.onclick=()=>{P.r=+b.dataset.dvr;P.n=$('dvN').value;diveDraw();diveForm()});
   document.querySelectorAll('[data-dvm]').forEach(b=>b.onclick=()=>{P.min=+b.dataset.dvm;P.n=$('dvN').value;diveForm()});
@@ -2305,7 +2305,7 @@ function guestView(b,id){const G=guests(),old=G.find(g=>g.id===id),g=old?JSON.pa
      $('gDel').onclick=()=>{if(!confirm('Remove '+old.name+"'s access?"))return;G.splice(G.indexOf(old),1);save();flash('Access removed');svcRender('access')}}};
   draw()}
 function guestInvite(g){const o=D.owner,link=location.href.split('#')[0]+'#join='+g.id;
-  const text=`Hi ${g.name}! ${o.name||'I'} invite${o.name?'s':''} you to follow the boat ${o.boat||''} on Flow’t as ${ROLES[g.role]?ROLES[g.role][0].toLowerCase():'guest'}.\nYou will see:\n${PERMS.filter(p=>g.perms[p[0]]).map(p=>'• '+p[2]).join('\n')}\nOpen the invitation: ${link}`;
+  const text=`Hi ${g.name}! ${o.name||'I'} invite${o.name?'s':''} you to follow the boat ${o.boat||''} on Flowt as ${ROLES[g.role]?ROLES[g.role][0].toLowerCase():'guest'}.\nYou will see:\n${PERMS.filter(p=>g.perms[p[0]]).map(p=>'• '+p[2]).join('\n')}\nOpen the invitation: ${link}`;
   window.open(g.phone?`https://wa.me/${waNum(g.phone)}?text=${encodeURIComponent(text)}`:`https://wa.me/?text=${encodeURIComponent(text)}`,'_blank')}
 let DASH_ADMIN='',DASH_P={},SVC_TAB='boat';
 // ---- My Boats: boat app with tabs (Boat · Requests · Team · Papers) ----
@@ -2589,7 +2589,7 @@ function boatEdit(b){const o=D.owner;let E=(o.engines&&o.engines.length?o.engine
       <div class="grid2"><div><label class="f" for="eB${i}">Brand</label><select id="eB${i}"><option value="">— choose —</option>${ENGINE_BRANDS.map(x=>`<option${x===e.brand?' selected':''}>${x}</option>`).join('')}</select></div>${field('eH'+i,'Power (hp)','number',e.hp,'e.g. 200')}</div>
       ${field('eR'+i,'Engine reference','text',e.ref,'e.g. F200XCA, DF140BTX')}</div>`).join('')}
     ${field('bHrs','Engine hours','number',o.hours)}
-    <div class="divebox">${field('bDive','🤿 Dive centre (optional)','text',o.diveCenter||'','e.g. Blue Water Diving')}<small class="note" style="display:block;margin:2px 0 0">For dive centre boats: you can then mark where your divers are on the map. Every Flow’t user sees the zone.</small></div>
+    <div class="divebox">${field('bDive','🤿 Dive centre (optional)','text',o.diveCenter||'','e.g. Blue Water Diving')}<small class="note" style="display:block;margin:2px 0 0">For dive centre boats: you can then mark where your divers are on the map. Every Flowt user sees the zone.</small></div>
     <p class="note" style="margin:0">Your name and phone come from your account.</p>
     <button class="btn" type="submit" style="min-height:50px">Save</button></form>`;
   $('bPhDel').onclick=()=>{delete o.photo;save();$('bPhPrev').textContent='⛵';$('bPhDel').hidden=true;flash('Photo removed')};
@@ -3075,7 +3075,7 @@ function liveRender(b,view){
 
 // ---- Charter operator account (demo): availability, fleet & fixed prices, shared trips, bookings, profile ----
 const COMMISSION=0.12;
-// Directory model: Flow’t lists licensed charter companies; each one sells, operates, prices and invoices its trips.
+// Directory model: Flowt lists licensed charter companies; each one sells, operates, prices and invoices its trips.
 const DEMO_OP_LIC='TA-CH-0001 (demo)';
 function chrOps(){const L=[];if(D.op&&D.op.name)L.push({name:D.op.name,lic:D.op.licence||'',verified:opVerified(),base:'Grand Baie'});L.push({name:DEMO_OP,lic:DEMO_OP_LIC,verified:false,base:'Grand Baie'});return L}
 const chrLic=n=>{const o=chrOps().find(x=>x.name===n);return o&&o.lic?o.lic:''};
@@ -3181,7 +3181,7 @@ function crewView(b){const o=D.owner,C=crew(),today=isoD(Date.now()),idx=id=>C.f
   const rerender=()=>{save();crewView(b)};
   $('coForm').onsubmit=e=>{e.preventDefault();const n=$('coN').value.trim();if(!n)return;const ph=$('coP').value.trim();
     o.co.push({id:'c'+Date.now().toString(36),name:n,phone:ph,status:'invited'});rerender();flash(n+' invited');
-    if(ph){const msg=encodeURIComponent(`Hi ${n}, I've added you as co-owner of ${o.boat||'our boat'} on Flow’t: you'll see the roster, requests and alarms. ${location.href.split('#')[0]}`);
+    if(ph){const msg=encodeURIComponent(`Hi ${n}, I've added you as co-owner of ${o.boat||'our boat'} on Flowt: you'll see the roster, requests and alarms. ${location.href.split('#')[0]}`);
       const t=document.createElement('div');t.className='today';t.innerHTML=`<a href="https://wa.me/230${ph.replace(/\D/g,'').slice(-8)}?text=${msg}" target="_blank" rel="noopener">Send the invitation to ${esc(n)} on WhatsApp ›</a>`;b.querySelector('#coForm').after(t)}};
   if($('coDemo'))$('coDemo').onclick=()=>{o.co.push({id:'c1',name:'Marc',phone:'57111222',status:'active'},{id:'c2',name:'Sophie',phone:'57333444',status:'active'});
     const t=Date.now();o.roster.push({id:'r1',who:'me',from:isoD(t),to:isoD(t),note:'Lunch at Ilot Bernache'},{id:'r2',who:'c1',from:isoD(t+864e5*2),to:isoD(t+864e5*3),note:'Fishing weekend'},{id:'r3',who:'c2',from:isoD(t+864e5*6),to:isoD(t+864e5*6),note:''});o.todo.push({id:'t1',kind:'part',txt:'Impeller (pump noisy)',by:'c1',at:t-864e5,done:false},{id:'t2',kind:'buy',txt:'2 life jackets, child size',by:'c2',at:t-2*864e5,done:false});rerender()};
@@ -3349,7 +3349,7 @@ function slaBanner(c,side){const s=slaState(c);if(!s)return '';const who=esc(c.t
             :`<div class="sla">📅 Expected by <b>${dfmt(s.due)}</b></div>`);
   return s.k==='wait'
     ?(s.late?`<div class="sla late">⚠️ <b>Late:</b> the owner has waited more than 3 days. Answer now, or give a new date below.</div>`
-            :`<div class="sla">⏱ Answer by <b>${dfmt(s.due)}</b> (Flow’t rule: reply within 3 days). A status, a message or a date counts as an answer.</div>`)
+            :`<div class="sla">⏱ Answer by <b>${dfmt(s.due)}</b> (Flowt rule: reply within 3 days). A status, a message or a date counts as an answer.</div>`)
     :(s.late?`<div class="sla late">⚠️ The date you gave (${dfmt(s.due)}) has passed. Update the owner or give a new date below.</div>`
             :`<div class="sla">📅 Date given to the owner: <b>${dfmt(s.due)}</b></div>`)}
 function etaBox(c){if(!slaOpen(c))return '';return `<div class="dcard"><small class="note">Give the owner a date (one tap)</small><div class="etab"><button type="button" data-eta="2">+2 days</button><button type="button" data-eta="7">+1 week</button><input type="date" id="pEta" aria-label="Pick a date"><button type="button" data-eta="pick">Set</button></div></div>`}
@@ -3385,8 +3385,8 @@ function fndRender(){const b=$('fndBody'),q=FND.q.trim().toLowerCase(),all=fndLi
   else if(FND.cat){const c=fndCat(FND.cat),L=all.filter(x=>x.cats.includes(FND.cat));
     b.innerHTML=`<button class="btn alt" type="button" data-fcat="" style="align-self:flex-start">‹ All categories</button>
     <div class="fhead" style="background:${c[3]}"><span>${c[2]}</span><b>${esc(c[1])}</b><small>${L.length} provider${L.length===1?'':'s'}</small></div>
-    ${L.length?L.map(fndCard).join(''):`<div class="dcard"><p class="note" style="margin:0">No provider in this category yet. Know a good one? Tell them about Flow’t.</p></div>`}
-    <div class="dcard"><p class="note" style="margin:0 0 6px">You work in this field? Join Flow’t and receive requests from boat owners.</p><button class="btn alt" type="button" id="fndJoin" style="width:100%">I'm a professional ›</button></div>`+foot}
+    ${L.length?L.map(fndCard).join(''):`<div class="dcard"><p class="note" style="margin:0">No provider in this category yet. Know a good one? Tell them about Flowt.</p></div>`}
+    <div class="dcard"><p class="note" style="margin:0 0 6px">You work in this field? Join Flowt and receive requests from boat owners.</p><button class="btn alt" type="button" id="fndJoin" style="width:100%">I'm a professional ›</button></div>`+foot}
   else b.innerHTML=search+`<div class="fgrid" style="margin-top:12px">${FND_CATS.map(c=>fndTile(c,cnt(c[0]))).join('')}</div>`+foot;
   const qi=$('fndQ');if(qi)qi.oninput=()=>{FND.q=qi.value;const p=qi.selectionStart;fndRender();const n=$('fndQ');n.focus();n.setSelectionRange(p,p)};
   if($('fndJoin'))$('fndJoin').onclick=()=>{$('goPro').click()}}
@@ -3471,9 +3471,9 @@ function frdRender(){const S=socD(),b=$('frdBody'),F=S.friends.map(bUser).filter
   const q=(FRV==='find'&&$('frQ')?$('frQ').value:'').toLowerCase(),L=BOATERS.filter(u=>!S.friends.includes(u.id)&&(!q||(u.name+' '+u.boat+' '+u.model).toLowerCase().includes(q)));
   b.innerHTML=tabs+`<input id="frQ" type="search" placeholder="Search a boater, a boat…" value="${esc(q)}" style="width:100%">
    ${L.map(u=>`<div class="frrow">${av(u)}<span style="flex:1;min-width:0"><b>${esc(u.name)}</b><small>${esc(u.boat)} · ${esc(u.model)} · ${esc(u.base)}</small></span>${S.sent.includes(u.id)?'<span class="npill">Sent</span>':S.incoming.includes(u.id)?`<button class="npill on" style="background:#2b9a5f" data-fracc="${u.id}">Accept</button>`:`<button class="npill on" data-fradd="${u.id}">+ Add</button>`}</div>`).join('')||'<p class="note">No boater found.</p>'}
-   <div class="dcard" style="margin-top:10px"><div class="dsec">Invite a friend</div><p class="note" style="margin:0 0 8px">Your friend is not on Flow’t yet? Send them the app.</p><button class="btn alt" type="button" id="frInv" style="width:100%">💬 Invite by WhatsApp</button></div>`;
+   <div class="dcard" style="margin-top:10px"><div class="dsec">Invite a friend</div><p class="note" style="margin:0 0 8px">Your friend is not on Flowt yet? Send them the app.</p><button class="btn alt" type="button" id="frInv" style="width:100%">💬 Invite by WhatsApp</button></div>`;
   const qi=$('frQ');qi.oninput=()=>{const p=qi.selectionStart;frdRender();const n=$('frQ');n.focus();n.setSelectionRange(p,p)};
-  $('frInv').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent('Join me on Flow’t, the app for boaters in Mauritius: passes, tides, routes, and we can see each other on the water. '+location.href.split('#')[0]),'_blank')}
+  $('frInv').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent('Join me on Flowt, the app for boaters in Mauritius: passes, tides, routes, and we can see each other on the water. '+location.href.split('#')[0]),'_blank')}
 function frMapDraw(focus){const el=$('frMap');if(!el)return;if(FRM){FRM.remove();FRM=null}const S=socD();
   FRM=L.map(el,{zoomControl:false,attributionControl:false});L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18}).addTo(FRM);
   const pts=[],mk=(ll,u,me)=>L.marker(ll,{icon:L.divIcon({className:'',html:`<div class="frpin ${me?'me':''}" style="background:${me?'#1e63d6':ownCol(u.name)}">${me?'Me':esc(ownIni(u.name))}</div>`,iconSize:[34,34],iconAnchor:[17,17]})}).addTo(FRM);
@@ -3557,7 +3557,7 @@ function proBoatView(b,key){if(key==='new')return pbNew(b);const o=pbGet(key);if
   b.querySelectorAll('[data-t2done]').forEach(el=>el.onchange=()=>{const t=o.todo.find(x=>x.id===el.dataset.t2done);t.done=el.checked;rr()});
   b.querySelectorAll('[data-t2del]').forEach(el=>el.onclick=()=>{o.todo=o.todo.filter(x=>x.id!==el.dataset.t2del);rr()});
   $('coF2').onsubmit=e=>{e.preventDefault();const n=$('c2N').value.trim();if(!n)return;const ph=$('c2P').value.trim();o.co.push({id:'c'+Date.now().toString(36),name:n,phone:ph,status:'invited'});notify(`${me} added ${n} as owner`);rr();flash(n+' added');
-    if(ph)window.open(`https://wa.me/${waNum(ph)}?text=${encodeURIComponent(`Hi ${n}, ${me} has added you as owner of ${o.boat||'the boat'} on Flow’t: roster, planning and maintenance. ${location.href.split('#')[0]}`)}`,'_blank')};
+    if(ph)window.open(`https://wa.me/${waNum(ph)}?text=${encodeURIComponent(`Hi ${n}, ${me} has added you as owner of ${o.boat||'the boat'} on Flowt: roster, planning and maintenance. ${location.href.split('#')[0]}`)}`,'_blank')};
   b.querySelectorAll('[data-codel]').forEach(el=>el.onclick=()=>{const c=o.co.find(x=>x.id===el.dataset.codel);if(!confirm('Remove '+c.name+' from '+(o.boat||'the boat')+'?'))return;o.co=o.co.filter(x=>x!==c);o.roster=o.roster.filter(r=>r.who!==c.id);rr()});
   $('coEq').onclick=()=>{const sh=Math.round(100/(o.co.length+1));o.share=sh;o.co.forEach(c=>c.share=sh);rr();flash('Shares: '+sh+'% each')}}
 function pbDemo(){const me=D.pro.company,t=Date.now(),d=n=>isoD(t+n*864e5);D.proBoats=D.proBoats||{};
