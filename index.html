@@ -146,6 +146,18 @@ body:not(.dev) #card [data-a^=edit],body:not(.dev) #card [data-a^=del],body:not(
 .altlbl.late{background:#d93636}.altlbl.sel{background:#7b2cbf}
 .waybar{display:flex;gap:6px;overflow-x:auto;margin:6px 0 2px;padding-bottom:2px}.waybar button{flex:0 0 auto;min-height:36px;border-radius:18px;border:2px solid #fff;background:#fff;color:#173840;font:800 14px Barlow,sans-serif;padding:0 12px}.waybar button.late{color:#a61b1b;border-color:#ffd6d6}.waybar button.on{background:#7b2cbf;color:#fff;border-color:#fff}
 #wxChip.on{background:#ffd08a;color:#173840}
+#tbar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 56px);z-index:690;background:rgba(255,255,255,.95);color:var(--ink);border-radius:16px;padding:6px 10px 4px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+body.navmode #tbar,body.previewmode #tbar{display:none}
+#tbar.fut{background:#fff4e6;box-shadow:0 0 0 2px #e07a5f,0 2px 10px rgba(0,0,0,.25)}
+#tbar .tbtop{display:flex;align-items:center;gap:8px}#tbar .tbtx{flex:1;min-width:0;line-height:1.2}#tbar .tbtx b{font-size:15px;display:block}#tbar .tbtx span{font-size:12px;color:#4b6268;display:block}
+#tbPlay,#tbNow{border:0;border-radius:18px;height:34px;min-width:34px;padding:0 10px;font:inherit;font-weight:700;background:var(--turqbg);color:var(--deep)}#tbNow{background:var(--coral);color:#fff}#tbPlay.on{background:var(--deep);color:#fff}
+#tbar .tbtrk{position:relative;padding-bottom:14px}
+#tbR{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:2px 0 0;border:0;padding:0}
+#tbR::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:var(--tbg,#cde)}#tbR::-moz-range-track{height:10px;border-radius:5px;background:var(--tbg,#cde)}
+#tbR::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-8px;border-radius:50%;background:var(--coral);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+#tbR::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--coral);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+#tbar .tbd{position:absolute;left:13px;right:13px;bottom:0;height:14px;font-size:10px;color:#5b6f73;pointer-events:none}#tbar .tbd i{position:absolute;top:0;font-style:normal;transform:translateX(-50%);white-space:nowrap}#tbar .tbd i::before{content:'';position:absolute;left:50%;top:-10px;width:1px;height:6px;background:#8aa}
+body.tbon .banner{top:calc(env(safe-area-inset-top) + 164px)}body.tbon #wxBar{top:calc(env(safe-area-inset-top) + 164px)}
 #wxBar{position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 58px);z-index:820;display:flex;align-items:center;gap:8px;background:rgba(16,38,44,.92);color:#fff;border-radius:14px;padding:6px 8px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 #wxBar[hidden]{display:none}#wxBar button{flex:0 0 auto;width:40px;height:40px;border-radius:20px;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:16px}
 #wxTxt{flex:1;text-align:center;font-size:14px;line-height:1.25}#wxTxt b{font-size:15px}
@@ -283,6 +295,8 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <div id="map"></div>
 <div class="top"><button class="chip" id="homeBtn" aria-label="Home" style="border:0;font-size:17px">⌂</button><h1 class="toplogo" aria-label="Flowt"><svg class="wakemk" viewBox="0 0 170 104" aria-hidden="true"><path d="M166 52 L130 30 L138 52 L130 74 Z" fill="#e07a5f"/><path d="M126 38 C 96 32, 56 18, 8 8" fill="none" stroke="#2ab3b8" stroke-width="9" stroke-linecap="round"/><path d="M126 66 C 96 72, 56 86, 8 96" fill="none" stroke="#2ab3b8" stroke-width="9" stroke-linecap="round"/></svg><span>flowt</span></h1><button class="chip" id="routesChip" style="border:0;font:inherit;font-weight:600">Routes</button><button class="chip" id="devChip" aria-label="Developer mode on, tap to turn off">DEV</button><span class="chip" id="tideChip">Tide …</span><button class="chip" id="wxChip" style="border:0;font:inherit;font-weight:600" aria-label="Show wind or swell">Wind/Swell</button><span class="chip" id="gpsChip">GPS off</span></div>
 <div class="banner" id="banner"></div>
+<div id="tbar"><div class="tbtop"><button type="button" id="tbPlay" aria-label="Play the next 5 days">▶</button><div class="tbtx"><b id="tbT">Now</b><span id="tbS"></span></div><button type="button" id="tbNow" hidden>Now</button></div>
+<div class="tbtrk"><input type="range" id="tbR" min="0" max="120" step="1" value="0" aria-label="Map time: now to 5 days ahead"><div class="tbd" id="tbD"></div></div></div>
 <div id="wxBar" hidden><button id="wxPrev" aria-label="Earlier">◀</button><div id="wxTxt"></div><button id="wxNext" aria-label="Later">▶</button></div>
 <button class="fab" id="goBtn" aria-label="Plan a trip from A to B" style="font-size:15px">A→B</button>
 <button class="fab" id="locBtn" aria-label="Show my position">◎</button>
@@ -404,7 +418,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v163 · 11 Dec 07:00';
+const KEY='lagon.grandbaie.v14',APPV='v164 · 11 Dec 07:40';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -492,7 +506,9 @@ function diveCheck(p){divesLive().forEach(z=>{if(z.mine)return;const d=map.dista
 // ---- Tide (live forecast for Mauritius, or manual %) ----
 let TIDE=null,EXT=[],offsetH=0;
 const hm=ms=>new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-function nowMs(){return Date.now()+(live()?offsetH:0)*3600e3}
+function nowMs(){return live()?mapMs():Date.now()}
+function mapMs(){const t=Date.now()+offsetH*3600e3;return offsetH?Math.round(t/3600e3)*3600e3:t} // the time shown on the map (now, or up to 5 days ahead with the time bar)
+function whenTxt(ms){const d=new Date(ms),t=new Date(),days=Math.round((new Date(d.toDateString())-new Date(t.toDateString()))/864e5);return(days===0?'Today':days===1?'Tomorrow':d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric'}))+' '+hm(ms)}
 function live(){return D.settings.tideMode==='live'&&TIDE}
 function hAt(ms){const t=TIDE.t,h=TIDE.h;if(ms<=t[0])return h[0];for(let i=1;i<t.length;i++)if(ms<=t[i]){const f=(ms-t[i-1])/(t[i]-t[i-1]);return h[i-1]+(h[i]-h[i-1])*(1-Math.cos(Math.PI*f))/2}return h[h.length-1]}
 function findExtremes(){EXT=[];const t=TIDE.t,h=TIDE.h;for(let i=1;i<h.length-1;i++){
@@ -619,9 +635,9 @@ function drawWx(){
   $('wxPrev').disabled=i<=0;$('wxNext').disabled=i>=WX.t.length-1;
   if(wxField.length)wxStart();else wxStop();
 }
-$('wxChip').onclick=async()=>{wxMode=wxMode===null?'wind':wxMode==='wind'?'swell':null;wxOff=0;
+$('wxChip').onclick=async()=>{wxMode=wxMode===null?'wind':wxMode==='wind'?'swell':null;wxOff=Math.round(offsetH);
   if(wxMode&&!WX){$('wxChip').textContent='Loading…';if(!await loadWx()){wxMode=null}}drawWx()};
-function wxStep(n){const base=Math.max(0,WX.t.findIndex(t=>t>Date.now()-1800e3));wxOff=Math.max(-base,Math.min(WX.t.length-1-base,wxOff+n));drawWx()}
+function wxStep(n){const base=Math.max(0,WX.t.findIndex(t=>t>Date.now()-1800e3));wxOff=Math.max(-base,Math.min(WX.t.length-1-base,wxOff+n));offsetH=Math.max(0,Math.min(120,wxOff));drawWx();drawMap();render()}
 $('wxPrev').onclick=()=>wxStep(-3);$('wxNext').onclick=()=>wxStep(3);
 map.on('moveend',()=>{if(wxMode&&WX)drawWx()});
 // ---- 7-day forecast (Open-Meteo weather + marine) for the sea point nearest the map centre ----
@@ -862,7 +878,7 @@ function drawMap(){
     const pm=p.points[Math.floor(p.points.length/2)];
     if(s.c==='no'&&!ed)[p.points[0],p.points[p.points.length-1]].forEach(q=>tapPop(L.marker(q,{icon:L.divIcon({className:'',html:'<div class="warnmk">!</div>',iconSize:[26,26],iconAnchor:[13,13]}),title:'Why?'}).addTo(layer),()=>popAt(q,p.name+': too shallow',[tideWhy(p)].concat(p.alwaysSlow?['Slow speed anytime once passable']:[]),'#a61b1b')));
     if(wxOn(p)&&!ed){ // weather check at the lagoon end: green / yellow / red
-      const q=passEnds(p).lag,c=exitCheck(p,nowMs()),L0=c?LVL[c.lvl]:null;
+      const q=passEnds(p).lag,c=exitCheck(p,mapMs()),L0=c?LVL[c.lvl]:null;
       tapPop(L.marker(q,{zIndexOffset:500,icon:L.divIcon({className:'',html:`<div class="exitmk2 ${c?L0.c:'unk'}"><span>${c?L0.i:'?'}</span></div>`,iconSize:[30,30],iconAnchor:s.c==='no'?[-4,15]:[15,15]}),title:'Weather'}).addTo(layer),
         ()=>!c?popAt(q,p.name+': weather now',['Wind and swell not loaded yet (needs internet).'],'#555'):popAtHtml(q,p.name+': '+L0.i+' '+L0.t,exitWhy(p,c),L0.col));
     }
@@ -925,7 +941,7 @@ function drawMap(){
     tap(L.circleMarker([s.lat,s.lng],{radius:10,color:'#fff',weight:3,fillColor:col,fillOpacity:1}).addTo(layer).bindTooltip(esc(s.name),{className:'lbl',permanent:map.getZoom()>=15,direction:'right',offset:[10,0]}),()=>openSpot(s.id));
   });
   drawDrawing();
-  const r=rising();$('tideChip').textContent='Tide '+tidePct()+'%'+(r==null?'':r?' ↑':' ↓')+(offsetH&&live()?' · '+hm(nowMs()):'');
+  const r=rising();$('tideChip').textContent='Tide '+tidePct()+'%'+(r==null?'':r?' ↑':' ↓')+(offsetH?' · ⏩':'');try{tbSync()}catch(e){}
 }
 map.on('zoomend',drawMap);
 
@@ -1009,6 +1025,34 @@ function colTestLoop(){if(!colTest)return;const now=performance.now(),dt=Math.mi
   colCheck();setTimeout(colTestLoop,250)}
 $('colBtn').onclick=()=>colTest?colTestStop():colTestStart();
 $('colAlert').addEventListener('click',e=>{const b=e.target.closest('[data-colt]');if(!b||!colTest)return;if(b.dataset.colt==='r')colTest.me.cog=rel(colTest.me.cog+30);else colTest.me.sog=5;colCheck()});
+
+// ---- Time bar: slide the map from now to 5 days ahead (tide, wind, swell and passes follow the forecast) ----
+const TB_MAX=120;let tbRaf=0,tbPlayT=null,tbLastW=null;
+function tbTrack(){ // night shading on the track, and day labels
+  const t0=Date.now(),st=[],D0=new Date(t0);let night=null;
+  for(let h=0;h<=TB_MAX;h+=0.5){const d=new Date(t0+h*3600e3),x=d.getHours()+d.getMinutes()/60,n=x<6||x>=18.75;if(n!==night){const pc=(h/TB_MAX*100).toFixed(2);if(night!==null)st.push(`${night?'#8fa7c4':'#bfe9e6'} ${pc}%`);st.push(`${n?'#8fa7c4':'#bfe9e6'} ${pc}%`);night=n}}
+  st.push(`${night?'#8fa7c4':'#bfe9e6'} 100%`);$('tbR').style.setProperty('--tbg',`linear-gradient(90deg,${st.join(',')})`);
+  let h='';for(let k=1;k<=5;k++){const m=new Date(D0.getFullYear(),D0.getMonth(),D0.getDate()+k).getTime(),hh=(m-t0)/3600e3;if(hh>TB_MAX)break;
+    h+=`<i style="left:${(hh/TB_MAX*100).toFixed(1)}%">${k===1?'Tomorrow':new Date(m).toLocaleDateString('en-GB',{weekday:'short'})}</i>`}
+  $('tbD').innerHTML=h}
+function tbSum(){const ms=mapMs(),a=[];
+  if(live()){const r=rising();a.push('Tide '+tidePct()+'%'+(r==null?'':r?' ↑':' ↓'))}
+  if(WX&&WX.t){let i=WX.t.findIndex(t=>t>ms-1800e3);if(i>=0){const c=map.getCenter();let w=null,sw=null,dw=Infinity,ds=Infinity;
+    WXG.forEach((g,k)=>{const d=map.distance(c,g),x=WX.wind[k]&&WX.wind[k][i],y=WX.swell[k]&&WX.swell[k][i];if(x&&d<dw){dw=d;w=x}if(y&&d<ds){ds=d;sw=y}});
+    if(w)a.push(`Wind ${Math.round(w.s)} kn ${compass(w.d)}`);if(sw)a.push(`Swell ${sw.h.toFixed(1)} m`)}}
+  try{const n=[0,0,0];D.passages.filter(wxOn).forEach(p=>{const c=exitCheck(p,ms);if(c)n[c.lvl]++});if(n[0]+n[1]+n[2])a.push(`Passes 🟢${n[0]} 🟡${n[1]} 🔴${n[2]}`)}catch(e){}
+  return a.join(' · ')||(WX?'':'Forecast not loaded (needs internet)')}
+function tbSync(){const R=$('tbR');if(!R)return;if(+R.value!==offsetH&&document.activeElement!==R)R.value=offsetH;
+  $('tbT').textContent=offsetH?whenTxt(mapMs())+' · forecast':'Now';$('tbS').textContent=tbSum();$('tbNow').hidden=!offsetH;$('tbar').classList.toggle('fut',!!offsetH)}
+function tbSet(h){offsetH=Math.max(0,Math.min(TB_MAX,Math.round(h)));wxOff=offsetH;PCT=null;
+  if(!WX&&D.passages.some(wxOn)&&!tbLastW){tbLastW=loadWx().then(()=>{tbLastW=null;tbApply()})}
+  if(tbRaf)return;tbRaf=requestAnimationFrame(tbApply)}
+function tbApply(){tbRaf=0;drawMap();if(wxMode)drawWx();const y=$('panel')?$('panel').scrollTop:0;render();if($('panel'))$('panel').scrollTop=y;tbSync()}
+function tbPlay(on){clearInterval(tbPlayT);tbPlayT=null;$('tbPlay').classList.toggle('on',!!on);$('tbPlay').textContent=on?'❚❚':'▶';
+  if(on){if(offsetH>=TB_MAX)tbSet(0);tbPlayT=setInterval(()=>{if(offsetH>=TB_MAX)return tbPlay(false);tbSet(offsetH+1)},350)}}
+$('tbR').addEventListener('input',e=>{tbPlay(false);tbSet(+e.target.value)});
+$('tbNow').onclick=()=>{tbPlay(false);tbSet(0)};$('tbPlay').onclick=()=>tbPlay(!tbPlayT);
+document.body.classList.add('tbon');tbTrack();setInterval(()=>{tbTrack();tbSync()},6e5);map.on('moveend',()=>{try{tbSync()}catch(e){}});
 
 // ---- Exit alert on passes: is the weather OK to go out to sea through this pass? ----
 function passEnds(p){const a=p.points[0],b=p.points[p.points.length-1];return p.lagoonEnd==='end'?{lag:b,sea:a}:{lag:a,sea:b}}
@@ -1779,15 +1823,15 @@ function tideBlock(){
   return `<div class="seg2"><label><input type="radio" name="tm" value="live"${st.tideMode==='live'?' checked':''}> Live tide (Mauritius)</label><label><input type="radio" name="tm" value="manual"${st.tideMode!=='live'?' checked':''}> Manual</label></div>
   <div class="big">${p}%${r==null?'':r?' <span style="font-size:20px">rising</span>':' <span style="font-size:20px">falling</span>'}</div>
   ${sunLine()}
-  <div class="note">${L?(offsetH?'At '+hm(nowMs())+' · ':'Now · ')+next:st.tideMode==='live'?'Loading live tide…':'0% = low tide, 100% = high tide. Set it from the tide table.'}</div>
+  <div class="note">${L?(offsetH?'At '+whenTxt(nowMs())+' · ':'Now · ')+next:st.tideMode==='live'?'Loading live tide…':'0% = low tide, 100% = high tide. Set it from the tide table.'}</div>
   ${tideCurve()}
-  ${L?`<label class="f" for="ahead">Plan ahead: ${offsetH?'+'+offsetH+' h ('+hm(nowMs())+')':'now'}</label><input type="range" id="ahead" min="0" max="24" step="0.5" value="${offsetH}">`
+  ${L?`<label class="f" for="ahead">Plan ahead: ${offsetH?whenTxt(nowMs()):'now'}</label><input type="range" id="ahead" min="0" max="120" step="1" value="${offsetH}">`
      :`<input type="range" id="pct" min="0" max="100" step="5" value="${st.pct}" aria-label="Tide percent">`}
   <p class="note">Live tide: Open-Meteo forecast model, approximate near the coast. Guide only, not for navigation.</p>`;
 }
 function bindTide(){
   document.querySelectorAll('input[name=tm]').forEach(x=>x.onchange=()=>{D.settings.tideMode=x.value;save();if(x.value==='live'&&!TIDE)loadTide();drawMap();render()});
-  if($('ahead'))$('ahead').oninput=e=>{offsetH=+e.target.value;drawMap();const y=$('panel').scrollTop;render();$('panel').scrollTop=y;$('ahead').focus()};
+  if($('ahead'))$('ahead').oninput=e=>{offsetH=+e.target.value;wxOff=Math.round(offsetH);if(wxMode)drawWx();drawMap();const y=$('panel').scrollTop;render();$('panel').scrollTop=y;$('ahead').focus()};
   if($('pct'))$('pct').oninput=e=>{D.settings.pct=+e.target.value;save();drawMap();const y=$('panel').scrollTop;render();$('panel').scrollTop=y;$('pct').focus()};
 }
 function refreshTide(){if(M3&&m3ready&&NAV)draw3d();drawMap();const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&$('panel').contains(a)))render()}
@@ -1806,6 +1850,7 @@ const brg=(a,b)=>{const p1=a[0]*Math.PI/180,p2=b[0]*Math.PI/180,dl=(b[1]-a[1])*M
 const deg3=d=>String(Math.round(d)%360).padStart(3,'0')+'°';
 const nm=m=>m<926?Math.round(m)+' m':(m/1852).toFixed(2)+' NM';
 function startNav(name,pts,speeds,orient,W,sim){if(!navPaid()&&!tripFree(TRIP)&&!DEV&&!sim)return navPaywall(null);
+  if(!sim&&offsetH){tbPlay(false);offsetH=0;wxOff=0;tbSync()} // real navigation always uses the conditions now
   pts=pts.slice();speeds=(speeds||[]).slice();W=W?{l:W.l.slice(),r:W.r.slice()}:null;
   if(orient&&me&&map.distance(me,pts[pts.length-1])<map.distance(me,pts[0])){pts.reverse();speeds.reverse();if(W)W={l:W.r.reverse(),r:W.l.reverse()}}
   const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+map.distance(pts[i-1],pts[i]));
