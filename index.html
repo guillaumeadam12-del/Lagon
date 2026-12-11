@@ -110,6 +110,7 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--teal);he
 #navp[hidden],#navBanner[hidden]{display:none}
 body.navmode .sheet,body.navmode #addBtn,body.navmode #goBtn,body.navmode .top{display:none}
 body.navmode #locBtn{bottom:calc(var(--navh,170px) + 14px)}
+.onc{background:none;border:0}.onc svg{width:30px;height:30px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 #navBanner{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:700;display:flex;align-items:center;gap:12px;background:#1aa35b;color:#fff;border-radius:16px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.35);transition:background .3s}
 #navBanner.warn{background:#e08a00}#navBanner.off{background:#d93636}#navBanner.done{background:#0e4a5a}
 #turnIcon{width:64px;height:64px;flex:none;transition:transform .4s}#turnIcon path{fill:#fff}
@@ -390,7 +391,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v159 · 10 Dec 22:00';
+const KEY='lagon.grandbaie.v14',APPV='v160 · 11 Dec 07:10';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1760,7 +1761,7 @@ function maneuvers(pts,cum,speeds){
 }
 function manText(m){if(m.arrive)return'Arrive';if(m.speed)return m.speed==='plane'?'Back on plane':m.speed==='idle'?'Idle, engine up':'Slow down';
   const a=Math.abs(m.ang),side=m.ang<0?'left':'right';return(a<60?'Bear ':a<120?'Turn ':'Sharp ')+side}
-function stopNav(){document.body.classList.remove('outcor');simStop();close3d();NAV=null;document.body.classList.remove('navmode');$('navp').hidden=true;$('navBanner').hidden=true;drawMap()}
+function stopNav(){document.body.classList.remove('outcor');if(NAV&&NAV.oncMk)map.removeLayer(NAV.oncMk);simStop();close3d();NAV=null;document.body.classList.remove('navmode');$('navp').hidden=true;$('navBanner').hidden=true;drawMap()}
 $('navStop').onclick=stopNav;
 // ---- Staying inside the drawn width: route corridor and pass channels ----
 // Arrows on the edges where the way narrows (pointing in) or widens (pointing out), in the direction of travel
@@ -1807,6 +1808,44 @@ function corridorShow(N,c){const B=$('navBanner'),bad=(c.route&&c.route.out)||(c
   else if(c.route&&c.route.out){B.classList.add('off');$('nbInstr').textContent='Outside the route: steer back in'}
   let msg='';if(c.narrow)msg=`⚠ Narrows ahead: ${Math.round(c.narrow.w)} m wide in ${Math.round(c.narrow.d)} m`;if(c.pass&&c.pass.inside)msg=(msg?msg+' · ':'')+`In ${c.pass.p.name}: keep inside the channel`;
   return msg}
+// ---- Meeting another boat on the same route (COLREG rule 9 narrow channels + rule 14 head-on) ----
+// Both boats keep to their own starboard (right) side, so they pass port to port.
+// If the route is too narrow for two boats where they would meet, the boat already in the narrow part goes first, the other waits.
+const MEET_W=16;
+function navState(){return NAV} // m: total width needed for two boats to pass each other
+function trafficNow(N){ // other Flowt boats under way near me. Demo: a simulated boat during a simulation. Real users need the shared server.
+  const T=[];if(N.sim&&N.sim.other){const o=N.sim.other,c=routeAt(N,o.dist),b=routeAt(N,Math.max(0,o.dist-30)),h=brg(c.p,b.p);T.push({id:o.id,name:o.name,boat:o.boat,p:geoDest(c.p,h+90,o.off),h,kn:o.kn})}
+  return T}
+function projRoute(N,P){const lat0=P[0],X=toXY(P,lat0);let b={d:Infinity};
+  for(let i=0;i<N.pts.length-1;i++){const A=toXY(N.pts[i],lat0),B=toXY(N.pts[i+1],lat0),dx=B[0]-A[0],dy=B[1]-A[1],L2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((X[0]-A[0])*dx+(X[1]-A[1])*dy)/L2)),d=Math.hypot(X[0]-(A[0]+t*dx),X[1]-(A[1]+t*dy));
+    if(d<b.d)b={d,i,t,along:N.cum[i]+t*(N.cum[i+1]-N.cum[i]),side:Math.sign(dx*(X[1]-A[1])-dy*(X[0]-A[0]))}}return b}
+function meetCheck(N,best,along){const my=N.sog||8,R=[];
+  trafficNow(N).forEach(o=>{const q=projRoute(N,o.p);if(!isFinite(q.d))return;const w=navWidthAt(N,q.along),half=w?Math.max(w.l,w.r):10;
+    if(q.d>half+30)return; // not on my route
+    const rb=brg(N.pts[q.i],N.pts[q.i+1]),opp=Math.abs(((o.h-rb+540)%360)-180)>120;if(!opp)return; // same direction: not a meeting
+    const gap=q.along-along;if(gap<-15||gap>700)return; // behind me, or still far
+    const meetAt=along+Math.max(0,gap)*my/(my+(o.kn||8)),mins=Math.max(0,gap)/1852/((my+(o.kn||8))||1)*60;
+    let narrow=null;if(N.W){const segs=[];let a0=null,a1=null,top=Math.min(N.cum[N.cum.length-1],q.along+10);
+      for(let a=Math.max(0,along-60);a<=top+5;a+=5){const x=a<=top?navWidthAt(N,a):{l:99,r:0};if(x.l+x.r<MEET_W){if(a0==null)a0=a;a1=a}else if(a0!=null){segs.push([a0,a1]);a0=null}}
+      const dd=g=>meetAt<g[0]?g[0]-meetAt:meetAt>g[1]?meetAt-g[1]:0,g=segs.filter(g=>g[1]>=along-10&&dd(g)<80).sort((x,y)=>dd(x)-dd(y))[0];
+      if(g){const[n0,n1]=g,meIn=along>=n0,heIn=q.along<=n1,meTo=Math.max(0,n0-along),heTo=Math.max(0,q.along-n1);
+        const meFirst=meIn&&!heIn?true:heIn&&!meIn?false:meTo<heTo-5?true:meTo>heTo+5?false:String(D.owner&&D.owner.name||'me')<String(o.name);
+        narrow={a0:n0,a1:n1,meFirst,wait:Math.max(0,n0-along-20)}}}
+    R.push({o,gap,meetAt,mins,narrow,onRight:best.side<=0&&best.d>=1.5})});
+  return R.sort((a,b)=>a.gap-b.gap)[0]||null}
+function meetShow(N,m){const B=$('navBanner');
+  if(!m){N.meetN=null;if(N.meet){N.meet=null}if(N.oncMk){map.removeLayer(N.oncMk);N.oncMk=null}N.onc=null;return''}
+  N.onc=m.o;N.meetN=m.narrow;const who=m.o.boat+(m.o.name?' ('+m.o.name.split(' ')[0]+')':''),key=m.o.id+(m.narrow?(m.narrow.meFirst?'g':'w'):'');
+  if(!N.meet||N.meet!==key){N.meet=key;if(navigator.vibrate)navigator.vibrate([200,100,200,100,200])}
+  const ic=L.divIcon({className:'onc',html:`<svg viewBox="0 0 40 40" style="transform:rotate(${m.o.h}deg)"><path d="M20 3 L33 35 L20 28 L7 35Z" fill="#e07a5f" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`,iconSize:[30,30],iconAnchor:[15,15]});
+  if(!N.oncMk)N.oncMk=L.marker(m.o.p,{icon:ic,interactive:false,zIndexOffset:900}).addTo(map);else{N.oncMk.setLatLng(m.o.p);N.oncMk.setIcon(ic)}
+  if(B.classList.contains('off'))return'⛴ Oncoming boat: '+who; // the red alert (outside the route) stays first
+  B.classList.add('warn');const d=Math.max(0,Math.round(m.gap));$('nbDist').textContent=d+' m';
+  if(m.narrow&&!m.narrow.meFirst){$('nbInstr').textContent=m.narrow.wait>15?`Slow down: stop in ${Math.round(m.narrow.wait)} m`:'Stop here: let the boat pass';$('turnIcon').style.transform='rotate(0deg)';
+    return`⛴ ${who} is coming through the narrow part (under ${MEET_W} m). Wait before it, keep to your right, pass port to port`}
+  $('nbInstr').textContent=m.onRight?'Oncoming boat: stay on your right':'Oncoming boat: keep right ▶';$('turnIcon').style.transform='rotate(35deg)';
+  if(!m.onRight)$('nbSteer').textContent='Move to the starboard side of the route';
+  return m.narrow?`⛴ ${who}: you go first through the narrow part, the other boat waits. Keep right, pass port to port`:`⛴ ${who} oncoming in ${d} m${m.mins>=1?' (~'+Math.round(m.mins)+' min)':''}. Keep to your starboard side, pass port to port`}
 function navUpdate(pos){
   const N=NAV,P=[pos.coords.latitude,pos.coords.longitude],pts=N.pts,lat0=P[0],XY=toXY(P,lat0);
   // course & speed over ground
@@ -1852,6 +1891,7 @@ function navUpdate(pos){
   document.documentElement.style.setProperty('--navh',$('navp').offsetHeight+'px');
   N.pos=P;N.xte=best.d;N.along=along;N.fixT=performance.now();
   {const c=corridorCheck(N,best,along),m=corridorShow(N,c);if(m&&left>=30)$('navNext').textContent=m+($('navNext').textContent?' · '+$('navNext').textContent:'')}
+  if(left>=30){let mm='';try{mm=meetShow(N,meetCheck(N,best,along))}catch(e){}if(mm)$('navNext').textContent=mm+($('navNext').textContent?' · '+$('navNext').textContent:'')}
   if($('nav3d').hidden){if(follow){if(!N.zoomed){map.setView(P,17,{animate:false});N.zoomed=true}else map.panTo(P,{animate:true,duration:.25})}
     if(N.l2){const i=N.idx,k=N.cum[i+1]-N.cum[i]||1,f=Math.max(0,Math.min(1,(along-N.cum[i])/k));N.l2.done.setLatLngs(N.pts.slice(0,i+1).concat([[N.pts[i][0]+(N.pts[i+1][0]-N.pts[i][0])*f,N.pts[i][1]+(N.pts[i+1][1]-N.pts[i][1])*f]]));N.l2.aim.setLatLngs([P,T])}}
   update3d();
@@ -1906,6 +1946,7 @@ function draw3d(){
   if(doneP.length>1)h+=`<polyline points="${doneP.map(pr).join(' ')}" fill="none" stroke="#9aa9ad" stroke-opacity=".85" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
   h+=`<polyline points="${restP.map(pr).join(' ')}" fill="none" stroke="#ffd84d" stroke-width="3" stroke-dasharray="14 16" stroke-linejoin="round"/>`;
   const e=N.pts[N.pts.length-1];h+=`<circle cx="${pr(e).split(',')[0]}" cy="${pr(e).split(',')[1]}" r="${Math.max(7,w*.6)}" fill="#fff" stroke="#7b2cbf" stroke-width="4"/>`;
+  if(N.onc){const q=M3.project([N.onc.p[1],N.onc.p[0]]),t=geoDest(N.onc.p,N.onc.h,8),q2=M3.project([t[1],t[0]]),ang=Math.atan2(q2.x-q.x,-(q2.y-q.y))*180/Math.PI;h+=`<g transform="translate(${q.x.toFixed(1)},${q.y.toFixed(1)}) rotate(${ang.toFixed(0)}) translate(-15,-15) scale(.75)"><path d="M20 3 L33 35 L20 28 L7 35Z" fill="#e07a5f" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g>`}
   if(N.target&&N.pos)h+=`<polyline points="${pr(N.pos)} ${pr(N.target)}" fill="none" stroke="#ffd08a" stroke-width="3" stroke-dasharray="6 6"/>`;
   ov.innerHTML=h;
 }
@@ -1979,7 +2020,8 @@ $('pvDet').onclick=()=>{const id=PREV.rid;endPreview();openRoute(id)};
 // ---- Simulation: a virtual boat follows the route ----
 function simStart(){
   const N=NAV;if(!N)return;const kn=N.simKn||10;
-  N.sim={dist:N.simMode&&!N.simUsed?0:Math.max(0,N.along||0),kn,last:performance.now(),lastNav:0,phase:0,off:0};$('simLR').hidden=false;N.simUsed=true;if(meAcc){map.removeLayer(meAcc);meAcc=null}
+  N.sim={dist:N.simMode&&!N.simUsed?0:Math.max(0,N.along||0),kn,last:performance.now(),lastNav:0,phase:0,off:0};
+  {const tot=N.cum[N.cum.length-1];if(tot>500&&N.simOnc!==false)N.sim.other={id:'u1',name:'Marc Lagesse',boat:'Blue Marlin',dist:Math.min(tot,N.sim.dist+Math.min(1200,tot*.7)),kn:8,off:0}}$('simLR').hidden=false;N.simUsed=true;if(meAcc){map.removeLayer(meAcc);meAcc=null}
   $('simBtn').textContent='Stop sim';$('simBtn').classList.add('on');$('simX').hidden=false;
   requestAnimationFrame(simLoop);
 }
@@ -1989,14 +2031,16 @@ function simLoop(ts){
   const N=NAV;if(!N||!N.sim)return;const S=N.sim,dt=Math.min(.1,(ts-S.last)/1000);S.last=ts;
   const x=+$('simX').value||1,total=N.cum[N.cum.length-1];
   const here=routeAt(N,S.dist),sp=N.speeds[here.k]||'plane',kn=sp==='idle'?3:sp==='slow'?6:S.kn;
-  S.dist=Math.min(total,S.dist+kn/1.94384*dt*x);
+  const MN=N.meetN,meHold=MN&&!MN.meFirst&&S.dist<MN.a0&&MN.a0-S.dist<35; // the simulated skipper waits before the narrow part
+  if(!meHold)S.dist=Math.min(total,S.dist+kn/1.94384*dt*x);
+  if(S.other){const o=S.other,heHold=MN&&MN.meFirst&&o.dist>MN.a1&&o.dist-MN.a1<35&&S.dist<MN.a1+5;o.kn=heHold?0:8;o.dist-=o.kn/1.94384*dt*x;const g=o.dist-S.dist;o.off=g<350&&g>-60?Math.min(6,o.off+dt*x*1.5):Math.max(0,o.off-dt*x);if(o.dist<0)S.other=null} // demo boat keeps to its own starboard when close
   const cur=routeAt(N,S.dist),ahead=routeAt(N,Math.min(total,S.dist+60)),h=brg(cur.p,ahead.p);
   // gentle sideways drift so you can see the corrections
   const off=S.off,hr=(h+90)*Math.PI/180;
   const p=[cur.p[0]+off*Math.cos(hr)/110540,cur.p[1]+off*Math.sin(hr)/(111320*Math.cos(cur.p[0]*Math.PI/180))],hd=h;
   N.simP={p,h:hd};me=p;
   if(!meMk){meMk=L.circleMarker(me,{radius:8,color:'#fff',weight:3,fillColor:'#0288d1',fillOpacity:1}).addTo(map)}else meMk.setLatLng(me);
-  if(ts-S.lastNav>250){S.lastNav=ts;passCheck(p);navUpdate({coords:{latitude:p[0],longitude:p[1],speed:kn/1.94384,heading:hd}});$('gpsChip').textContent='SIM '+x+'×'}
+  if(ts-S.lastNav>250){S.lastNav=ts;passCheck(p);navUpdate({coords:{latitude:p[0],longitude:p[1],speed:meHold?0:kn/1.94384,heading:hd}});$('gpsChip').textContent='SIM '+x+'×'}
   if(total-S.dist<3){navUpdate({coords:{latitude:p[0],longitude:p[1],speed:0,heading:hd}});simStop();flash('Simulation finished: arrived');return}
   requestAnimationFrame(simLoop);
 }
