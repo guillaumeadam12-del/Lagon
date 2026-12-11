@@ -418,7 +418,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v164 · 11 Dec 07:40';
+const KEY='lagon.grandbaie.v14',APPV='v165 · 11 Dec 07:25';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -633,7 +633,7 @@ function drawWx(){
     ?`<b>Wind ${Math.round(near.v.s)} kn from ${compass(near.v.d)}</b> · gusts ${Math.round(near.v.g)} kn<br>${when}`
     :`<b>Swell ${near.v.h.toFixed(1)} m from ${compass(near.v.d)}</b>${near.v.p?' · '+Math.round(near.v.p)+' s':''}<br>${when}`;
   $('wxPrev').disabled=i<=0;$('wxNext').disabled=i>=WX.t.length-1;
-  if(wxField.length)wxStart();else wxStop();
+  if(wxField.length){if(!wxRaf)wxStart()}else wxStop();
 }
 $('wxChip').onclick=async()=>{wxMode=wxMode===null?'wind':wxMode==='wind'?'swell':null;wxOff=Math.round(offsetH);
   if(wxMode&&!WX){$('wxChip').textContent='Loading…';if(!await loadWx()){wxMode=null}}drawWx()};
@@ -750,9 +750,11 @@ function firstHit(line,poly){const L2=line.map(PJ),{P,b}=pjPoly(poly);
 // routeIssues is called for every route on every redraw: remember the answer until the route, the zones or the tide change.
 const _RIC=new WeakMap();
 const ptsKey=pts=>{let h=pts.length;pts.forEach((p,i)=>{h+=p[0]*(13+i%7)+p[1]*(17+i%5)});return h};
-function zonesKey(){return D.zones.map(z=>z.type+'/'+z.minTide+'/'+z.maxTide+'/'+z.minDepth+'/'+ptsKey(z.points)).join(',')}
-function routeIssues(v){const k=tidePct()+'|'+zonesKey()+'|'+ptsKey(v.points);
-  const c=_RIC.get(v.points);if(c&&c.k===k)return c.r;const r=routeIssues0(v);_RIC.set(v.points,{k,r});return r}
+let _ZK=null;function zonesKey(){const t=performance.now();if(_ZK&&t-_ZK.t<400)return _ZK.k; // reused for a moment: many calls in one redraw
+  const k=D.zones.map(z=>z.type+'/'+z.minTide+'/'+z.maxTide+'/'+z.minDepth+'/'+ptsKey(z.points)).join(',')+'#'+D.passages.map(p=>p.minTide+'/'+p.minDepth+'/'+(p.alwaysSlow?1:0)+'/'+ptsKey(p.points)).join(',');_ZK={t,k};return k}
+function routeIssues(v){const base=zonesKey()+'|'+ptsKey(v.points)+'|'+D.settings.down+'/'+D.settings.up+'/'+D.settings.margin,pct=tidePct();
+  let c=_RIC.get(v.points);if(!c||c.base!==base){c={base,m:new Map()};_RIC.set(v.points,c)} // one answer per tide %, kept until the route, zones, passes or drafts change
+  if(c.m.has(pct))return c.m.get(pct);const r=routeIssues0(v);c.m.set(pct,r);return r}
 function routeIssues0(v){
   const out=[];
   D.zones.forEach(z=>{if(z.points.length<3||z.type==='open')return;const i=firstHit(v.points,z.points);if(i<0)return;
@@ -1047,10 +1049,13 @@ function tbSync(){const R=$('tbR');if(!R)return;if(+R.value!==offsetH&&document.
 function tbSet(h){offsetH=Math.max(0,Math.min(TB_MAX,Math.round(h)));wxOff=offsetH;PCT=null;
   if(!WX&&D.passages.some(wxOn)&&!tbLastW){tbLastW=loadWx().then(()=>{tbLastW=null;tbApply()})}
   if(tbRaf)return;tbRaf=requestAnimationFrame(tbApply)}
-function tbApply(){tbRaf=0;drawMap();if(wxMode)drawWx();const y=$('panel')?$('panel').scrollTop:0;render();if($('panel'))$('panel').scrollTop=y;tbSync()}
-function tbPlay(on){clearInterval(tbPlayT);tbPlayT=null;$('tbPlay').classList.toggle('on',!!on);$('tbPlay').textContent=on?'❚❚':'▶';
-  if(on){if(offsetH>=TB_MAX)tbSet(0);tbPlayT=setInterval(()=>{if(offsetH>=TB_MAX)return tbPlay(false);tbSet(offsetH+1)},350)}}
-$('tbR').addEventListener('input',e=>{tbPlay(false);tbSet(+e.target.value)});
+function tbApply(){tbRaf=0;drawMap();if(wxMode)drawWx();tbSync();clearTimeout(tbRT);tbRT=setTimeout(tbPanel,tbBusy()?100000:250)}
+let tbRT=null,tbDrag=false;const tbBusy=()=>tbDrag||!!tbPlayT;
+function tbPanel(){clearTimeout(tbRT);const P=$('panel'),y=P?P.scrollTop:0;render();if(P)P.scrollTop=y}
+function tbPlay(on){const was=!!tbPlayT;clearInterval(tbPlayT);tbPlayT=null;if(was&&!on){clearTimeout(tbRT);tbRT=setTimeout(tbPanel,120)}$('tbPlay').classList.toggle('on',!!on);$('tbPlay').textContent=on?'❚❚':'▶';
+  if(on){if(offsetH>=TB_MAX)tbSet(0);tbPlayT=setInterval(()=>{if(offsetH>=TB_MAX)return tbPlay(false);tbSet(offsetH+1)},180)}}
+$('tbR').addEventListener('input',e=>{if(tbPlayT)tbPlay(false);tbDrag=true;tbSet(+e.target.value)});
+['change','pointerup','touchend','mouseup','keyup'].forEach(ev=>$('tbR').addEventListener(ev,()=>{tbDrag=false;clearTimeout(tbRT);tbRT=setTimeout(tbPanel,120)}));
 $('tbNow').onclick=()=>{tbPlay(false);tbSet(0)};$('tbPlay').onclick=()=>tbPlay(!tbPlayT);
 document.body.classList.add('tbon');tbTrack();setInterval(()=>{tbTrack();tbSync()},6e5);map.on('moveend',()=>{try{tbSync()}catch(e){}});
 
