@@ -157,6 +157,17 @@ body.navmode #wxBar,body.previewmode #wxBar{display:none}
 .fday h3{margin:0;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:8px}.fday h3 .ic{font-size:22px}
 .fday .l{font-size:14px;margin-top:4px;line-height:1.35}.fday .chip2{display:inline-block;border-radius:8px;padding:1px 6px;font-weight:800;color:#173840}
 .fhrs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px;text-align:center;font-size:12.5px}.fhrs div{background:#f4f0e6;border-radius:8px;padding:5px 2px}.fhrs b{display:block;font-size:13px}
+#colBtn{left:12px;right:auto;bottom:calc(var(--sheet) + 76px);font-size:24px;display:none}body.dev #colBtn{display:grid}#colBtn.on{background:#e07a5f}
+body.navmode #colBtn,body.previewmode #colBtn{display:none!important}
+#colAlert{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 58px);z-index:720;background:#e08a00;color:#fff;border-radius:16px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+#colAlert[hidden]{display:none}#colAlert.red{background:#d93636;animation:caPulse 1s infinite alternate}
+@keyframes caPulse{to{box-shadow:0 0 0 6px rgba(217,54,54,.35),0 4px 16px rgba(0,0,0,.35)}}
+@media(prefers-reduced-motion:reduce){#colAlert.red{animation:none}}
+body.navmode #colAlert{top:calc(env(safe-area-inset-top) + 112px)}
+#colAlert .cah{display:flex;align-items:baseline;gap:8px;justify-content:space-between}#colAlert .cah b{font-size:19px}#colAlert .cah span{font-size:13px;opacity:.9;white-space:nowrap}
+#colAlert .cas{font-size:13px;opacity:.95;margin-top:2px}#colAlert .caa{font-size:15px;font-weight:700;margin-top:6px}#colAlert .caa small{display:block;font-weight:400;font-size:11px;opacity:.85}
+#colAlert .cab{display:flex;gap:6px;margin-top:8px}#colAlert .cab:empty{display:none}#colAlert .cab button{flex:1;border:0;border-radius:10px;padding:8px;font:inherit;font-weight:700;background:rgba(255,255,255,.92);color:#173840}
+.colmk{background:none;border:0}.colmk svg{width:28px;height:28px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 #ancBtn{left:12px;right:auto;bottom:calc(var(--sheet) + 14px);font-size:26px}#ancBtn.on{background:#1e88e5;color:#fff}
 #ancInfo{position:fixed;left:70px;bottom:calc(var(--sheet) + 26px);z-index:500;background:rgba(16,38,44,.9);color:#fff;border-radius:14px;padding:5px 10px;font:700 14px Barlow,sans-serif}
 #ancInfo.warn{background:#d93636}
@@ -275,7 +286,9 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <div id="wxBar" hidden><button id="wxPrev" aria-label="Earlier">◀</button><div id="wxTxt"></div><button id="wxNext" aria-label="Later">▶</button></div>
 <button class="fab" id="goBtn" aria-label="Plan a trip from A to B" style="font-size:15px">A→B</button>
 <button class="fab" id="locBtn" aria-label="Show my position">◎</button>
-<button class="fab" id="ancBtn" aria-label="Anchor alarm">⚓</button><div id="ancInfo" hidden></div>
+<button class="fab" id="ancBtn" aria-label="Anchor alarm">⚓</button>
+<button class="fab" id="colBtn" aria-label="Test the collision alert">🚤</button>
+<div id="colAlert" hidden role="alert" aria-live="assertive"><div class="cah"><b id="caT"></b><span id="caD"></span></div><div class="cas" id="caS"></div><div class="caa" id="caA"></div><div class="cab" id="caB"></div></div><div id="ancInfo" hidden></div>
 <div id="ancAlarm" hidden role="alertdialog" aria-live="assertive"><div class="big">⚓ ANCHOR DRAGGING</div><div id="ancAlarmTxt"></div>
 <div class="btns" style="justify-content:center"><button class="btn" id="ancSilence">Silence 2 min</button><button class="btn alt" id="ancOk">I'm OK</button><button class="btn danger" id="ancUp">Raise anchor</button></div></div>
 <button class="fab" id="addBtn" aria-label="Add">+</button>
@@ -391,7 +404,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v161 · 11 Dec 06:50';
+const KEY='lagon.grandbaie.v14',APPV='v162 · 11 Dec 07:20';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -924,7 +937,7 @@ function startGPS(){
   $('gpsChip').textContent='GPS …';
   watch=navigator.geolocation.watchPosition(pos=>{
     if(NAV&&NAV.sim)return; // simulating: the virtual boat is the position, the phone's GPS is ignored
-    me=[pos.coords.latitude,pos.coords.longitude];
+    me=[pos.coords.latitude,pos.coords.longitude];try{ownMotion(pos)}catch(e){}
     const acc=Math.round(pos.coords.accuracy);
     $('gpsChip').textContent='GPS ±'+acc+' m';
     if(!meMk){meAcc=L.circle(me,{radius:acc,color:'#4fc3f7',weight:1,fillOpacity:.15}).addTo(map);
@@ -933,11 +946,69 @@ function startGPS(){
     if(follow)map.panTo(me);
     if(recording)recordPoint(me);
     if(NAV&&!NAV.sim)navUpdate(pos);
-    ancCheck(pos);passCheck(me);try{diveCheck(me)}catch(e){}
+    ancCheck(pos);passCheck(me);try{diveCheck(me)}catch(e){}try{colCheck()}catch(e){}
   },err=>{if(err.code!==1){$('gpsChip').textContent='GPS …';return}$('gpsChip').textContent='GPS off';if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;flash('GPS refused or unavailable. Allow location for this site in your phone settings.')},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
 }
 $('locBtn').onclick=()=>{startGPS();follow=!follow;$('locBtn').classList.toggle('on',follow);if(follow&&me)map.setView(me,Math.max(map.getZoom(),16))};
 map.on('dragstart',()=>{follow=false;$('locBtn').classList.remove('on')});
+
+// ---- Collision alert: closest point of approach (CPA) with other Flowt boats, from speed and heading. Works with or without a route. ----
+const COL_CPA=40,COL_T=360; // alert if we would pass closer than 40 m within 6 minutes
+let OWN=null,colLayer=null,colSt=null,colTest=null,colTestN=0;
+function ownMotion(pos){const c=pos.coords,p=[c.latitude,c.longitude],t=Date.now(),o=OWN||{};let cog=o.cog,sog=o.sog;
+  if(c.speed!=null&&!isNaN(c.speed))sog=c.speed*1.94384;if(c.heading!=null&&!isNaN(c.heading)&&(c.speed||0)>0.7)cog=c.heading;
+  if(o.ref){const d=map.distance(o.ref.p,p),dt=(t-o.ref.t)/1000;if(d>8&&dt>0){if(c.heading==null||isNaN(c.heading))cog=brg(o.ref.p,p);if(c.speed==null||isNaN(c.speed))sog=d/dt*1.94384;o.ref={p,t}}else if(dt>30&&(c.speed==null||isNaN(c.speed)))sog=0}
+  OWN={p,t,cog,sog,ref:o.ref||{p,t}}}
+function ownNow(){if(colTest)return colTest.me;if(NAV&&NAV.sim&&NAV.simP)return{p:NAV.simP.p,cog:NAV.simP.h,sog:NAV.sog||0};if(NAV&&NAV.pos)return{p:NAV.pos,cog:NAV.cog,sog:NAV.sog||0};return OWN&&Date.now()-OWN.t<20000?OWN:null}
+function colTraffic(){ // other Flowt boats under way. Today: demo boats (route simulation, collision test). Later: the shared server.
+  const T=[];if(colTest)T.push(...colTest.others);
+  if(NAV)try{trafficNow(NAV).forEach(o=>{if(o.id!==NAV.meetId&&!(NAV.oppIds&&NAV.oppIds.has(o.id)))T.push({id:o.id,name:o.name,boat:o.boat,p:o.p,cog:o.h,sog:o.kn})})}catch(e){}
+  return T}
+function cpa(a,b){const lat0=a.p[0],A=toXY(a.p,lat0),B=toXY(b.p,lat0),v=(k,c)=>[(k||0)*.5144*Math.sin((c||0)*Math.PI/180),(k||0)*.5144*Math.cos((c||0)*Math.PI/180)];
+  const va=v(a.sog,a.cog),vb=v(b.sog,b.cog),rx=B[0]-A[0],ry=B[1]-A[1],vx=vb[0]-va[0],vy=vb[1]-va[1],v2=vx*vx+vy*vy,now=Math.hypot(rx,ry);
+  if(v2<1e-4)return{t:Infinity,d:now,now};const t=-(rx*vx+ry*vy)/v2;return{t,d:Math.hypot(rx+vx*t,ry+vy*t),now}}
+const rel=x=>((x%360)+360)%360;
+function colAdvice(me,o){ // COLREG rules 13 to 17, for two power boats
+  const moving=(me.sog||0)>=1.5;if(!moving)return['You are stopped and it is coming towards you','Make yourself seen (horn, wave). Move away if it does not change course'];
+  const rb=rel(brg(me.p,o.p)-me.cog),asp=rel(brg(o.p,me.p)-o.cog),opp=Math.abs(((o.cog-me.cog+540)%360)-180);
+  if(opp>=160&&(rb<=20||rb>=340))return['Head-on','Both turn to starboard (right): pass port to port · Rule 14'];
+  if(rb>112.5&&rb<247.5&&(asp<=67.5||asp>=292.5))return['It is overtaking you','Keep your course and speed. It must keep clear · Rule 13'];
+  if((rb<=67.5||rb>=292.5)&&asp>112.5&&asp<247.5)return['You are overtaking it','Keep clear: pass wide, slow down if needed · Rule 13'];
+  if(rb<=112.5)return['Crossing from your starboard (right)','Give way: slow down or turn to starboard and pass behind it · Rule 15'];
+  return['Crossing from your port (left)','Keep your course and speed. Act if it does not give way · Rule 17']}
+const mmss=s=>{s=Math.max(0,Math.round(s));return s>=60?Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' min':s+' s'};
+function colCheck(){const me=ownNow(),A=$('colAlert');let hit=null;
+  if(me&&me.p)colTraffic().forEach(o=>{if(!o.p)return;const c=cpa(me,o),was=colSt&&colSt.id===o.id;
+    const on=c.t>0&&c.t<=(was?COL_T+60:COL_T)&&c.d<=(was?COL_CPA*1.5:COL_CPA)||c.now<(was?40:25)&&c.t>0;
+    if(on&&(!hit||c.t<hit.c.t))hit={o,c}});
+  if(!colLayer)colLayer=L.layerGroup().addTo(map);colLayer.clearLayers();
+  if(colTest){const ic=(h,c)=>L.divIcon({className:'colmk',html:`<svg viewBox="0 0 40 40" style="transform:rotate(${h||0}deg)"><path d="M20 3 L33 35 L20 28 L7 35Z" fill="${c}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`,iconSize:[28,28],iconAnchor:[14,14]});
+    L.marker(colTest.me.p,{icon:ic(colTest.me.cog,'#0288d1'),interactive:false,zIndexOffset:950}).addTo(colLayer);colTest.others.forEach(o=>L.marker(o.p,{icon:ic(o.cog,'#e07a5f'),interactive:false,zIndexOffset:940}).addTo(colLayer))}
+  if(!hit){if(colSt){colSt=null;A.hidden=true;document.body.classList.remove('colrisk')}return}
+  const{o,c}=hit,red=c.t<=90||c.d<=15&&c.t<=180,adv=colAdvice(me,o),lvl=red?'r':'o';
+  if(!colSt||colSt.id!==o.id||colSt.lvl!==lvl){if(navigator.vibrate)navigator.vibrate(red?[500,150,500,150,500]:[250,120,250])}
+  colSt={id:o.id,lvl};A.hidden=false;A.classList.toggle('red',red);
+  $('caT').textContent=(red?'⚠ Collision risk in ':'Possible collision in ')+mmss(c.t);$('caD').textContent=(c.now>=1000?(c.now/1000).toFixed(1)+' km':Math.round(c.now)+' m')+' away';
+  $('caS').textContent=`${o.boat}${o.name?' ('+o.name.split(' ')[0]+')':''} · ${Math.round(o.sog||0)} kn · you: ${Math.round(me.sog||0)} kn ${me.cog!=null?deg3(me.cog):''} · closest ${Math.round(c.d)} m`;
+  $('caA').innerHTML=esc(adv[0])+'<small>'+esc(adv[1])+'</small>';
+  $('caB').innerHTML=colTest?'<button type="button" data-colt="r">↻ 30° right</button><button type="button" data-colt="s">Slow to 5 kn</button>':'';
+  // predicted tracks to the closest point
+  const tt=Math.min(c.t,COL_T),pm=geoDest(me.p,me.cog||0,(me.sog||0)*.5144*tt),po=geoDest(o.p,o.cog||0,(o.sog||0)*.5144*tt);
+  L.polyline([me.p,pm],{color:'#fff',weight:3,dashArray:'6 6',interactive:false}).addTo(colLayer);L.polyline([o.p,po],{color:'#e07a5f',weight:3,dashArray:'6 6',interactive:false}).addTo(colLayer);
+  L.circleMarker(pm,{radius:9,color:red?'#d93636':'#e08a00',weight:3,fill:false,interactive:false}).addTo(colLayer)}
+setInterval(()=>{try{colCheck()}catch(e){}},2000);
+// DEV test: your boat at 15 kn and another Flowt boat set to collide in 5 minutes (crossing from starboard, then from port, then head-on)
+function colTestStart(){const sc=colTestN++%3,c=map.getCenter(),p0=[c.lat,c.lng],cog=30,kn=15,T=300,M=geoDest(p0,cog,kn*.5144*T);
+  const oc=sc===0?300:sc===1?120:210,okn=sc===2?12:12,op=geoDest(M,oc+180,okn*.5144*T);
+  colTest={me:{p:p0,cog,sog:kn},others:[{id:'t'+sc,name:['Marc Lagesse','Olivier Le Breton','David Lagesse'][sc],boat:['Blue Marlin','Coral Run','Dodo'][sc],p:op,cog:oc,sog:okn}],x:5,last:performance.now()};
+  $('colBtn').classList.add('on');map.fitBounds([p0,op,M],{padding:[60,60],maxZoom:16});flash(['Test: a boat crossing from your starboard','Test: a boat crossing from your port','Test: a boat coming head-on'][sc]+' · 5× speed');colTestLoop()}
+function colTestStop(){colTest=null;$('colBtn').classList.remove('on');colSt=null;$('colAlert').hidden=true;if(colLayer)colLayer.clearLayers()}
+function colTestLoop(){if(!colTest)return;const now=performance.now(),dt=Math.min(1,(now-colTest.last)/1000)*colTest.x;colTest.last=now;
+  [colTest.me,...colTest.others].forEach(b=>{b.p=geoDest(b.p,b.cog,b.sog*.5144*dt)});
+  colTest.t=(colTest.t||0)+dt;if(colTest.t>420){colTestStop();flash('Collision test finished');return}
+  colCheck();setTimeout(colTestLoop,250)}
+$('colBtn').onclick=()=>colTest?colTestStop():colTestStart();
+$('colAlert').addEventListener('click',e=>{const b=e.target.closest('[data-colt]');if(!b||!colTest)return;if(b.dataset.colt==='r')colTest.me.cog=rel(colTest.me.cog+30);else colTest.me.sog=5;colCheck()});
 
 // ---- Exit alert on passes: is the weather OK to go out to sea through this pass? ----
 function passEnds(p){const a=p.points[0],b=p.points[p.points.length-1];return p.lagoonEnd==='end'?{lag:b,sea:a}:{lag:a,sea:b}}
@@ -1819,11 +1890,11 @@ function trafficNow(N){ // other Flowt boats under way near me. Demo: a simulate
 function projRoute(N,P){const lat0=P[0],X=toXY(P,lat0);let b={d:Infinity};
   for(let i=0;i<N.pts.length-1;i++){const A=toXY(N.pts[i],lat0),B=toXY(N.pts[i+1],lat0),dx=B[0]-A[0],dy=B[1]-A[1],L2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((X[0]-A[0])*dx+(X[1]-A[1])*dy)/L2)),d=Math.hypot(X[0]-(A[0]+t*dx),X[1]-(A[1]+t*dy));
     if(d<b.d)b={d,i,t,along:N.cum[i]+t*(N.cum[i+1]-N.cum[i]),side:Math.sign(dx*(X[1]-A[1])-dy*(X[0]-A[0]))}}return b}
-function meetCheck(N,best,along){const my=N.sog||8,R=[];
+function meetCheck(N,best,along){const my=N.sog||8,R=[];N.oppIds=new Set();
   trafficNow(N).forEach(o=>{const q=projRoute(N,o.p);if(!isFinite(q.d))return;const w=navWidthAt(N,q.along),half=w?Math.max(w.l,w.r):10;
     if(q.d>half+30)return; // not on my route
     const rb=brg(N.pts[q.i],N.pts[q.i+1]),opp=Math.abs(((o.h-rb+540)%360)-180)>120;if(!opp)return; // same direction: not a meeting
-    const gap=q.along-along;if(gap<-15||gap>700)return; // behind me, or still far
+    const gap=q.along-along;if(gap>=-15)N.oppIds.add(o.id);if(gap<-15||gap>700)return; // behind me, or still far
     const meetAt=along+Math.max(0,gap)*my/(my+(o.kn||8)),mins=Math.max(0,gap)/1852/((my+(o.kn||8))||1)*60;
     let narrow=null;if(N.W){const segs=[];let a0=null,a1=null,top=Math.min(N.cum[N.cum.length-1],q.along+10);
       for(let a=Math.max(0,along-60);a<=top+5;a+=5){const x=a<=top?navWidthAt(N,a):{l:99,r:0};if(x.l+x.r<MEET_W){if(a0==null)a0=a;a1=a}else if(a0!=null){segs.push([a0,a1]);a0=null}}
@@ -1834,10 +1905,10 @@ function meetCheck(N,best,along){const my=N.sog||8,R=[];
     R.push({o,gap,meetAt,mins,narrow,onRight:best.side<=0&&best.d>=1.5})});
   return R.sort((a,b)=>a.gap-b.gap)[0]||null}
 function meetShow(N,m){const B=$('navBanner');
-  if(!m){N.meetN=null;N.meet=null;const t=trafficNow(N)[0];
+  if(!m){N.meetN=null;N.meet=null;N.meetId=null;const t=trafficNow(N)[0];
     if(!t){if(N.oncMk){map.removeLayer(N.oncMk);N.oncMk=null}N.onc=null;return''}
     m={o:t,far:true}}
-  N.onc=m.o;N.meetN=m.narrow;const who=m.o.boat+(m.o.name?' ('+m.o.name.split(' ')[0]+')':''),key=m.o.id+(m.narrow?(m.narrow.meFirst?'g':'w'):'');
+  N.onc=m.o;N.meetN=m.narrow;N.meetId=m.far?null:m.o.id;const who=m.o.boat+(m.o.name?' ('+m.o.name.split(' ')[0]+')':''),key=m.o.id+(m.narrow?(m.narrow.meFirst?'g':'w'):'');
   if(!m.far&&N.meet!==key){N.meet=key;if(navigator.vibrate)navigator.vibrate([200,100,200,100,200])}
   const ic=L.divIcon({className:'onc',html:`<svg viewBox="0 0 40 40" style="transform:rotate(${m.o.h}deg)"><path d="M20 3 L33 35 L20 28 L7 35Z" fill="#e07a5f" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`,iconSize:[30,30],iconAnchor:[15,15]});
   if(!N.oncMk)N.oncMk=L.marker(m.o.p,{icon:ic,interactive:false,zIndexOffset:900}).addTo(map);else{N.oncMk.setLatLng(m.o.p);N.oncMk.setIcon(ic)}
