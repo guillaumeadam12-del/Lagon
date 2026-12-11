@@ -164,7 +164,7 @@ body.navmode #colBtn,body.previewmode #colBtn{display:none!important}
 @keyframes caPulse{to{box-shadow:0 0 0 6px rgba(217,54,54,.35),0 4px 16px rgba(0,0,0,.35)}}
 @media(prefers-reduced-motion:reduce){#colAlert.red{animation:none}}
 body.navmode #colAlert{top:calc(env(safe-area-inset-top) + 112px)}
-#colAlert .cah{display:flex;align-items:baseline;gap:8px;justify-content:space-between}#colAlert .cah b{font-size:19px}#colAlert .cah span{font-size:13px;opacity:.9;white-space:nowrap}
+#colAlert .cah{display:flex;align-items:baseline;gap:8px;justify-content:space-between}#colAlert .cah b{font-size:17px;line-height:1.2}#colAlert .cah span{font-size:13px;opacity:.9;white-space:nowrap}
 #colAlert .cas{font-size:13px;opacity:.95;margin-top:2px}#colAlert .caa{font-size:15px;font-weight:700;margin-top:6px}#colAlert .caa small{display:block;font-weight:400;font-size:11px;opacity:.85}
 #colAlert .cab{display:flex;gap:6px;margin-top:8px}#colAlert .cab:empty{display:none}#colAlert .cab button{flex:1;border:0;border-radius:10px;padding:8px;font:inherit;font-weight:700;background:rgba(255,255,255,.92);color:#173840}
 .colmk{background:none;border:0}.colmk svg{width:28px;height:28px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
@@ -287,7 +287,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <button class="fab" id="goBtn" aria-label="Plan a trip from A to B" style="font-size:15px">A→B</button>
 <button class="fab" id="locBtn" aria-label="Show my position">◎</button>
 <button class="fab" id="ancBtn" aria-label="Anchor alarm">⚓</button>
-<button class="fab" id="colBtn" aria-label="Test the collision alert">🚤</button>
+<button class="fab" id="colBtn" aria-label="Test the close-pass alert">🚤</button>
 <div id="colAlert" hidden role="alert" aria-live="assertive"><div class="cah"><b id="caT"></b><span id="caD"></span></div><div class="cas" id="caS"></div><div class="caa" id="caA"></div><div class="cab" id="caB"></div></div><div id="ancInfo" hidden></div>
 <div id="ancAlarm" hidden role="alertdialog" aria-live="assertive"><div class="big">⚓ ANCHOR DRAGGING</div><div id="ancAlarmTxt"></div>
 <div class="btns" style="justify-content:center"><button class="btn" id="ancSilence">Silence 2 min</button><button class="btn alt" id="ancOk">I'm OK</button><button class="btn danger" id="ancUp">Raise anchor</button></div></div>
@@ -404,7 +404,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v162 · 11 Dec 07:20';
+const KEY='lagon.grandbaie.v14',APPV='v163 · 11 Dec 07:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -988,8 +988,8 @@ function colCheck(){const me=ownNow(),A=$('colAlert');let hit=null;
   const{o,c}=hit,red=c.t<=90||c.d<=15&&c.t<=180,adv=colAdvice(me,o),lvl=red?'r':'o';
   if(!colSt||colSt.id!==o.id||colSt.lvl!==lvl){if(navigator.vibrate)navigator.vibrate(red?[500,150,500,150,500]:[250,120,250])}
   colSt={id:o.id,lvl};A.hidden=false;A.classList.toggle('red',red);
-  $('caT').textContent=(red?'⚠ Collision risk in ':'Possible collision in ')+mmss(c.t);$('caD').textContent=(c.now>=1000?(c.now/1000).toFixed(1)+' km':Math.round(c.now)+' m')+' away';
-  $('caS').textContent=`${o.boat}${o.name?' ('+o.name.split(' ')[0]+')':''} · ${Math.round(o.sog||0)} kn · you: ${Math.round(me.sog||0)} kn ${me.cog!=null?deg3(me.cog):''} · closest ${Math.round(c.d)} m`;
+  $('caT').textContent=(red?'⚠ You will pass very close to ':'You will pass close to ')+o.boat;$('caD').textContent='in '+mmss(c.t);
+  $('caS').textContent=`${o.name?o.name.split(' ')[0]+' · ':''}${Math.round(o.sog||0)} kn · you: ${Math.round(me.sog||0)} kn ${me.cog!=null?deg3(me.cog):''} · ${c.now>=1000?(c.now/1000).toFixed(1)+' km':Math.round(c.now)+' m'} away · closest ${Math.round(c.d)} m`;
   $('caA').innerHTML=esc(adv[0])+'<small>'+esc(adv[1])+'</small>';
   $('caB').innerHTML=colTest?'<button type="button" data-colt="r">↻ 30° right</button><button type="button" data-colt="s">Slow to 5 kn</button>':'';
   // predicted tracks to the closest point
@@ -1005,7 +1005,7 @@ function colTestStart(){const sc=colTestN++%3,c=map.getCenter(),p0=[c.lat,c.lng]
 function colTestStop(){colTest=null;$('colBtn').classList.remove('on');colSt=null;$('colAlert').hidden=true;if(colLayer)colLayer.clearLayers()}
 function colTestLoop(){if(!colTest)return;const now=performance.now(),dt=Math.min(1,(now-colTest.last)/1000)*colTest.x;colTest.last=now;
   [colTest.me,...colTest.others].forEach(b=>{b.p=geoDest(b.p,b.cog,b.sog*.5144*dt)});
-  colTest.t=(colTest.t||0)+dt;if(colTest.t>420){colTestStop();flash('Collision test finished');return}
+  colTest.t=(colTest.t||0)+dt;if(colTest.t>420){colTestStop();flash('Close-pass test finished');return}
   colCheck();setTimeout(colTestLoop,250)}
 $('colBtn').onclick=()=>colTest?colTestStop():colTestStart();
 $('colAlert').addEventListener('click',e=>{const b=e.target.closest('[data-colt]');if(!b||!colTest)return;if(b.dataset.colt==='r')colTest.me.cog=rel(colTest.me.cog+30);else colTest.me.sog=5;colCheck()});
