@@ -76,7 +76,7 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--teal);he
 .banner{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 58px);z-index:700;background:var(--coral);color:#fff;padding:10px 12px;border-radius:12px;font-weight:600;display:none}
 .vtx{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #e07a5f;box-sizing:border-box;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .edg{width:16px;height:16px;background:#fff;border:3px solid #1f9aa0;border-radius:3px;transform:rotate(45deg);box-sizing:border-box;box-shadow:0 1px 4px rgba(0,0,0,.4)}
-.vtx.sel{background:#e07a5f;border-color:#fff;transform:scale(1.25)}
+.vtx.sel{background:#e07a5f;border-color:#fff;transform:scale(1.25)}.vtx.cut{background:#d93636;border-color:#fff;transform:scale(1.4)}
 .mid{width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.85);color:#0e4a5a;font:700 18px/24px Barlow,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .spd{cursor:pointer;background:#f59e0b;color:#2a1a00;font:700 11px/1 Barlow,sans-serif;padding:3px 6px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.3);display:inline-block}
 .banner .bb{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
@@ -420,7 +420,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v169 · 12 Dec 16:00';
+const KEY='lagon.grandbaie.v14',APPV='v170 · 12 Dec 16:20';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1347,8 +1347,25 @@ function editBanner(){
   const it=editItem(),wctl=editing.kind==='passage'&&editing.sel!=null?`<button data-e="wm" aria-label="Narrower">−</button><span style="align-self:center">Width here ${pwTot(it,editing.sel)} m</span><button data-e="wp" aria-label="Wider">+</button>`:'';
   if(wBrush){sticky(`<div>✋ <b>Draw the width with your finger</b>: draw a line across the ${editing.kind==='variant'?'route':'channel'}, from one side to the other. Each line sets the width at that spot. Draw as many as you need. Use two fingers to move and zoom the map. <span style="opacity:.7;font-weight:400">(${APPV})</span>${wBrush.last==='miss'?`<br><b>⚠ That line did not cross the ${editing.kind==='variant'?'route':'channel'}. Draw from one side to the other.</b>`:wBrush.last?`<br><b>✓ Width there: ${wBrush.last} m</b>`:''}</div><div class="bb"><button data-e="wundo"${wBrush.undo.length?'':' disabled'}>↶ Undo</button><button data-e="brush">Stop drawing</button><button data-e="done">Done</button></div>`);return}
   const sm=editing.kind==='variant'?`<label class="smr">Curves <input type="range" min="0" max="100" step="5" data-smooth value="${Math.round((it.smooth||0)*100)}"><b>${it.smooth>0?Math.round(it.smooth*100)+'%':'Straight'}</b></label>`:'';
-  sticky(`<div>${msg}</div>${sm}<div class="bb">${['passage','variant'].includes(editing.kind)?'<button data-e="brush">✋ Draw width</button>':''}${wctl}${editing.sel!=null?'<button data-e="del">Delete point</button>':''}<button data-e="done">Done</button></div>`);
+  const n=it.points.length,line=editing.kind!=='zone',un=editing.undo&&editing.undo.length?'<button data-e="undo">↶ Undo</button>':'';
+  if(editing.cut!=null){sticky(`<div>✂ <b>Delete a part</b>: now tap the point at the other end. Everything between the two points will be removed.</div><div class="bb"><button data-e="cutx">Cancel</button></div>`);return}
+  const selB=editing.sel!=null?`<button data-e="del">Delete point</button><button data-e="cut">✂ Delete a part…</button>${line&&editing.sel>0?'<button data-e="trimS">✂ Delete to start</button>':''}${line&&editing.sel<n-1?'<button data-e="trimE">✂ Delete to end</button>':''}`:'';
+  const tip=editing.note?`<div style="font-weight:700;font-size:13px">✓ ${esc(editing.note)}</div>`:editing.sel==null&&n>30?`<div style="opacity:.85;font-size:13px">${n} points · tap a point to delete a part or trim the ends</div>`:'';
+  sticky(`<div>${msg}</div>${tip}${sm}<div class="bb">${un}${['passage','variant'].includes(editing.kind)?'<button data-e="brush">✋ Draw width</button>':''}${wctl}${selB}${n>12?'<button data-e="simp">Fewer points</button>':''}<button data-e="done">Done</button></div>`);
 }
+// ---- Faster editing of long routes (Garmin tracks): undo, trim, cut out a part, fewer points ----
+function eSnap(){const it=editItem();if(!it)return;editing.undo=editing.undo||[];editing.undo.push(JSON.stringify({points:it.points,speeds:it.speeds||null,widths:it.widths||null,wl:it.wl||null,wr:it.wr||null}));if(editing.undo.length>40)editing.undo.shift()}
+function eKeep(it,idx){ // keep only these point indexes (sorted); per-point and per-section data follow
+  const rank={idle:0,slow:1,plane:2},sp=it.speeds;
+  if(sp){const ns=[];for(let j=0;j<idx.length-1;j++){let best=null;for(let k=idx[j];k<idx[j+1];k++){const v=sp[k]||'plane';if(best==null||(rank[v]??2)<(rank[best]??2))best=v}ns.push(best||'plane')}it.speeds=ns}
+  ['widths','wl','wr'].forEach(f=>{if(it[f]&&it[f].length)it[f]=idx.map(i=>it[f][i]??null)});
+  it.points=idx.map(i=>it.points[i])}
+function eSimplify(pts,tol){ // Douglas-Peucker in metres; returns kept indexes
+  const lat0=pts[0][0]*Math.PI/180,kx=111320*Math.cos(lat0),ky=110540,X=pts.map(q=>[q[1]*kx,q[0]*ky]),keep=new Uint8Array(pts.length);keep[0]=keep[pts.length-1]=1;
+  const st=[[0,pts.length-1]];while(st.length){const[a,b]=st.pop();let md=-1,mi=-1;const A=X[a],B=X[b],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy)||1e-9;
+    for(let i=a+1;i<b;i++){const d=Math.abs(dx*(A[1]-X[i][1])-dy*(A[0]-X[i][0]))/L;if(d>md){md=d;mi=i}}if(md>tol){keep[mi]=1;st.push([a,mi],[mi,b])}}
+  const out=[];keep.forEach((k,i)=>{if(k)out.push(i)});return out}
+function eDone(msg){editing.sel=null;editing.cut=null;editing.note=msg||null;save();drawMap();editBanner()}
 function finishEdit(){wBrushOff();if(editing&&editing.kind==='variant'){const v=editItem();if(v)vBake(v)}editing=null;hideBanner();$('addBtn').textContent='+';save();drawMap();render()}
 function drawHandles(){
   const it=editItem();if(!it)return;const pts=it.points,closed=editing.kind==='zone';
@@ -1356,12 +1373,15 @@ function drawHandles(){
   for(let i=0;i<n;i++){
     const a=pts[i],b=pts[(i+1)%pts.length];
     const m=L.marker([(a[0]+b[0])/2,(a[1]+b[1])/2],{icon:L.divIcon({className:'',html:'<div class="mid">+</div>',iconSize:[24,24],iconAnchor:[12,12]}),title:'Add a point here'}).addTo(layer);
-    m.on('click',e=>{L.DomEvent.stop(e);pts.splice(i+1,0,[m.getLatLng().lat,m.getLatLng().lng]);if(it.speeds)it.speeds.splice(i,0,it.speeds[i]||'plane');['widths','wl','wr'].forEach(k=>{if(it[k]&&it[k].length)it[k].splice(i+1,0,null)});editing.sel=i+1;save();drawMap();editBanner()});
+    m.on('click',e=>{L.DomEvent.stop(e);eSnap();pts.splice(i+1,0,[m.getLatLng().lat,m.getLatLng().lng]);if(it.speeds)it.speeds.splice(i,0,it.speeds[i]||'plane');['widths','wl','wr'].forEach(k=>{if(it[k]&&it[k].length)it[k].splice(i+1,0,null)});editing.sel=i+1;save();drawMap();editBanner()});
   }
   pts.forEach((pt,i)=>{
-    const v=L.marker(pt,{draggable:true,icon:L.divIcon({className:'',html:`<div class="vtx${editing.sel===i?' sel':''}"></div>`,iconSize:[22,22],iconAnchor:[11,11]}),title:'Drag to move, tap to select'}).addTo(layer);
-    v.on('click',e=>{L.DomEvent.stop(e);editing.sel=i;drawMap();editBanner()});
-    v.on('dragend',()=>{const ll=v.getLatLng();pts[i]=[ll.lat,ll.lng];editing.sel=i;save();drawMap();editBanner()});
+    const v=L.marker(pt,{draggable:true,icon:L.divIcon({className:'',html:`<div class="vtx${editing.sel===i?' sel':''}${editing.cut===i?' cut':''}"></div>`,iconSize:[22,22],iconAnchor:[11,11]}),title:'Drag to move, tap to select'}).addTo(layer);
+    v.on('click',e=>{L.DomEvent.stop(e);if(editing.cut!=null&&editing.cut!==i){const a=Math.min(editing.cut,i),c=Math.max(editing.cut,i),closed=editing.kind==='zone';
+        let idx=[...pts.keys()].filter(k=>k<=a||k>=c);const min=closed?3:2;if(idx.length<min){eDone('A '+editing.kind+' needs at least '+min+' points');return}
+        if(c-a<2){eDone('Nothing between those two points');return}eSnap();eKeep(it,idx);eDone(`${c-a-1} point(s) deleted`);return}
+      editing.sel=i;editing.note=null;drawMap();editBanner()});
+    v.on('dragstart',()=>eSnap());v.on('dragend',()=>{const ll=v.getLatLng();pts[i]=[ll.lat,ll.lng];editing.sel=i;save();drawMap();editBanner()});
   });
   if(editing.kind==='passage'&&map.getZoom()>=15){
     const ch=channel(it);
@@ -1379,12 +1399,19 @@ $('banner').addEventListener('click',e=>{
   if(b.dataset.e==='done')return finishEdit();
   if(b.dataset.e==='brush'){wBrush?wBrushOff():wBrushOn();editBanner();return}
   if(b.dataset.e==='wundo'){if(wBrush&&wBrush.undo.length){Object.assign(editItem(),JSON.parse(wBrush.undo.pop()));editing.sel=null;save();drawMap();editBanner()}return}
-  const it=editItem(),i=editing.sel,min=editing.kind==='zone'?3:2;
+  const it=editItem(),i=editing.sel,min=editing.kind==='zone'?3:2,n=it.points.length;
+  if(b.dataset.e==='undo'){if(editing.undo&&editing.undo.length){Object.assign(it,JSON.parse(editing.undo.pop()));['speeds','widths','wl','wr'].forEach(f=>{if(it[f]===null)delete it[f]});eDone()}return}
+  if(b.dataset.e==='cutx'){editing.cut=null;editBanner();drawMap();return}
+  if(b.dataset.e==='simp'){const tols=[2,4,8,15];let r=null;for(const t of tols){const k=eSimplify(it.points,t);if(k.length<n*.8||t===15){r=[k,t];break}}
+    if(!r||r[0].length>=n)return eDone('Already as simple as it can be');eSnap();eKeep(it,r[0]);return eDone(`${n} → ${it.points.length} points (shape kept within ${r[1]} m). Tap again for fewer, ↶ Undo to go back`)}
   if(i==null)return;
+  if(b.dataset.e==='cut'){editing.cut=i;editBanner();drawMap();return}
+  if(b.dataset.e==='trimS'||b.dataset.e==='trimE'){const idx=b.dataset.e==='trimS'?[...Array(n-i).keys()].map(k=>k+i):[...Array(i+1).keys()];
+    if(idx.length<min)return eDone('A '+editing.kind+' needs at least '+min+' points');eSnap();eKeep(it,idx);return eDone(`${n-idx.length} point(s) deleted`)}
   if(b.dataset.e==='wm'||b.dataset.e==='wp'){['l','r'].forEach(sd=>{const k='w'+sd,v=half(it,i,sd);it[k]=it[k]||[];while(it[k].length<it.points.length)it[k].push(null);
     it[k][i]=Math.max(2,v+(b.dataset.e==='wp'?1:-1))});save();drawMap();editBanner();return}
   if(it.points.length<=min){flash('A '+editing.kind+' needs at least '+min+' points');setTimeout(editBanner,1500);return}
-  it.points.splice(i,1);
+  eSnap();it.points.splice(i,1);
   if(it.speeds)it.speeds.splice(Math.min(i,it.speeds.length-1),1);
   ['widths','wl','wr'].forEach(k=>{if(it[k]&&it[k].length)it[k].splice(i,1)});
   editing.sel=null;save();drawMap();editBanner();
