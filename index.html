@@ -427,7 +427,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v177 · 12 Dec 22:30';
+const KEY='lagon.grandbaie.v14',APPV='v178 · 12 Dec 22:40';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -488,7 +488,24 @@ const $=id=>document.getElementById(id);
 
 // Map
 const map=L.map('map',{zoomControl:false,attributionControl:true}).setView([-20.0,57.575],14);
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18,attribution:'Imagery © Esri'}).addTo(map);
+// ---- Satellite tiles: where Esri has no close-up photo (offshore islets like Ile Plate), enlarge the closest level that exists instead of a blank tile ----
+const SAT='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/',satBlk=new Map();
+function satHas(z,y,x){if(z<=13)return Promise.resolve(true);const by=y>>5<<5,bx=x>>5<<5,k=z+'/'+by+'/'+bx;let p=satBlk.get(k);
+  if(!p){p=fetch(SAT+`tilemap/${z}/${by}/${bx}/32/32`).then(r=>r.ok?r.json():null).then(j=>j&&Array.isArray(j.data)&&!j.adjusted&&j.data.length===1024?j.data:null).catch(()=>null);satBlk.set(k,p)}
+  return p.then(d=>!d||d[(y-by)*32+(x-bx)]!==0)} // unknown = assume the photo exists (same as before)
+async function satBest(z,y,x){for(let zz=z;zz>13;zz--){const s=z-zz;if(await satHas(zz,y>>s,x>>s))return zz}return 13}
+const SatLayer=L.TileLayer.extend({createTile(c,done){const el=document.createElement('div'),img=document.createElement('img');el.style.overflow='hidden';img.alt='';img.setAttribute('role','presentation');
+  img.style.cssText='position:absolute;max-width:none;width:100%;height:100%;left:0;top:0';el.appendChild(img);
+  satBest(c.z,c.y,c.x).then(zz=>{const s=c.z-zz,n=1<<s;if(s){img.style.width=img.style.height=n*100+'%';img.style.left=-(c.x-((c.x>>s)<<s))*100+'%';img.style.top=-(c.y-((c.y>>s)<<s))*100+'%'}
+    img.onload=()=>done(null,el);img.onerror=e=>done(e,el);img.src=SAT+`tile/${zz}/${c.y>>s}/${c.x>>s}`});return el}});
+const satLayer=o=>new SatLayer('',Object.assign({maxZoom:19,maxNativeZoom:18},o||{}));
+let satProto=false;function satProtocol(){if(satProto||!window.maplibregl)return;satProto=true;
+  maplibregl.addProtocol('esri',async(params,ac)=>{const m=params.url.match(/(\d+)\/(\d+)\/(\d+)$/),z=+m[1],y=+m[2],x=+m[3];let zz=z;try{zz=await satBest(z,y,x)}catch(e){}
+    const s=z-zz,r=await fetch(SAT+`tile/${zz}/${y>>s}/${x>>s}`,{signal:ac.signal}),b=await r.arrayBuffer();if(!s)return{data:b};
+    const bmp=await createImageBitmap(new Blob([b])),n=1<<s,cv=document.createElement('canvas');cv.width=cv.height=256;
+    cv.getContext('2d').drawImage(bmp,(x-((x>>s)<<s))*256/n,(y-((y>>s)<<s))*256/n,256/n,256/n,0,0,256,256);
+    const out=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.9));return{data:await out.arrayBuffer()}})}
+satLayer({attribution:'Imagery © Esri'}).addTo(map);
 const layer=L.layerGroup().addTo(map);
 // ---- Divers down: dive centres mark where their divers are; every user sees the zone until it expires ----
 const diveLayer=L.layerGroup().addTo(map);let divePick=null,diveWarned={};
@@ -2189,9 +2206,9 @@ function geo3d(){
 async function open3d(){
   $('nav3d').hidden=false;$('nav3dBtn').textContent='2D map';
   try{await loadML()}catch(e){flash('3D view needs internet the first time');use3d=false;close3d();return}
-  if(!M3){
+  if(!M3){satProtocol();
     M3=window.lagon3d=new maplibregl.Map({container:'nav3d',attributionControl:{compact:true},pitch:60,maxPitch:70,zoom:16,center:LL(NAV.pts[0]),
-      style:{version:8,sources:{sat:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:18,attribution:'Imagery © Esri'}},layers:[{id:'sat',type:'raster',source:'sat'}]}});
+      style:{version:8,sources:{sat:{type:'raster',tiles:['esri://{z}/{y}/{x}'],tileSize:256,maxzoom:18,attribution:'Imagery © Esri'}},layers:[{id:'sat',type:'raster',source:'sat'}]}});
     const go=()=>{if(m3ready)return;m3ready=true;init3dLayers();update3d();draw3d()};
     M3.on('style.load',go);M3.on('load',go);setTimeout(go,1500);
     const el=document.createElement('div');el.className='boat3d';el.innerHTML='<svg viewBox="0 0 40 40"><path d="M20 3 L33 35 L20 28 L7 35Z" fill="#0288d1" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
@@ -2390,7 +2407,7 @@ let navMini=null,btMini=null;
 // Small map preview in My Boats > Navigation: passes with their status, spots, the boat. Tap opens the full map.
 function btMiniInit(){if(btMini){try{btMini.remove()}catch(e){}btMini=null}
   try{btMini=L.map('btMini',{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,touchZoom:false,boxZoom:false,keyboard:false,tap:false});
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18}).addTo(btMini);
+  satLayer().addTo(btMini);
   const pts=[];
   if(navPaid()&&D.settings.routesOn!==false)(D.routes||[]).forEach(rt=>rt.variants.forEach(v=>{if(v.points.length>1)L.polyline(v.points,{color:'#b98cff',weight:2,opacity:.8,interactive:false}).addTo(btMini)}));
   (D.spots||[]).forEach(sp=>L.circleMarker([sp.lat,sp.lng],{radius:3,weight:1,color:'#fff',fillColor:'#ffd34d',fillOpacity:.9,interactive:false}).addTo(btMini));
@@ -2507,7 +2524,7 @@ function navDashRender(){const b=$('navBody'),now=nowMs(),pct=tidePct(),r=rising
   b.querySelectorAll('[data-np]').forEach(el=>el.onclick=()=>{showNav();setTimeout(()=>openPassage(el.dataset.np),120)});
   if(navMini){navMini.remove();navMini=null}
   navMini=L.map('navMini',{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,touchZoom:false,boxZoom:false,keyboard:false,tap:false});
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18}).addTo(navMini);
+  satLayer().addTo(navMini);
   const pts=[];
   if(D.settings.routesOn!==false)D.routes.forEach(rt=>rt.variants.forEach(v=>{if(v.points.length>1)L.polyline(v.points,{color:'#b98cff',weight:2,opacity:.8,interactive:false}).addTo(navMini)}));
   P.forEach(x=>{const q=passEnds(x.p).lag;pts.push(q);L.polyline(x.p.points,{color:'#fff',weight:3,opacity:.9,interactive:false}).addTo(navMini);
@@ -3388,7 +3405,7 @@ function liveRender(b,view){
       <div class="ccat">${CCAT.map(([k,l,e])=>`<button type="button" data-cat="${k}" class="${(D.charterCat||'all')===k?'on':''}"><span>${e}</span>${l}</button>`).join('')}</div>
       <div id="liveList"></div><p class="note">Demo: boats, dive centres, positions and operators are simulated. Pick-up is ${me?'your GPS position':'your home port ('+esc(homePort().label)+')'}.</p>`;
     const m=L.map('chrMap',{zoomControl:false,attributionControl:false}).setView(pickupPt(),13);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18}).addTo(m);
+    satLayer().addTo(m);
     L.circleMarker(pickupPt(),{radius:9,color:'#fff',weight:3,fillColor:'#1e63d6',fillOpacity:1}).addTo(m).bindTooltip(me?'You':'Pick-up',{permanent:true,direction:'top',offset:[0,-8]});
     LIVE={m,mk:{},sel:null,t:setInterval(()=>{F.forEach(x=>{x.pos+=x.dir*0.12*(x.kn/10);if(x.pos<=0||x.pos>=x.pts.length-1){x.dir*=-1;x.pos=Math.max(0,Math.min(x.pts.length-1,x.pos))}if(LIVE.mk[x.id])LIVE.mk[x.id].setLatLng(boatAt(x))})},1000)};
     b.querySelector('.ccat').onclick=e=>{const c=e.target.closest('[data-cat]');if(!c)return;D.charterCat=c.dataset.cat;save();b.querySelectorAll('.ccat button').forEach(y=>y.classList.toggle('on',y===c));liveRender(b,'live')};
@@ -3590,7 +3607,7 @@ function watchCardHtml(){const S=watchState(),alert=S.pumpBad||S.away||S.battBad
 let bwMap=null;
 function watchMini(big){const el=$(big?'bwBig':'bwMini');if(!el)return;if(bwMap){bwMap.remove();bwMap=null}const S=watchState();
   bwMap=L.map(el,big?{zoomControl:true,attributionControl:false}:{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,touchZoom:false,boxZoom:false,keyboard:false,tap:false});
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18}).addTo(bwMap);
+  satLayer().addTo(bwMap);
   L.circle(S.W.mooring,{radius:S.W.radius,color:'#fff',weight:2,dashArray:'5 5',fillOpacity:.08,interactive:false}).addTo(bwMap);
   if(big){const tr=S.W.sim&&S.W.sim.track;if(tr)L.polyline(tr,{color:'#ff3b3b',weight:4}).addTo(bwMap)}
   L.marker(S.pos,{icon:L.divIcon({className:'',html:`<div style="width:26px;height:26px;border-radius:50%;background:${S.away?'#d93636':'#1e63d6'};border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-size:13px">⛵</div>`,iconSize:[26,26],iconAnchor:[13,13]}),interactive:false}).addTo(bwMap);
@@ -3829,7 +3846,7 @@ function frdRender(){const S=socD(),b=$('frdBody'),F=S.friends.map(bUser).filter
   const qi=$('frQ');qi.oninput=()=>{const p=qi.selectionStart;frdRender();const n=$('frQ');n.focus();n.setSelectionRange(p,p)};
   $('frInv').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent('Join me on Flowt, the app for boaters in Mauritius: passes, tides, routes, and we can see each other on the water. '+location.href.split('#')[0]),'_blank')}
 function frMapDraw(focus){const el=$('frMap');if(!el)return;if(FRM){FRM.remove();FRM=null}const S=socD();
-  FRM=L.map(el,{zoomControl:false,attributionControl:false});L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18}).addTo(FRM);
+  FRM=L.map(el,{zoomControl:false,attributionControl:false});satLayer().addTo(FRM);
   const pts=[],mk=(ll,u,me)=>L.marker(ll,{icon:L.divIcon({className:'',html:`<div class="frpin ${me?'me':''}" style="background:${me?'#1e63d6':ownCol(u.name)}">${me?'Me':esc(ownIni(u.name))}</div>`,iconSize:[34,34],iconAnchor:[17,17]})}).addTo(FRM);
   const hp=homePort(),mine=me?[me[0],me[1]]:[hp.lat,hp.lng];mk(mine,null,true).bindTooltip(S.share?'You':'You (hidden from friends)');pts.push(mine);
   S.friends.map(bUser).forEach(u=>{const p=frPos(u);if(!p||p.off||(!p.atSea&&false))return;const m=mk(p.ll,u).bindTooltip(`${u.name} · ${u.boat}`);pts.push(p.ll);if(focus===u.id)setTimeout(()=>m.openTooltip(),300)});
