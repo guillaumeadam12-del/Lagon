@@ -418,7 +418,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v165 · 11 Dec 07:25';
+const KEY='lagon.grandbaie.v14',APPV='v166 · 12 Dec 13:10';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2039,46 +2039,60 @@ async function open3d(){
   if(!M3){
     M3=window.lagon3d=new maplibregl.Map({container:'nav3d',attributionControl:{compact:true},pitch:60,maxPitch:70,zoom:16,center:LL(NAV.pts[0]),
       style:{version:8,sources:{sat:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:18,attribution:'Imagery © Esri'}},layers:[{id:'sat',type:'raster',source:'sat'}]}});
-    // Route, zones and passes are drawn on an SVG layer on top of the 3D map (works everywhere, no web worker needed)
-    const ov=document.createElementNS('http://www.w3.org/2000/svg','svg');ov.id='ov3d';$('nav3d').appendChild(ov);
-    const go=()=>{if(m3ready)return;m3ready=true;M3.on('render',draw3d);update3d();draw3d()};
+    const go=()=>{if(m3ready)return;m3ready=true;init3dLayers();update3d();draw3d()};
     M3.on('style.load',go);M3.on('load',go);setTimeout(go,1500);
     const el=document.createElement('div');el.className='boat3d';el.innerHTML='<svg viewBox="0 0 40 40"><path d="M20 3 L33 35 L20 28 L7 35Z" fill="#0288d1" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
     boatMk=new maplibregl.Marker({element:el,rotationAlignment:'map',pitchAlignment:'map'});
   }else{M3.resize();update3d();draw3d()}
 }
-function draw3d(){
-  const ov=$('ov3d');if(!ov||!M3||!NAV)return;const W=M3.getCanvas().clientWidth,H=M3.getCanvas().clientHeight;
-  ov.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  const c=M3.getCenter(),cl=[c.lat,c.lng],far=6000;
-  const pr=q=>{const p=M3.project([q[1],q[0]]);return p.x.toFixed(1)+','+p.y.toFixed(1)};
-  const near=pts=>{const q=pts[Math.floor(pts.length/2)];return Math.abs(q[0]-cl[0])<0.05&&Math.abs(q[1]-cl[1])<0.05};
-  // pixels per metre at the centre, for line widths
-  const p1=M3.project([c.lng,c.lat]),p2=M3.project([c.lng+0.0005,c.lat]),ppm=Math.max(.05,Math.hypot(p2.x-p1.x,p2.y-p1.y)/(0.0005*111320*Math.cos(c.lat*Math.PI/180)));
-  let h='';
-  D.zones.forEach(z=>{if(z.points.length<3||z.type==='open'||!near(z.points))return;const st=zoneStyle(z);
-    h+=`<polygon points="${z.points.map(pr).join(' ')}" fill="${st.fillColor}" fill-opacity="${Math.min(.5,st.fillOpacity+.08)}" stroke="${st.color}" stroke-width="2"${st.dashArray?` stroke-dasharray="${st.dashArray}"`:''}/>`});
-  D.passages.forEach(p=>{if(p.points.length<2||!near(p.points))return;const ch=channel(p),col=COL[passStatus(p).c];
-    h+=`<polygon points="${ch.Lf.concat(ch.Rt.slice().reverse()).map(pr).join(' ')}" fill="${col}" fill-opacity=".45" stroke="#fff" stroke-width="1.5"/>`});
-  const N=NAV,w=Math.max(8,Math.min(26,ppm*18));
-  if(N.corr){h+=`<polygon points="${N.corr.Lf.concat(N.corr.Rt.slice().reverse()).map(pr).join(' ')}" fill="#3b2266" fill-opacity=".6"/>`;[N.corr.Lf,N.corr.Rt].forEach(e=>h+=`<polyline points="${e.map(pr).join(' ')}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`)}
-  (N.arrows||[]).forEach(a=>{const q=M3.project([a.p[1],a.p[0]]),t=geoDest(a.p,a.b,8),q2=M3.project([t[1],t[0]]),ang=Math.atan2(q2.x-q.x,-(q2.y-q.y))*180/Math.PI,sz=Math.max(14,Math.min(30,ppm*10));
-    h+=`<g transform="translate(${q.x.toFixed(1)},${q.y.toFixed(1)}) rotate(${ang.toFixed(0)}) translate(${-sz/2},${-sz/2}) scale(${sz/24})"><path d="M12 3 L21 19 L12 14 L3 19Z" fill="${a.nar?'#ffcc33':'#5ee0b0'}" stroke="#173840" stroke-width="1.6" stroke-linejoin="round"/></g>`});
+// Route, zones and passes are native MapLibre layers: drawn by the GPU, glued to the map at every frame.
+// (The old SVG overlay redrew everything each frame, with points behind the horizon at millions of pixels: very slow and jumpy on phones.)
+const G3={};const fc=f=>({type:'FeatureCollection',features:f});
+const ring=a=>{const r=a.map(LL);r.push(r[0]);return[r]};
+function init3dLayers(){if(G3.ok||!M3)return;try{
+  const src=id=>M3.addSource(id,{type:'geojson',data:fc([])});['z3','p3','c3','d3','r3','e3','a3','t3'].forEach(src);
+  const mk=(nar)=>{const c=document.createElement('canvas');c.width=c.height=48;const x=c.getContext('2d');x.scale(2,2);x.beginPath();x.moveTo(12,3);x.lineTo(21,19);x.lineTo(12,14);x.lineTo(3,19);x.closePath();x.fillStyle=nar?'#ffcc33':'#5ee0b0';x.fill();x.lineWidth=1.6;x.lineJoin='round';x.strokeStyle='#173840';x.stroke();return x.getImageData(0,0,48,48)};
+  M3.addImage('arrN',mk(true),{pixelRatio:2});M3.addImage('arrW',mk(false),{pixelRatio:2});
+  M3.addLayer({id:'z3f',type:'fill',source:'z3',paint:{'fill-color':['get','f'],'fill-opacity':['get','o']}});
+  M3.addLayer({id:'z3l',type:'line',source:'z3',paint:{'line-color':['get','s'],'line-width':2}});
+  M3.addLayer({id:'p3f',type:'fill',source:'p3',paint:{'fill-color':['get','f'],'fill-opacity':.45}});
+  M3.addLayer({id:'p3l',type:'line',source:'p3',paint:{'line-color':'#fff','line-width':1.5}});
+  M3.addLayer({id:'c3f',type:'fill',source:'c3',filter:['==','$type','Polygon'],paint:{'fill-color':'#3b2266','fill-opacity':.6}});
+  M3.addLayer({id:'c3l',type:'line',source:'c3',filter:['==','$type','LineString'],layout:{'line-join':'round'},paint:{'line-color':'#fff','line-width':3}});
+  M3.addLayer({id:'d3',type:'line',source:'d3',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#9aa9ad','line-opacity':.85,'line-width':5}});
+  M3.addLayer({id:'r3',type:'line',source:'r3',layout:{'line-join':'round'},paint:{'line-color':'#ffd84d','line-width':3,'line-dasharray':[4.5,5.5]}});
+  M3.addLayer({id:'t3',type:'line',source:'t3',paint:{'line-color':'#ffd08a','line-width':3,'line-dasharray':[2,2]}});
+  M3.addLayer({id:'a3',type:'symbol',source:'a3',layout:{'icon-image':['get','i'],'icon-rotate':['get','b'],'icon-rotation-alignment':'map','icon-pitch-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,'icon-size':['interpolate',['linear'],['zoom'],14,.7,18,1.4]}});
+  M3.addLayer({id:'e3',type:'circle',source:'e3',paint:{'circle-radius':8,'circle-color':'#fff','circle-stroke-color':'#7b2cbf','circle-stroke-width':4,'circle-pitch-alignment':'map'}});
+  G3.ok=true;G3.k={}}catch(e){G3.ok=false;ERRS.push('3D layers: '+e.message)}}
+function set3(id,key,make){if(G3.k[id]===key)return;G3.k[id]=key;const sr=M3.getSource(id);if(sr)sr.setData(make())}
+function draw3d(){ // only sends to the map what changed (called on each GPS fix / sim step, not at every frame)
+  if(!M3||!NAV||!m3ready)return;if(!G3.ok)init3dLayers();if(!G3.ok)return;const N=NAV;
+  set3('z3',zonesKey(),()=>fc(D.zones.filter(z=>z.points.length>=3&&z.type!=='open').map(z=>{const st=zoneStyle(z);return{type:'Feature',properties:{f:st.fillColor,o:Math.min(.5,st.fillOpacity+.08),s:st.color},geometry:{type:'Polygon',coordinates:ring(z.points)}}})));
+  const ps=D.passages.filter(p=>p.points.length>=2).map(p=>passStatus(p).c);
+  set3('p3',zonesKey()+ps.join(''),()=>fc(D.passages.filter(p=>p.points.length>=2).map((p,k)=>{const ch=channel(p);return{type:'Feature',properties:{f:COL[ps[k]]},geometry:{type:'Polygon',coordinates:ring(ch.Lf.concat(ch.Rt.slice().reverse()))}}})));
+  set3('c3',N.corr?N.corr.Lf.length+'/'+N.pts.length+'/'+N.name:'none',()=>fc(N.corr?[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:ring(N.corr.Lf.concat(N.corr.Rt.slice().reverse()))}},
+    {type:'Feature',properties:{},geometry:{type:'LineString',coordinates:N.corr.Lf.map(LL)}},{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:N.corr.Rt.map(LL)}}]:[]));
+  set3('a3',(N.arrows||[]).length+'/'+N.name,()=>fc((N.arrows||[]).map(a=>({type:'Feature',properties:{i:a.nar?'arrN':'arrW',b:a.b},geometry:{type:'Point',coordinates:LL(a.p)}}))));
   let doneP=[],restP=N.pts;
   if(N.along!=null){const i=N.idx,k=N.cum[i+1]-N.cum[i]||1,f=Math.max(0,Math.min(1,(N.along-N.cum[i])/k)),q=[N.pts[i][0]+(N.pts[i+1][0]-N.pts[i][0])*f,N.pts[i][1]+(N.pts[i+1][1]-N.pts[i][1])*f];
     doneP=N.pts.slice(0,i+1).concat([q]);restP=[q].concat(N.pts.slice(i+1))}
-  if(doneP.length>1)h+=`<polyline points="${doneP.map(pr).join(' ')}" fill="none" stroke="#9aa9ad" stroke-opacity=".85" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
-  h+=`<polyline points="${restP.map(pr).join(' ')}" fill="none" stroke="#ffd84d" stroke-width="3" stroke-dasharray="14 16" stroke-linejoin="round"/>`;
-  const e=N.pts[N.pts.length-1];h+=`<circle cx="${pr(e).split(',')[0]}" cy="${pr(e).split(',')[1]}" r="${Math.max(7,w*.6)}" fill="#fff" stroke="#7b2cbf" stroke-width="4"/>`;
-  if(N.onc){const q=M3.project([N.onc.p[1],N.onc.p[0]]),t=geoDest(N.onc.p,N.onc.h,8),q2=M3.project([t[1],t[0]]),ang=Math.atan2(q2.x-q.x,-(q2.y-q.y))*180/Math.PI;h+=`<g transform="translate(${q.x.toFixed(1)},${q.y.toFixed(1)}) rotate(${ang.toFixed(0)}) translate(-15,-15) scale(.75)"><path d="M20 3 L33 35 L20 28 L7 35Z" fill="#e07a5f" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g>`}
-  if(N.target&&N.pos)h+=`<polyline points="${pr(N.pos)} ${pr(N.target)}" fill="none" stroke="#ffd08a" stroke-width="3" stroke-dasharray="6 6"/>`;
-  ov.innerHTML=h;
+  const ak=N.along==null?'x':Math.round(N.along/3);
+  set3('d3',ak+N.name,()=>fc(doneP.length>1?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:doneP.map(LL)}}]:[]));
+  set3('r3',ak+N.name,()=>fc(restP.length>1?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:restP.map(LL)}}]:[]));
+  set3('e3',N.name+N.pts.length,()=>fc([{type:'Feature',properties:{},geometry:{type:'Point',coordinates:LL(N.pts[N.pts.length-1])}}]));
+  const tk=N.target&&N.pos?N.target.join()+N.pos.map(x=>x.toFixed(5)).join():'none';
+  set3('t3',tk,()=>fc(N.target&&N.pos?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[LL(N.pos),LL(N.target)]}}]:[]));
+  // oncoming boat (route meeting): a marker, moved by the map itself
+  if(N.onc){if(!G3.onc){const el=document.createElement('div');el.className='boat3d';el.innerHTML='<svg viewBox="0 0 40 40"><path d="M20 3 L33 35 L20 28 L7 35Z" fill="#e07a5f" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';G3.onc=new maplibregl.Marker({element:el,rotationAlignment:'map',pitchAlignment:'map'})}
+    G3.onc.setLngLat(LL(N.onc.p)).setRotation(N.onc.h).addTo(M3)}else if(G3.onc)G3.onc.remove();
 }
 function close3d(){$('nav3d').hidden=true;$('nav3dBtn').textContent='3D view';setTimeout(()=>map.invalidateSize(),50)}
 function update3d(){
   if(!M3||!m3ready||!NAV||$('nav3d').hidden)return;
   const P=NAV.pos||me||NAV.pts[0],hdg=NAV.cog!=null?NAV.cog:(NAV.target?brg(P,NAV.target):0);
   boatMk.setLngLat(LL(P)).setRotation(hdg).addTo(M3);if(!camRun){camRun=true;requestAnimationFrame(camLoop)}
+  try{draw3d()}catch(e){}
   const ph=$('navp').offsetHeight,bh=$('navBanner').offsetHeight+20,pad={top:bh+20,bottom:ph+30,left:40,right:40};
   // Always keep the route in view: if there is no GPS fix yet, or the boat is far from the route, frame the boat + the route ahead
   if(!NAV.pos||(NAV.xte||0)>150){
@@ -2107,10 +2121,15 @@ function camLoop(ts){
   if(!NAV||!M3||!m3ready||$('nav3d').hidden){camRun=false;CAM.t=null;return}
   const B=boatNow(),dt=CAM.t?Math.min(1,(ts-CAM.t)/1000):0.016;CAM.t=ts;
   const k=tau=>1-Math.exp(-dt/tau); // time-based smoothing: same feel at any frame rate
-  if(!CAM.c){CAM.c=B.p.slice();CAM.b=B.h}
-  CAM.c=[CAM.c[0]+(B.p[0]-CAM.c[0])*k(.06),CAM.c[1]+(B.p[1]-CAM.c[1])*k(.06)];CAM.b=angLerp(CAM.b,B.h,k(.6));CAM.z+=(CAM.zt-CAM.z)*k(1.5);
-  boatMk.setLngLat(LL(B.p)).setRotation(B.h);
-  if(!CAM.far){const ph=$('navp').offsetHeight,bh=$('navBanner').offsetHeight+20,av=Math.max(100,innerHeight-ph-bh);
+  // real GPS: fixes arrive about once a second and jump a little; glide the boat to each new estimate instead of snapping
+  const real=!NAV.sim,hd=real&&(NAV.sog||0)<1.5&&CAM.bh!=null?CAM.bh:B.h; // slow: GPS heading is noise, keep the last good one
+  if(!CAM.c||!CAM.bp){CAM.c=B.p.slice();CAM.b=hd;CAM.bp=B.p.slice();CAM.bh=hd}
+  const jump=map.distance(CAM.bp,B.p)>80;if(jump)CAM.bp=B.p.slice(); // big jump (first fix, GPS reset): go straight there
+  CAM.bp=[CAM.bp[0]+(B.p[0]-CAM.bp[0])*k(real?.35:.03),CAM.bp[1]+(B.p[1]-CAM.bp[1])*k(real?.35:.03)];CAM.bh=angLerp(CAM.bh,hd,k(real?.4:.05));
+  if(jump)CAM.c=CAM.bp.slice();
+  CAM.c=[CAM.c[0]+(CAM.bp[0]-CAM.c[0])*k(.06),CAM.c[1]+(CAM.bp[1]-CAM.c[1])*k(.06)];CAM.b=angLerp(CAM.b,CAM.bh,k(.8));CAM.z+=(CAM.zt-CAM.z)*k(1.5);
+  boatMk.setLngLat(LL(CAM.bp)).setRotation(CAM.bh);
+  if(!CAM.far){if(!CAM.lay||ts-CAM.layT>1000){CAM.layT=ts;CAM.lay=[$('navp').offsetHeight,$('navBanner').offsetHeight+20]}const[ph,bh]=CAM.lay,av=Math.max(100,innerHeight-ph-bh);
     M3.jumpTo({center:LL(CAM.c),bearing:CAM.b,pitch:60,zoom:CAM.z,padding:{top:bh+Math.round(av*.5),bottom:ph,left:0,right:0}})}
   requestAnimationFrame(camLoop);
 }
