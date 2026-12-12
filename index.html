@@ -420,7 +420,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v170 · 12 Dec 16:20';
+const KEY='lagon.grandbaie.v14',APPV='v171 · 12 Dec 16:30';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1349,7 +1349,7 @@ function editBanner(){
   const sm=editing.kind==='variant'?`<label class="smr">Curves <input type="range" min="0" max="100" step="5" data-smooth value="${Math.round((it.smooth||0)*100)}"><b>${it.smooth>0?Math.round(it.smooth*100)+'%':'Straight'}</b></label>`:'';
   const n=it.points.length,line=editing.kind!=='zone',un=editing.undo&&editing.undo.length?'<button data-e="undo">↶ Undo</button>':'';
   if(editing.cut!=null){sticky(`<div>✂ <b>Delete a part</b>: now tap the point at the other end. Everything between the two points will be removed.</div><div class="bb"><button data-e="cutx">Cancel</button></div>`);return}
-  const selB=editing.sel!=null?`<button data-e="del">Delete point</button><button data-e="cut">✂ Delete a part…</button>${line&&editing.sel>0?'<button data-e="trimS">✂ Delete to start</button>':''}${line&&editing.sel<n-1?'<button data-e="trimE">✂ Delete to end</button>':''}`:'';
+  const selB=editing.sel!=null?`<button data-e="del">Delete point</button><button data-e="cut">✂ Delete a part…</button>${line&&editing.sel>0?'<button data-e="trimS">✂ Delete to start</button>':''}${line&&editing.sel<n-1?'<button data-e="trimE">✂ Delete to end</button>':''}${line&&editing.sel>0&&editing.sel<n-1?'<button data-e="split">✂ Split in two here</button>':''}`:'';
   const tip=editing.note?`<div style="font-weight:700;font-size:13px">✓ ${esc(editing.note)}</div>`:editing.sel==null&&n>30?`<div style="opacity:.85;font-size:13px">${n} points · tap a point to delete a part or trim the ends</div>`:'';
   sticky(`<div>${msg}</div>${tip}${sm}<div class="bb">${un}${['passage','variant'].includes(editing.kind)?'<button data-e="brush">✋ Draw width</button>':''}${wctl}${selB}${n>12?'<button data-e="simp">Fewer points</button>':''}<button data-e="done">Done</button></div>`);
 }
@@ -1365,6 +1365,14 @@ function eSimplify(pts,tol){ // Douglas-Peucker in metres; returns kept indexes
   const st=[[0,pts.length-1]];while(st.length){const[a,b]=st.pop();let md=-1,mi=-1;const A=X[a],B=X[b],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy)||1e-9;
     for(let i=a+1;i<b;i++){const d=Math.abs(dx*(A[1]-X[i][1])-dy*(A[0]-X[i][0]))/L;if(d>md){md=d;mi=i}}if(md>tol){keep[mi]=1;st.push([a,mi],[mi,b])}}
   const out=[];keep.forEach((k,i)=>{if(k)out.push(i)});return out}
+function eSplit(i){ // cut a route (or pass) in two at point i: this one keeps the start, a new one gets the rest
+  const it=editItem(),n=it.points.length,clone=x=>JSON.parse(JSON.stringify(x));
+  const b=clone(it);eKeep(it,[...Array(i+1).keys()]);eKeep(b,[...Array(n-i).keys()].map(k=>k+i));b.id=uid();
+  if(it.depths&&it.depths.length){const near=(q,P)=>Math.min(...P.map(p=>map.distance([q[0],q[1]],p)));const A=it.points,B=b.points,da=[],db=[];
+    it.depths.forEach(q=>(near(q,A)<=near(q,B)?da:db).push(q));it.depths=da;b.depths=db;if(!db.length){delete b.depths;delete b.depthInfo}}
+  delete b.ctrl;delete b.ctrlSpeeds;delete b.ctrlWl;delete b.ctrlWr;
+  if(editing.kind==='variant'){const{r}=findVariant(it.id);const nr={id:uid(),name:(r.name||'Route')+' (2)',notes:r.notes||'',variants:[b]};D.routes.splice(D.routes.indexOf(r)+1,0,nr);try{vBake(b)}catch(e){}return nr.name}
+  const nm=(it.name||'Pass')+' (2)';b.name=nm;D.passages.splice(D.passages.indexOf(it)+1,0,b);return nm}
 function eDone(msg){editing.sel=null;editing.cut=null;editing.note=msg||null;save();drawMap();editBanner()}
 function finishEdit(){wBrushOff();if(editing&&editing.kind==='variant'){const v=editItem();if(v)vBake(v)}editing=null;hideBanner();$('addBtn').textContent='+';save();drawMap();render()}
 function drawHandles(){
@@ -1406,6 +1414,7 @@ $('banner').addEventListener('click',e=>{
     if(!r||r[0].length>=n)return eDone('Already as simple as it can be');eSnap();eKeep(it,r[0]);return eDone(`${n} → ${it.points.length} points (shape kept within ${r[1]} m). Tap again for fewer, ↶ Undo to go back`)}
   if(i==null)return;
   if(b.dataset.e==='cut'){editing.cut=i;editBanner();drawMap();return}
+  if(b.dataset.e==='split'){if(i<=0||i>=n-1)return;const nm=eSplit(i);editing.undo=[];return eDone(`Split: this part ends here, the rest is now "${nm}" (rename it in its details)`)}
   if(b.dataset.e==='trimS'||b.dataset.e==='trimE'){const idx=b.dataset.e==='trimS'?[...Array(n-i).keys()].map(k=>k+i):[...Array(i+1).keys()];
     if(idx.length<min)return eDone('A '+editing.kind+' needs at least '+min+' points');eSnap();eKeep(it,idx);return eDone(`${n-idx.length} point(s) deleted`)}
   if(b.dataset.e==='wm'||b.dataset.e==='wp'){['l','r'].forEach(sd=>{const k='w'+sd,v=half(it,i,sd);it[k]=it[k]||[];while(it[k].length<it.points.length)it[k].push(null);
