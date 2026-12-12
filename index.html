@@ -171,6 +171,10 @@ body.navmode #wxBar,body.previewmode #wxBar{display:none}
 .fday h3{margin:0;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:8px}.fday h3 .ic{font-size:22px}
 .fday .l{font-size:14px;margin-top:4px;line-height:1.35}.fday .chip2{display:inline-block;border-radius:8px;padding:1px 6px;font-weight:800;color:#173840}
 .fhrs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px;text-align:center;font-size:12.5px}.fhrs div{background:#f4f0e6;border-radius:8px;padding:5px 2px}.fhrs b{display:block;font-size:13px}
+#markBtn{left:12px;right:auto;bottom:calc(var(--sheet) + 138px);font-size:24px;display:none}body.dev #markBtn{display:grid}
+body.dev.navmode #markBtn{bottom:auto;top:45%}body.previewmode #markBtn{display:none!important}
+.qmk{background:none;border:0}.qmk svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
+.qmgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.qmgrid button{border:0;border-radius:16px;padding:16px 8px;font:inherit;font-weight:700;font-size:17px;background:var(--turqbg);color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:6px}.qmgrid svg{width:34px;height:34px}
 #colBtn{left:12px;right:auto;bottom:calc(var(--sheet) + 76px);font-size:24px;display:none}body.dev #colBtn{display:grid}#colBtn.on{background:#e07a5f}
 body.navmode #colBtn,body.previewmode #colBtn{display:none!important}
 #colAlert{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 58px);z-index:720;background:#e08a00;color:#fff;border-radius:16px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
@@ -303,6 +307,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <button class="fab" id="goBtn" aria-label="Plan a trip from A to B" style="font-size:15px">A→B</button>
 <button class="fab" id="locBtn" aria-label="Show my position">◎</button>
 <button class="fab" id="ancBtn" aria-label="Anchor alarm">⚓</button>
+<button class="fab" id="markBtn" aria-label="Quick mark: save this GPS position">📍</button>
 <button class="fab" id="colBtn" aria-label="Test the close-pass alert">🚤</button>
 <div id="colAlert" hidden role="alert" aria-live="assertive"><div class="cah"><b id="caT"></b><span id="caD"></span></div><div class="cas" id="caS"></div><div class="caa" id="caA"></div><div class="cab" id="caB"></div></div><div id="ancInfo" hidden></div>
 <div id="ancAlarm" hidden role="alertdialog" aria-live="assertive"><div class="big">⚓ ANCHOR DRAGGING</div><div id="ancAlarmTxt"></div>
@@ -420,7 +425,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v171 · 12 Dec 16:30';
+const KEY='lagon.grandbaie.v14',APPV='v172 · 12 Dec 20:45';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -428,7 +433,8 @@ window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeS
   try{ERRS=JSON.parse(localStorage.getItem(KEY+'.errs'))||[]}catch(e){}
   // Freeze detector: if the page was blocked for more than 2 s, note what screen it was on.
   let last=Date.now();document.addEventListener('visibilitychange',()=>{last=Date.now()+5000});setInterval(()=>{const n=Date.now(),gap=n-last-1000;last=n;if(gap>2000&&gap<60000&&document.visibilityState==='visible')show('app froze '+(gap/1000).toFixed(1)+' s ('+[...document.querySelectorAll('.screen')].filter(x=>!x.hidden).map(x=>x.id).join(',')+')')},1000)})();
-const TYPES={snorkel:['Snorkel','#1e88e5'],dive:['Dive site','#1e63d6'],sandbank:['Sand bank','#f2c14e'],anchorage:['Anchorage','#7b5cd6'],beach:['Beach','#2bb673'],restaurant:['Restaurant','#e07a5f'],fishing:['Fishing','#0f7b6c'],kite:['Kite / wing spot','#e83e8c'],coastguard:['Coast guard','#5b21b6'],danger:['Danger','#d93636'],other:['Other','#555']};
+const TYPES={snorkel:['Snorkel','#1e88e5'],dive:['Dive site','#1e63d6'],sandbank:['Sand bank','#f2c14e'],anchorage:['Anchorage','#7b5cd6'],beach:['Beach','#2bb673'],restaurant:['Restaurant','#e07a5f'],fishing:['Fishing','#0f7b6c'],kite:['Kite / wing spot','#e83e8c'],coastguard:['Coast guard','#5b21b6'],danger:['Danger','#d93636'],buoy:['Buoy','#f28c28'],rock:['Rock','#c62828'],rope:['Rope','#8d5a2b'],stick:['Metal stick','#607d8b'],other:['Other','#555']};
+const MARKS={buoy:'<circle cx="12" cy="12" r="7" fill="#f28c28" stroke="#fff" stroke-width="3"/>',rock:'<path d="M12 3 L21 20 L3 20Z" fill="#c62828" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>',rope:'<rect x="2" y="7" width="20" height="10" rx="5" fill="#fff"/><path d="M4 12 q3 -5 6 0 t6 0 t5 -1" fill="none" stroke="#8d5a2b" stroke-width="3" stroke-linecap="round"/>',stick:'<rect x="8" y="1" width="8" height="22" rx="3" fill="#fff"/><rect x="10.5" y="3" width="3" height="18" rx="1.5" fill="#455a64"/>'};
 const ZTYPES={nogo:'No-go (reef, coral)',caution:'Careful: rocks (isolated rocks, coral heads)',shallow:'Shallow (depends on tide)',slow:'Slow zone',open:'Open water (on plane)'};
 // Sample data: positions are APPROXIMATE placeholders, to be corrected on the water.
 // Grand Baie data drawn by Guillaume, updated 29 Nov 2026
@@ -972,6 +978,8 @@ function drawMap(){
   if(editing&&!wBrush)drawHandles();
   D.spots.forEach(s=>{
     const col=(TYPES[s.type]||TYPES.other)[1];
+    if(MARKS[s.type]){const m=L.marker([s.lat,s.lng],{icon:L.divIcon({className:'qmk',html:`<svg viewBox="0 0 24 24" width="22" height="22">${MARKS[s.type]}</svg>`,iconSize:[22,22],iconAnchor:[11,11]})}).addTo(layer);
+      if(map.getZoom()>=16)m.bindTooltip(esc(s.name),{className:'lbl',permanent:true,direction:'right',offset:[8,0]});m.on('click',e=>{L.DomEvent.stop(e);openSpot(s.id)});return}
     tap(L.circleMarker([s.lat,s.lng],{radius:10,color:'#fff',weight:3,fillColor:col,fillOpacity:1}).addTo(layer).bindTooltip(esc(s.name),{className:'lbl',permanent:map.getZoom()>=15,direction:'right',offset:[10,0]}),()=>openSpot(s.id));
   });
   drawDrawing();
@@ -1057,6 +1065,13 @@ function colTestLoop(){if(!colTest)return;const now=performance.now(),dt=Math.mi
   [colTest.me,...colTest.others].forEach(b=>{b.p=geoDest(b.p,b.cog,b.sog*.5144*dt)});
   colTest.t=(colTest.t||0)+dt;if(colTest.t>420){colTestStop();flash('Close-pass test finished');return}
   colCheck();setTimeout(colTestLoop,250)}
+// DEV: quick mark. Saves the GPS position at the moment of the tap, then one tap to say what is there.
+let QM=null;
+$('markBtn').onclick=()=>{const p=NAV&&NAV.sim&&NAV.simP?NAV.simP.p:me;if(!p)return flash('Waiting for GPS…');
+  QM={lat:+p[0].toFixed(7),lng:+p[1].toFixed(7),acc:NAV&&NAV.sim?0:(meAcc?Math.round(meAcc.getRadius()):null),t:Date.now()};if(navigator.vibrate)navigator.vibrate(60);
+  modal(`<h2>📍 Mark here</h2><p class="note">${QM.lat.toFixed(5)}, ${QM.lng.toFixed(5)}${QM.acc?` · GPS ±${QM.acc} m`:''}</p>
+  <div class="qmgrid">${['buoy','rock','rope','stick'].map(k=>`<button data-a="qmark" data-id="${k}"><svg viewBox="0 0 24 24">${MARKS[k]}</svg>${TYPES[k][0]}</button>`).join('')}</div>
+  <div class="menu"><button class="btn alt" data-a="close">Cancel</button></div>`)};
 $('colBtn').onclick=()=>colTest?colTestStop():colTestStart();
 $('colAlert').addEventListener('click',e=>{const b=e.target.closest('[data-colt]');if(!b||!colTest)return;if(b.dataset.colt==='r')colTest.me.cog=rel(colTest.me.cog+30);else colTest.me.sog=5;colCheck()});
 
@@ -1434,6 +1449,9 @@ function chooseSpeed(i){if(wBrush)return;
 }
 const ACTIONS={
   close:closeModal,
+  qmark(k){if(!QM)return closeModal();const n=D.spots.filter(x=>x.type===k).length+1,s={id:uid(),name:TYPES[k][0]+' '+n,type:k,lat:QM.lat,lng:QM.lng,
+      notes:'Quick mark '+new Date(QM.t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(QM.acc?' · GPS ±'+QM.acc+' m':'')};
+    D.spots.push(s);QM=null;closeModal();save();drawMap();try{render()}catch(e){}flash('✓ '+s.name+' saved. Tap it on the map to rename or move it')},
   setSpeed(v){const[i,sp]=v.split(':'),it=editItem(),rest=document.querySelector('input[name=sc]:checked').value==='rest';
     for(let k=+i;k<(rest?it.speeds.length:+i+1);k++)it.speeds[k]=sp;save();closeModal();drawMap();editBanner()},
   editPass(id){if($('pN'))ACTIONS.savePass(id);startEdit('passage',id)},
