@@ -425,7 +425,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v173 · 12 Dec 21:00';
+const KEY='lagon.grandbaie.v14',APPV='v174 · 12 Dec 21:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1458,6 +1458,14 @@ function snapDepths(pts,list){const lat0=pts[0][0]*Math.PI/180,kx=111320*Math.co
   return[...bins.values()].sort((a,b)=>a.al-b.al).map(o=>o.q)}
 const ACTIONS={
   close:closeModal,
+  matchDepth(src){ // move depth points onto this line: its own, plus any measured on other routes or passes within 25 m of it
+    const S=lineSrc(src);if(!S)return;const it=S.it,own=it.depths||[],lat0=it.points[0][0]*Math.PI/180,kx=111320*Math.cos(lat0),ky=110540,X=q=>[q[1]*kx,q[0]*ky],P=it.points.map(X);
+    const dist=q=>{const x=X(q);let m=Infinity;for(let i=0;i<P.length-1;i++){const A=P[i],B=P[i+1],dx=B[0]-A[0],dy=B[1]-A[1],L=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((x[0]-A[0])*dx+(x[1]-A[1])*dy)/L));m=Math.min(m,Math.hypot(x[0]-A[0]-t*dx,x[1]-A[1]-t*dy))}return m};
+    const others=[],infos=[it.depthInfo].filter(Boolean);D.passages.concat(D.routes.flatMap(r=>r.variants)).forEach(o=>{if(o===it||!o.depths)return;const n=o.depths.filter(q=>dist(q)<=25);if(n.length){others.push(...n);if(o.depthInfo)infos.push(o.depthInfo)}});
+    if(!own.length&&!others.length)return flash('No Garmin depth points near this line');
+    const before=own.length,nd=snapDepths(it.points,own.concat(others));if(!nd.length)return flash('The depth points are too far from this line (more than 40 m)');
+    it.depths=nd;it.depthInfo=Object.assign({},infos.sort((a,b)=>(a.date<b.date?1:-1))[0]||{},{snapped:'route'});save();drawMap();closeModal();
+    flash(`✓ ${nd.length} depth points on ${S.name} (had ${before}${others.length?', +'+others.length+' from nearby lines':''})`)},
   useLine(src){const S=lineSrc(src);if(!S)return;const opts=[];D.routes.forEach(r=>r.variants.forEach(v=>{if(v===S.it)return;opts.push({id:r.id+'/'+v.id,t:r.name+(r.variants.length>1?' · '+(v.label||'option'):''),n:v.points.length})}));
     opts.sort((a,b)=>a.t.localeCompare(b.t));
     modal(`<h2>↪ ${esc(S.name)}</h2><p class="note">Choose the suggested route that should follow this line. It keeps its name and tide options, its depth points are moved onto the line, and <b>${esc(S.name)}</b> is removed.</p>
@@ -1546,7 +1554,7 @@ function openPassage(id){
   <div class="btns"><button class="btn" data-a="savePass" data-id="${p.id}">Save</button>
   <button class="btn alt" data-a="editPass" data-id="${p.id}">Edit route &amp; speeds</button>
   <button class="btn danger" data-a="delPass" data-id="${p.id}">Delete</button>
-  ${DEV?`<button class="btn alt" data-a="useLine" data-id="p:${p.id}">↪ Make it a suggested route…</button>`:''}
+  ${DEV?`<button class="btn alt" data-a="useLine" data-id="p:${p.id}">↪ Make it a suggested route…</button><button class="btn alt" data-a="matchDepth" data-id="p:${p.id}">📡 Match Garmin depths to this line</button>`:''}
   <button class="btn alt" data-a="close">Close</button></div>`);
 }
 function readLim(p){const g=defLim(),o={};
@@ -1595,7 +1603,7 @@ function openVariant(vid){
   <div class="btns"><button class="btn" data-a="saveVar" data-id="${v.id}">Save</button>
   <button class="btn alt" data-a="editVar" data-id="${v.id}">Edit line &amp; speeds</button>
   <button class="btn danger" data-a="delVar" data-id="${v.id}">Delete option</button>
-  ${DEV?`<button class="btn alt" data-a="useLine" data-id="v:${v.id}">↪ Use this line for another route…</button>`:''}
+  ${DEV?`<button class="btn alt" data-a="useLine" data-id="v:${v.id}">↪ Use this line for another route…</button><button class="btn alt" data-a="matchDepth" data-id="v:${v.id}">📡 Match Garmin depths to this line</button>`:''}
   <button class="btn alt" data-a="close">Close</button></div>`);
 }
 const clampPct=x=>x===''?'':Math.max(0,Math.min(100,+x));
