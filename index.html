@@ -425,7 +425,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v172 · 12 Dec 20:45';
+const KEY='lagon.grandbaie.v14',APPV='v173 · 12 Dec 21:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1447,8 +1447,33 @@ function chooseSpeed(i){if(wBrush)return;
   <div class="menu">${Object.entries(SPEEDS).map(([k,v])=>`<button class="btn${k===cur?'':' alt'}" data-a="setSpeed" data-id="${i}:${k}">${v}${k===cur?' ✓':''}</button>`).join('')}
   <button class="btn alt" data-a="close">Cancel</button></div>`);
 }
+// DEV: put a line (a pass drawn or imported by mistake, or another route) in place of a route's line.
+// The route keeps its name and tide options; depth points of both are snapped onto the new line.
+function lineSrc(src){const[k,id]=src.split(':');if(k==='p'){const p=D.passages.find(x=>x.id===id);return p&&{it:p,name:p.name,kind:'p'}}const f=findVariant(id);return f.v&&{it:f.v,r:f.r,name:f.r.name+(f.r.variants.length>1&&f.v.label?' · '+f.v.label:''),kind:'v'}}
+function snapDepths(pts,list){const lat0=pts[0][0]*Math.PI/180,kx=111320*Math.cos(lat0),ky=110540,X=q=>[q[1]*kx,q[0]*ky],P=pts.map(X),cum=[0];
+  for(let i=1;i<P.length;i++)cum.push(cum[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));const bins=new Map();
+  list.forEach(q=>{const x=X(q);let b=null;for(let i=0;i<P.length-1;i++){const A=P[i],B=P[i+1],dx=B[0]-A[0],dy=B[1]-A[1],L=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((x[0]-A[0])*dx+(x[1]-A[1])*dy)/L)),px=A[0]+t*dx,py=A[1]+t*dy,d=Math.hypot(x[0]-px,x[1]-py);
+      if(!b||d<b.d)b={d,al:cum[i]+t*(cum[i+1]-cum[i]),p:[+(py/ky).toFixed(7),+(px/kx).toFixed(7)]}}
+    if(!b||b.d>40)return;const k=Math.floor(b.al/3),o=bins.get(k);if(!o||q[2]<o.q[2])bins.set(k,{al:b.al,q:[b.p[0],b.p[1],q[2]]})});
+  return[...bins.values()].sort((a,b)=>a.al-b.al).map(o=>o.q)}
 const ACTIONS={
   close:closeModal,
+  useLine(src){const S=lineSrc(src);if(!S)return;const opts=[];D.routes.forEach(r=>r.variants.forEach(v=>{if(v===S.it)return;opts.push({id:r.id+'/'+v.id,t:r.name+(r.variants.length>1?' · '+(v.label||'option'):''),n:v.points.length})}));
+    opts.sort((a,b)=>a.t.localeCompare(b.t));
+    modal(`<h2>↪ ${esc(S.name)}</h2><p class="note">Choose the suggested route that should follow this line. It keeps its name and tide options, its depth points are moved onto the line, and <b>${esc(S.name)}</b> is removed.</p>
+    <input id="ulF" placeholder="Search routes…" style="width:100%;margin:6px 0" oninput="const q=this.value.toLowerCase();document.querySelectorAll('#ulL button.alt').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?'':'none')">
+    <div class="menu" id="ulL" style="max-height:45vh;overflow:auto"><button class="btn" data-a="useLineTo" data-id="${src}|new">＋ New suggested route “${esc(S.name)}”</button>${opts.map(o=>`<button class="btn alt" data-a="useLineTo" data-id="${src}|${o.id}">${esc(o.t)}</button>`).join('')}</div>
+    <div class="menu"><button class="btn alt" data-a="close">Cancel</button></div>`)},
+  useLineTo(arg){const[src,tg]=arg.split('|'),S=lineSrc(src);if(!S)return;const it=S.it,n=it.points.length,cl=x=>JSON.parse(JSON.stringify(x));let r,v;
+    if(tg==='new'){v={id:uid(),label:'Any tide',minTide:'',maxTide:'',notes:'',points:[],speeds:[]};r={id:uid(),name:S.name,notes:'',variants:[v]};D.routes.push(r)}
+    else{const[rid,vid]=tg.split('/');r=D.routes.find(x=>x.id===rid);v=r&&r.variants.find(x=>x.id===vid);if(!v)return}
+    const pool=(v.depths||[]).concat(it.depths||[]),info=[v.depthInfo,it.depthInfo].filter(Boolean).sort((a,b)=>(a.date<b.date?1:-1))[0];
+    v.points=cl(it.points);v.speeds=(it.speeds&&it.speeds.length===n-1)?cl(it.speeds):Array(n-1).fill('plane');
+    if(S.kind==='p'){v.wl=it.points.map((_,i)=>half(it,i,'l'));v.wr=it.points.map((_,i)=>half(it,i,'r'))}else{v.wl=it.wl?cl(it.wl):undefined;v.wr=it.wr?cl(it.wr):undefined;v.smooth=it.smooth||0}
+    if(S.kind==='p')v.smooth=0;['ctrl','ctrlSpeeds','ctrlWl','ctrlWr'].forEach(k=>delete v[k]);if(!v.wl)delete v.wl;if(!v.wr)delete v.wr;
+    if(pool.length){v.depths=snapDepths(v.points,pool);v.depthInfo=Object.assign({},info||{},{snapped:'route'});if(!v.depths.length){delete v.depths;delete v.depthInfo}}
+    if(S.kind==='p')D.passages=D.passages.filter(x=>x!==it);else if(S.r!==r){S.r.variants=S.r.variants.filter(x=>x!==it);if(!S.r.variants.length)D.routes=D.routes.filter(x=>x!==S.r)}
+    try{vBake(v)}catch(e){}save();drawMap();render();closeModal();openRoute(r.id);flash((tg==='new'?`✓ New suggested route: ${r.name}`:`✓ ${r.name} now follows ${S.name}`)+(v.depths?' · '+v.depths.length+' depth points':''))},
   qmark(k){if(!QM)return closeModal();const n=D.spots.filter(x=>x.type===k).length+1,s={id:uid(),name:TYPES[k][0]+' '+n,type:k,lat:QM.lat,lng:QM.lng,
       notes:'Quick mark '+new Date(QM.t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(QM.acc?' · GPS ±'+QM.acc+' m':'')};
     D.spots.push(s);QM=null;closeModal();save();drawMap();try{render()}catch(e){}flash('✓ '+s.name+' saved. Tap it on the map to rename or move it')},
@@ -1521,6 +1546,7 @@ function openPassage(id){
   <div class="btns"><button class="btn" data-a="savePass" data-id="${p.id}">Save</button>
   <button class="btn alt" data-a="editPass" data-id="${p.id}">Edit route &amp; speeds</button>
   <button class="btn danger" data-a="delPass" data-id="${p.id}">Delete</button>
+  ${DEV?`<button class="btn alt" data-a="useLine" data-id="p:${p.id}">↪ Make it a suggested route…</button>`:''}
   <button class="btn alt" data-a="close">Close</button></div>`);
 }
 function readLim(p){const g=defLim(),o={};
@@ -1569,6 +1595,7 @@ function openVariant(vid){
   <div class="btns"><button class="btn" data-a="saveVar" data-id="${v.id}">Save</button>
   <button class="btn alt" data-a="editVar" data-id="${v.id}">Edit line &amp; speeds</button>
   <button class="btn danger" data-a="delVar" data-id="${v.id}">Delete option</button>
+  ${DEV?`<button class="btn alt" data-a="useLine" data-id="v:${v.id}">↪ Use this line for another route…</button>`:''}
   <button class="btn alt" data-a="close">Close</button></div>`);
 }
 const clampPct=x=>x===''?'':Math.max(0,Math.min(100,+x));
