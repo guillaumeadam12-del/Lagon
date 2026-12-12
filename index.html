@@ -425,7 +425,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v175 · 12 Dec 21:00';
+const KEY='lagon.grandbaie.v14',APPV='v176 · 12 Dec 21:15';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -857,6 +857,16 @@ let editing=null,TRIP=null,pickFor=null,NAV=null,PREV=null;
 function pw(p,i){const w=p.widths&&p.widths[i];return w!=null&&w!==''?+w:(+p.width||15)}
 function half(p,i,side){const a=side==='l'?p.wl:p.wr,v=a&&a[i];return v!=null&&v!==''?+v:pw(p,i)/2}
 function pwTot(p,i){return Math.round(half(p,i,'l')+half(p,i,'r'))}
+// Smoothed look of a pass: both edges (and the centre line) are relaxed then drawn as round curves.
+// Display only; checks (inside a pass, route crossings) still use the exact channel.
+function smoothLine(P,it){let a=P.map(q=>q.slice());for(let k=0;k<it;k++){const b=a.map(q=>q.slice());for(let i=1;i<a.length-1;i++){b[i]=[a[i-1][0]*.25+a[i][0]*.5+a[i+1][0]*.25,a[i-1][1]*.25+a[i][1]*.5+a[i+1][1]*.25]}a=b}
+  const seg=[],m=6,g=i=>a[Math.max(0,Math.min(a.length-1,i))];
+  for(let i=0;i<a.length-1;i++){const p0=g(i-1),p1=g(i),p2=g(i+1),p3=g(i+2),s=[];
+    for(let k=0;k<=m;k++){const t=k/m,t2=t*t,t3=t2*t,f=(c0,c1,c2,c3)=>.5*(2*c1+(-c0+c2)*t+(2*c0-5*c1+4*c2-c3)*t2+(-c0+3*c1-3*c2+c3)*t3);s.push([f(p0[0],p1[0],p2[0],p3[0]),f(p0[1],p1[1],p2[1],p3[1])])}seg.push(s)}
+  const all=seg.length?seg[0].slice():a.slice();for(let i=1;i<seg.length;i++)all.push(...seg[i].slice(1));return{all,seg}}
+const _CHS=new WeakMap();
+function chSmooth(p,ch){const key=JSON.stringify([p.points.length,p.points[0],p.points[p.points.length-1],p.wl,p.wr,p.width,p.widths,ch.Lf[1]]);const c=_CHS.get(p.points);if(c&&c.key===key)return c.r;
+  const it=p.points.length>40?4:3,L=smoothLine(ch.Lf,it),R=smoothLine(ch.Rt,it),C=smoothLine(p.points,it),r={Lf:L.all,Rt:R.all,segL:L.seg,segR:R.seg,segC:C.seg};_CHS.set(p.points,{key,r});return r}
 function channel(p){
   const pts=p.points,lat0=pts[0][0]*Math.PI/180,kx=111320*Math.cos(lat0),ky=110540;
   const xy=pts.map(q=>[q[1]*kx,q[0]*ky]),Lf=[],Rt=[],cs=[];
@@ -911,9 +921,9 @@ function drawMap(){
     const s=passStatus(p);
     const ed=editing&&editing.kind==='passage'&&editing.id===p.id,wide=map.getZoom()>=15||ed;
     let ch=null;
-    if(wide){ch=channel(p);
-      L.polyline(ch.Lf,{color:'#fff',weight:2.5,opacity:.95,interactive:false}).addTo(layer);
-      L.polyline(ch.Rt,{color:'#fff',weight:2.5,opacity:.95,interactive:false}).addTo(layer);
+    if(wide){ch=channel(p);ch.sm=ed?{Lf:ch.Lf,Rt:ch.Rt,segL:ch.Lf.slice(1).map((q,i)=>[ch.Lf[i],q]),segR:ch.Rt.slice(1).map((q,i)=>[ch.Rt[i],q]),segC:p.points.slice(1).map((q,i)=>[p.points[i],q])}:chSmooth(p,ch); // exact edges while editing, so the handles sit on them
+      L.polyline(ch.sm.Lf,{color:'#fff',weight:2.5,opacity:.95,interactive:false}).addTo(layer);
+      L.polyline(ch.sm.Rt,{color:'#fff',weight:2.5,opacity:.95,interactive:false}).addTo(layer);
     }else L.polyline(p.points,{color:'#fff',weight:ed?12:9,opacity:.7,interactive:false}).addTo(layer);
     const pm=p.points[Math.floor(p.points.length/2)];
     if(s.c==='no'&&!ed)[p.points[0],p.points[p.points.length-1]].forEach(q=>tapPop(L.marker(q,{icon:L.divIcon({className:'',html:'<div class="warnmk">!</div>',iconSize:[26,26],iconAnchor:[13,13]}),title:'Why?'}).addTo(layer),()=>popAt(q,p.name+': too shallow',[tideWhy(p)].concat(p.alwaysSlow?['Slow speed anytime once passable']:[]),'#a61b1b')));
@@ -925,10 +935,10 @@ function drawMap(){
     else if(p.alwaysSlow&&map.getZoom()>=15&&!ed)tapPop(L.marker(pm,{icon:L.divIcon({className:'',html:'<span class="spd">SLOW</span>',iconSize:null,iconAnchor:[18,24]})}).addTo(layer),()=>popAt(pm,p.name+': slow speed',['Slow speed anytime on this pass',hasMinTide(p)?tideWhy(p):''].filter(Boolean),'#8a4b00'));
     for(let i=0;i<p.points.length-1;i++){
       const sp=segSpeed(p,i),seg=[p.points[i],p.points[i+1]],col=segColor(p,i,s);
-      const line=(wide?L.polygon([ch.Lf[i],ch.Lf[i+1],ch.Rt[i+1],ch.Rt[i]],{stroke:false,fillColor:col,fillOpacity:s.c==='unk'&&sp==='plane'?.25:.5}):
+      const line=(wide?L.polygon(ch.sm.segL[i].concat(ch.sm.segR[i].slice().reverse()),{stroke:false,fillColor:col,fillOpacity:s.c==='unk'&&sp==='plane'?.25:.5}):
         L.polyline(seg,{color:col,weight:ed?9:7,dashArray:sp==='idle'?'10 7':(s.c==='unk'&&sp==='plane'?'8 8':null)})).addTo(layer)
         .bindTooltip(esc(p.name)+(sp!=='plane'?' · '+SPEEDS[sp]:''),{className:'lbl',sticky:true});
-      if(wide)L.polyline(seg,{color:'#fff',weight:1.5,opacity:.8,dashArray:sp==='idle'?'2 6':'8 8',interactive:false}).addTo(layer);
+      if(wide)L.polyline(ch.sm.segC[i],{color:'#fff',weight:1.5,opacity:.8,dashArray:sp==='idle'?'2 6':'8 8',interactive:false}).addTo(layer);
       if(ed)line.on('click',e=>{L.DomEvent.stop(e);chooseSpeed(i)});else tap(line,()=>openPassage(p.id));
       if(sp!=='plane'&&segSpeed(p,i-1)!==sp&&map.getZoom()>=15&&!ed){
         const mid=[(seg[0][0]+seg[1][0])/2,(seg[0][1]+seg[1][1])/2];
@@ -2155,7 +2165,7 @@ function loadML(){return new Promise((ok,ko)=>{if(window.maplibregl)return ok();
 function geo3d(){
   const zf=D.zones.filter(z=>z.points.length>2&&z.type!=='open').map(z=>{const st=zoneStyle(z);return{type:'Feature',properties:{c:st.fillColor,o:Math.min(.55,st.fillOpacity+.1),l:st.color},geometry:{type:'Polygon',coordinates:[z.points.map(LL).concat([LL(z.points[0])])]}}});
   const pf=[];D.passages.forEach(p=>{if(p.points.length<2)return;const ch=channel(p),c=COL[passStatus(p).c];
-    for(let k=0;k<p.points.length-1;k++){const ring=[ch.Lf[k],ch.Lf[k+1],ch.Rt[k+1],ch.Rt[k],ch.Lf[k]].map(LL);pf.push({type:'Feature',properties:{c},geometry:{type:'Polygon',coordinates:[ring]}})}});
+    const sm=chSmooth(p,ch);for(let k=0;k<p.points.length-1;k++){const ring=sm.segL[k].concat(sm.segR[k].slice().reverse(),[sm.segL[k][0]]).map(LL);pf.push({type:'Feature',properties:{c},geometry:{type:'Polygon',coordinates:[ring]}})}});
   return{zones:{type:'FeatureCollection',features:zf},passes:{type:'FeatureCollection',features:pf},
     route:{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:NAV.pts.map(LL)}}};
 }
@@ -2196,7 +2206,7 @@ function draw3d(){ // only sends to the map what changed (called on each GPS fix
   if(!M3||!NAV||!m3ready)return;if(!G3.ok)init3dLayers();if(!G3.ok)return;const N=NAV;
   set3('z3',zonesKey(),()=>fc(D.zones.filter(z=>z.points.length>=3&&z.type!=='open').map(z=>{const st=zoneStyle(z);return{type:'Feature',properties:{f:st.fillColor,o:Math.min(.5,st.fillOpacity+.08),s:st.color},geometry:{type:'Polygon',coordinates:ring(z.points)}}})));
   const ps=D.passages.filter(p=>p.points.length>=2).map(p=>passStatus(p).c);
-  set3('p3',zonesKey()+ps.join(''),()=>fc(D.passages.filter(p=>p.points.length>=2).map((p,k)=>{const ch=channel(p);return{type:'Feature',properties:{f:COL[ps[k]]},geometry:{type:'Polygon',coordinates:ring(ch.Lf.concat(ch.Rt.slice().reverse()))}}})));
+  set3('p3',zonesKey()+ps.join(''),()=>fc(D.passages.filter(p=>p.points.length>=2).map((p,k)=>{const ch=channel(p),sm=chSmooth(p,ch);return{type:'Feature',properties:{f:COL[ps[k]]},geometry:{type:'Polygon',coordinates:ring(sm.Lf.concat(sm.Rt.slice().reverse()))}}})));
   set3('c3',N.corr?N.corr.Lf.length+'/'+N.pts.length+'/'+N.name:'none',()=>fc(N.corr?[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:ring(N.corr.Lf.concat(N.corr.Rt.slice().reverse()))}},
     {type:'Feature',properties:{},geometry:{type:'LineString',coordinates:N.corr.Lf.map(LL)}},{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:N.corr.Rt.map(LL)}}]:[]));
   set3('a3',(N.arrows||[]).length+'/'+N.name,()=>fc((N.arrows||[]).map(a=>({type:'Feature',properties:{i:a.nar?'arrN':'arrW',b:a.b},geometry:{type:'Point',coordinates:LL(a.p)}}))));
