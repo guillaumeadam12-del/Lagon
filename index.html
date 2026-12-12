@@ -112,6 +112,7 @@ body.navmode .sheet,body.navmode #addBtn,body.navmode #goBtn,body.navmode .top{d
 body.navmode #locBtn{bottom:calc(var(--navh,170px) + 14px)}
 .onc{background:none;border:0}.onc svg{width:30px;height:30px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 #navBanner{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:700;display:flex;align-items:center;gap:12px;background:#1aa35b;color:#fff;border-radius:16px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.35);transition:background .3s}
+#passPill{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);z-index:710;max-width:min(92vw,420px);display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:18px;background:rgba(14,74,90,.88);color:#fff;font:600 14px/1.25 Barlow,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}#passPill[hidden]{display:none}#passPill .pi{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:14px;color:#fff}#passPill .pt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#passPill.big .pt{white-space:normal}#passPill small{display:none;font-weight:500;opacity:.9}#passPill.big small{display:block}body.navmode #passPill{top:calc(env(safe-area-inset-top) + var(--nbh,92px) + 16px)}
 #navBanner.warn{background:#e08a00}#navBanner.off{background:#d93636}#navBanner.done{background:#0e4a5a}
 #turnIcon{width:64px;height:64px;flex:none;transition:transform .4s}#turnIcon path{fill:#fff}
 @media(prefers-reduced-motion:reduce){#turnIcon,#navBanner{transition:none}}
@@ -338,6 +339,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
   <div class="btns" style="margin-top:8px"><button class="btn" style="background:#7b2cbf;flex:1" id="pvNav">Navigate</button><button class="btn alt" id="pvSim">Simulate</button><button class="btn alt" id="pvDet">Details</button></div>
   <button class="btn alt" id="pvEdit" hidden style="width:100%;margin-top:8px">✏️ Edit line, width and speeds</button>
 </div>
+<div id="passPill" hidden role="status"><span class="pi"></span><span class="pt"></span></div>
 <div id="navBanner" hidden>
   <svg id="turnIcon" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 L80 44 L60 44 L60 94 L40 94 L40 44 L20 44Z"/></svg>
   <div class="nbtxt"><div class="nbdist" id="nbDist">–</div><div class="nbinstr" id="nbInstr">Waiting for GPS…</div><div class="nbsteer" id="nbSteer"></div></div>
@@ -425,7 +427,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v176 · 12 Dec 21:15';
+const KEY='lagon.grandbaie.v14',APPV='v177 · 12 Dec 22:30';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -939,7 +941,7 @@ function drawMap(){
         L.polyline(seg,{color:col,weight:ed?9:7,dashArray:sp==='idle'?'10 7':(s.c==='unk'&&sp==='plane'?'8 8':null)})).addTo(layer)
         .bindTooltip(esc(p.name)+(sp!=='plane'?' · '+SPEEDS[sp]:''),{className:'lbl',sticky:true});
       if(wide)L.polyline(ch.sm.segC[i],{color:'#fff',weight:1.5,opacity:.8,dashArray:sp==='idle'?'2 6':'8 8',interactive:false}).addTo(layer);
-      if(ed)line.on('click',e=>{L.DomEvent.stop(e);chooseSpeed(i)});else tap(line,()=>openPassage(p.id));
+      if(ed)line.on('click',e=>{L.DomEvent.stop(e);chooseSpeed(i)});else tap(line,()=>NAV?passInfoPill(p):openPassage(p.id));
       if(sp!=='plane'&&segSpeed(p,i-1)!==sp&&map.getZoom()>=15&&!ed){
         const mid=[(seg[0][0]+seg[1][0])/2,(seg[0][1]+seg[1][1])/2];
         tapPop(L.marker(mid,{icon:L.divIcon({className:'',html:`<span class="spd">${sp==='idle'?'IDLE':'SLOW'}</span>`,iconSize:null,iconAnchor:[18,24]})}).addTo(layer),()=>popAt(mid,p.name+': '+SPEEDS[sp].toLowerCase(),[sp==='idle'?'Idle speed with the engine up from here':'Slow down from here']+(hasMinTide(p)?[tideWhy(p)]:[]),'#8a4b00'));
@@ -1190,6 +1192,14 @@ function exitWhy(p,c){const L0=passLim(p),dr=dirRange,lab=['green','yellow','red
 function popAtHtml(ll,title,html,col){L.popup({className:'whyp',maxWidth:290}).setLatLng(ll).setContent(`<b style="color:${col||'#173840'}">${esc(title)}</b>${html}`).openOn(map)}
 function exitCheckHtml(p,ms){const c=exitCheck(p,ms);if(!c)return '<span class="note">Wind/swell not loaded yet (needs internet).</span>';
   const L0=LVL[c.lvl];return `<b style="color:${L0.col}">${L0.i} ${L0.t}</b>`+exitWhy(p,c)}
+// small, discreet pass notice (one line, tap for detail, hides by itself)
+let pillT=0;function passPill(icon,col,text,detail,ms){const b=$('passPill');b.querySelector('.pi').textContent=icon;b.querySelector('.pi').style.background=col;
+  b.querySelector('.pt').innerHTML=esc(text)+(detail?'<small>'+esc(detail)+'</small>':'');b.classList.remove('big');b.hidden=false;
+  if(NAV)document.documentElement.style.setProperty('--nbh',$('navBanner').offsetHeight+'px');
+  clearTimeout(pillT);pillT=setTimeout(()=>b.hidden=true,ms||9000)}
+$('passPill').onclick=()=>{const b=$('passPill');if(b.classList.contains('big')){b.hidden=true;clearTimeout(pillT)}else{b.classList.add('big');clearTimeout(pillT);pillT=setTimeout(()=>b.hidden=true,12000)}};
+function passInfoPill(p){const s=passStatus(p),c=exitCheck(p),col=COL[s.c]||'#0e4a5a';
+  passPill(s.c==='no'?'✗':s.c==='slow'?'!':s.c==='unk'?'?':'✓',col,p.name+' · '+s.t,(s.w!=null?s.w.toFixed(1)+' m of water now':'')+(c?(s.w!=null?' · ':'')+'wind '+Math.round(c.w.s)+' kn':''))}
 // approaching a pass from the lagoon side -> show the check once
 const exitSeen={};let exitLoading=false;
 function passCheck(pos){
@@ -1199,7 +1209,8 @@ function passCheck(pos){
     if(d>600)st.done=false;
     if(!st.done&&d<250&&dsea>d&&d<st.prev-3){st.done=true;
       const c=exitCheck(p),s=passStatus(p);
-      modal(`<h2>${c?LVL[c.lvl].i:'⚠'} Going out by ${esc(p.name)}</h2><p>${exitCheckHtml(p)}</p><p>Tide: <span class="st ${s.c}">${s.t}</span></p>${p.notes?`<p class="note">${esc(p.notes)}</p>`:''}<div class="btns"><button class="btn" data-a="close">OK</button></div>`);
+      const col=c?['#1b7a3d','#e08a00','#c81414'][c.lvl]:'#e08a00';
+      passPill(c?LVL[c.lvl].i:'⚠',col,'Out by '+p.name+(c?' · '+LVL[c.lvl].t:''),[c?'Wind '+Math.round(c.w.s)+' kn, gusts '+Math.round(c.w.g)+(c.sw?', swell '+c.sw.h.toFixed(1)+' m':''):'Wind/swell not loaded','Tide: '+s.t,p.notes||''].filter(Boolean).join(' · '),c&&c.lvl===0?7000:12000);
       if(navigator.vibrate)navigator.vibrate(!c||c.lvl===2?[400,200,400,200,400]:c.lvl===1?[300,150,300]:[200])}
     st.prev=d})}
 
@@ -2123,12 +2134,18 @@ function navUpdate(pos){
   }
   N.idx=best.i;const along=N.cum[best.i]+best.t*(N.cum[best.i+1]-N.cum[best.i]),total=N.cum[N.cum.length-1],left=Math.max(0,total-along);
   // target 60 m ahead along the route
-  const look=Math.min(total,along+Math.max(60,best.d*0.8));let k=best.i;while(k<pts.length-2&&N.cum[k+1]<look)k++;
-  const f=(look-N.cum[k])/((N.cum[k+1]-N.cum[k])||1),T=[pts[k][0]+(pts[k+1][0]-pts[k][0])*f,pts[k][1]+(pts[k+1][1]-pts[k][1])*f];N.target=T;
+  // half width of the route on my side (if the width is known): anywhere inside it is fine
+  let hw=null;if(N.W){const kn=!N.W.k||(N.W.k[best.i]&&N.W.k[Math.min(best.i+1,N.W.k.length-1)]),w=navWidthAt(N,along);if(kn&&w)hw=best.side>0?w.l:w.r}
+  const inLane=hw!=null&&best.d<=hw;
+  const look=Math.min(total,along+Math.max(60,inLane?0:best.d*0.8));let k=best.i;while(k<pts.length-2&&N.cum[k+1]<look)k++;
+  const f=(look-N.cum[k])/((N.cum[k+1]-N.cum[k])||1);let T=[pts[k][0]+(pts[k+1][0]-pts[k][0])*f,pts[k][1]+(pts[k+1][1]-pts[k][1])*f];
+  if(inLane&&best.d>1){ // aim parallel to the route at the same offset (kept inside the width ahead), not back to the centre line
+    const wa=navWidthAt(N,look),ha=wa?(best.side>0?wa.l:wa.r):hw,off=Math.min(best.d,Math.max(0,ha-3));T=geoDest(T,brg(pts[k],pts[k+1])+(best.side>0?-90:90),off)}
+  N.target=T;
   const cts=brg(P,T);
   // steering vs course over ground
   const B=$('navBanner'),I=$('turnIcon');B.classList.remove('warn','off','done');
-  let steer='';const offLim=25;
+  let steer='';const offLim=hw!=null?hw+5:25;
   if(N.cog!=null){const diff=((cts-N.cog+540)%360)-180,ad=Math.abs(diff);N.steerWarn=N.steerWarn?ad>8:ad>=15;steer=!N.steerWarn?'On course ✓':`Steer ${Math.round(ad)}° ${diff<0?'left':'right'} (${deg3(cts)})`;if(N.steerWarn)B.classList.add('warn')}
   else steer='Steer '+deg3(cts);
   // next maneuver, car-GPS style
@@ -2142,13 +2159,13 @@ function navUpdate(pos){
   $('nbDist').textContent=dist;$('nbInstr').textContent=instr;$('nbSteer').textContent=steer;
   $('nCog').textContent=N.cog==null?'–':deg3(N.cog);$('nCts').textContent=deg3(cts);
   $('nSog').textContent=N.sog==null?'–':N.sog.toFixed(0)+' kn';
-  $('nXte').textContent=Math.round(best.d)+' m'+(best.d>3?(best.side>0?' L':' R'):'');$('nLeft').textContent=nm(left);
+  $('nXte').textContent=Math.round(best.d)+' m'+(best.d>3?(best.side>0?' L':' R'):'')+(inLane?' ✓':'');$('nLeft').textContent=nm(left);
   const mins=N.sog>1?left/1852/N.sog*60:null;
   $('nEta').textContent=mins!=null?fmtMin(mins):'–';$('nArr').textContent=mins!=null?hm(Date.now()+mins*60000):'–';
   // warnings ahead (blocking items at this tide)
   if(N.issues===undefined)N.issues=routeIssues({points:pts});
   const blk=N.issues.find(x=>x.sev==='no'&&x.i>=best.i);$('navNext').textContent=blk?'⚠ '+(blk.why||blk.txt):'';
-  document.documentElement.style.setProperty('--navh',$('navp').offsetHeight+'px');
+  document.documentElement.style.setProperty('--navh',$('navp').offsetHeight+'px');document.documentElement.style.setProperty('--nbh',B.offsetHeight+'px');
   N.pos=P;N.xte=best.d;N.along=along;N.fixT=performance.now();
   {const c=corridorCheck(N,best,along),m=corridorShow(N,c);if(m&&left>=30)$('navNext').textContent=m+($('navNext').textContent?' · '+$('navNext').textContent:'')}
   if(left>=30){let mm='';try{mm=meetShow(N,meetCheck(N,best,along))}catch(e){}if(mm)$('navNext').textContent=mm+($('navNext').textContent?' · '+$('navNext').textContent:'')}
@@ -2242,7 +2259,13 @@ function update3d(){
   }
   // Normal: the per-frame camera loop follows the boat (course-up, looking ahead)
   if(CAM.far){CAM.far=false;M3.stop();CAM.c=null}
-  CAM.zt=(NAV.sog||0)>15?16.1:(NAV.sog||0)>8?16.5:16.9;
+  CAM.zt=camZoomForWidth(NAV)??((NAV.sog||0)>15?16.1:(NAV.sog||0)>8?16.5:16.9);
+}
+// zoom so the route width (narrowest part just behind to 120 m ahead) fills about half the screen width
+function camZoomForWidth(N){if(!N.W||N.along==null)return null;const tot=N.cum[N.cum.length-1],K=N.W.k;let mn=Infinity;
+  for(let d=-10;d<=120;d+=10){const a=Math.max(0,Math.min(tot,N.along+d));if(K){let i=0;while(i<N.pts.length-2&&N.cum[i+1]<a)i++;if(!K[i]||!K[i+1])continue}const x=navWidthAt(N,a);if(x)mn=Math.min(mn,x.l+x.r)}
+  if(!isFinite(mn)||mn<=0)return null;const lat=(N.pos||N.pts[0])[0]*Math.PI/180;
+  const z=Math.log2(40075016*Math.cos(lat)*0.5*innerWidth/(512*mn));return Math.max(15.2,Math.min(18.2,z))
 }
 let camRun=false;const CAM={c:null,b:null,z:16.5,zt:16.5,far:false};
 const angLerp=(a,b,t)=>{const d=((b-a+540)%360)-180;return(a+d*t+360)%360};
@@ -2263,7 +2286,7 @@ function camLoop(ts){
   const jump=map.distance(CAM.bp,B.p)>80;if(jump)CAM.bp=B.p.slice(); // big jump (first fix, GPS reset): go straight there
   CAM.bp=[CAM.bp[0]+(B.p[0]-CAM.bp[0])*k(real?.35:.03),CAM.bp[1]+(B.p[1]-CAM.bp[1])*k(real?.35:.03)];CAM.bh=angLerp(CAM.bh,hd,k(real?.4:.05));
   if(jump)CAM.c=CAM.bp.slice();
-  CAM.c=[CAM.c[0]+(CAM.bp[0]-CAM.c[0])*k(.06),CAM.c[1]+(CAM.bp[1]-CAM.c[1])*k(.06)];CAM.b=angLerp(CAM.b,CAM.bh,k(.8));CAM.z+=(CAM.zt-CAM.z)*k(1.5);
+  CAM.c=[CAM.c[0]+(CAM.bp[0]-CAM.c[0])*k(.06),CAM.c[1]+(CAM.bp[1]-CAM.c[1])*k(.06)];CAM.b=angLerp(CAM.b,CAM.bh,k(.8));CAM.z+=(CAM.zt-CAM.z)*k(2);
   boatMk.setLngLat(LL(CAM.bp)).setRotation(CAM.bh);
   if(!CAM.far){if(!CAM.lay||ts-CAM.layT>1000){CAM.layT=ts;CAM.lay=[$('navp').offsetHeight,$('navBanner').offsetHeight+20]}const[ph,bh]=CAM.lay,av=Math.max(100,innerHeight-ph-bh);
     M3.jumpTo({center:LL(CAM.c),bearing:CAM.b,pitch:60,zoom:CAM.z,padding:{top:bh+Math.round(av*.5),bottom:ph,left:0,right:0}})}
