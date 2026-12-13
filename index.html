@@ -115,6 +115,9 @@ body.navmode #locBtn{bottom:calc(var(--navh,170px) + 14px)}
 #passPill{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);z-index:710;max-width:min(92vw,420px);display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:18px;background:rgba(14,74,90,.88);color:#fff;font:600 14px/1.25 Barlow,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}#passPill[hidden]{display:none}#passPill .pi{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:14px;color:#fff}#passPill .pt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#passPill.big .pt{white-space:normal}#passPill small{display:none;font-weight:500;opacity:.9}#passPill.big small{display:block}body.navmode #passPill{top:calc(env(safe-area-inset-top) + var(--nbh,92px) + 16px)}
 #navBanner.warn{background:#e08a00}#navBanner.off{background:#d93636}#navBanner.done{background:#0e4a5a}
 #turnIcon{width:64px;height:64px;flex:none;transition:transform .4s}#turnIcon path{fill:#fff}
+#engIcon{width:64px;height:64px;flex:none;background:#fff;border-radius:14px;padding:3px;box-sizing:border-box}#engIcon[hidden]{display:none}#engIcon svg{width:100%;height:100%;display:block}
+.spd.eng{padding:1px;width:38px;height:38px;box-sizing:border-box;background:#fff8e6;border:2.5px solid #f59e0b;border-radius:10px}.spd.eng svg{width:100%;height:100%;display:block}
+.engi{display:inline-block;width:30px;height:30px;vertical-align:middle;margin-right:6px;background:#fff;border-radius:7px}.engi svg{width:100%;height:100%;display:block}.engi.sm{width:22px;height:22px;margin-right:2px}
 @media(prefers-reduced-motion:reduce){#turnIcon,#navBanner{transition:none}}
 .nbtxt{min-width:0}.nbdist{font:800 34px/1 Barlow,sans-serif}.nbinstr{font:700 20px/1.15 Barlow,sans-serif}.nbsteer{font-size:15px;font-weight:600;opacity:.95;margin-top:2px}
 .navbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;gap:4px;margin:2px 0 6px}
@@ -342,6 +345,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <div id="passPill" hidden role="status"><span class="pi"></span><span class="pt"></span></div>
 <div id="navBanner" hidden>
   <svg id="turnIcon" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 L80 44 L60 44 L60 94 L40 94 L40 44 L20 44Z"/></svg>
+  <span id="engIcon" hidden aria-label="Engine shallow"></span>
   <div class="nbtxt"><div class="nbdist" id="nbDist">–</div><div class="nbinstr" id="nbInstr">Waiting for GPS…</div><div class="nbsteer" id="nbSteer"></div></div>
 </div>
 <div id="navp" hidden>
@@ -427,7 +431,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v179 · 13 Dec 07:40';
+const KEY='lagon.grandbaie.v14',APPV='v180 · 13 Dec 08:45';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -870,7 +874,8 @@ function zoneStyle(z){
 }
 function zoneLabel(z){return z.type==='shallow'||hasMinTide(z)?passStatus(z).t:ZTYPES[z.type].split(' (')[0]}
 function tap(l,fn){l.on('click',e=>{L.DomEvent.stop(e);if(drawing||placing||editing||picking())mapClick(e);else fn()});return l}
-const SPEEDS={plane:'On plane',slow:'Slow down',idle:'Idle, engine up'};
+const SPEEDS={plane:'On plane',slow:'Slow down',idle:'Engine shallow, idle'};
+const ENG_UP='<svg viewBox="0 0 64 64"> <path d="M2 56 Q16 52 32 55 T62 54" fill="none" stroke="#c9a46a" stroke-width="3.2" stroke-linecap="round"/> <path d="M0 23 H19.5 V42 Q9 44 0 45 Z" fill="#ffffff" stroke="#173840" stroke-width="2.4" stroke-linejoin="round"/> <g transform="translate(5 9) scale(.86) rotate(-36 18 20)"> <path d="M21 3 H33 Q40 3 40 10 V15 Q40 20 35 20 H21 Q17 20 17 16 V7 Q17 3 21 3Z" fill="#173840"/> <path d="M22 20 H35 L33 26 H24Z" fill="#173840"/> <rect x="15.5" y="17" width="5" height="9" rx="1.5" fill="#173840"/> <rect x="26" y="25" width="5.5" height="21" fill="#173840"/> <rect x="22" y="44" width="16" height="2.6" rx="1" fill="#173840"/> <path d="M23.5 47.5 H35 Q38.5 50 35 52.5 H23.5 Q21.5 50 23.5 47.5Z" fill="#173840"/> <path d="M27 52 H30.5 L29.3 58.5 H27.8Z" fill="#173840"/> <path d="M37 50 L42.5 44.5 L41 50 L42.5 55.5 Z" fill="#e07a5f" stroke="#173840" stroke-width="1.2" stroke-linejoin="round"/> </g> <path d="M0 40 Q8 37.5 16 40 T32 40 T48 40 T64 40" fill="none" stroke="#2ab3b8" stroke-width="3.2" stroke-linecap="round"/> <path d="M50 30 Q56 22 52 12" fill="none" stroke="#e07a5f" stroke-width="3" stroke-linecap="round"/> <path d="M47.5 14.5 L52 9.5 L55.5 15.5" fill="none" stroke="#e07a5f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'; // outboard in profile, tilted to the shallow-water position
 function segSpeed(p,i){return (p.speeds&&p.speeds[i])||'plane'}
 function segColor(p,i,s){if(s.c==='no')return COL.no;const sp=segSpeed(p,i);if(sp!=='plane')return COL.slow;return COL[s.c]}
 let editing=null,TRIP=null,pickFor=null,NAV=null,PREV=null;
@@ -925,7 +930,8 @@ function drawMap(){
     $('tideChip').textContent='Tide '+tidePct()+'%';return}
   if(PREV&&!NAV){const{v}=findVariant(PREV.vid);if(v){
     L.polyline(v.points,{color:'#fff',weight:16,opacity:.95,interactive:false}).addTo(layer);
-    for(let i=0;i<v.points.length-1;i++){const sp=segSpeed(v,i);L.polyline([v.points[i],v.points[i+1]],{color:sp==='plane'?'#7b2cbf':COL.slow,weight:9,dashArray:sp==='idle'?'10 7':null,interactive:false}).addTo(layer)}
+    for(let i=0;i<v.points.length-1;i++){const sp=segSpeed(v,i);L.polyline([v.points[i],v.points[i+1]],{color:sp==='plane'?'#7b2cbf':COL.slow,weight:9,dashArray:sp==='idle'?'10 7':null,interactive:false}).addTo(layer);
+      if(sp==='idle'&&segSpeed(v,i-1)!=='idle')L.marker(v.points[i],{interactive:false,zIndexOffset:600,icon:L.divIcon({className:'',html:`<span class="spd eng" title="Engine shallow">${ENG_UP}</span>`,iconSize:null,iconAnchor:[19,42]})}).addTo(layer)} // where the engine goes up
     drawDepths(v,layer);
     const iss=routeIssues(v).filter(x=>x.sev==='no');
     [[v.points[0],'A'],[v.points[v.points.length-1],'B']].forEach(([q,k])=>L.marker(q,{interactive:false,icon:L.divIcon({className:'',html:`<div class="tripmk">${k}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(layer));
@@ -962,7 +968,7 @@ function drawMap(){
       if(ed)line.on('click',e=>{L.DomEvent.stop(e);chooseSpeed(i)});else tap(line,()=>NAV?passInfoPill(p):openPassage(p.id));
       if(sp!=='plane'&&segSpeed(p,i-1)!==sp&&map.getZoom()>=15&&!ed){
         const mid=[(seg[0][0]+seg[1][0])/2,(seg[0][1]+seg[1][1])/2];
-        tapPop(L.marker(mid,{icon:L.divIcon({className:'',html:`<span class="spd">${sp==='idle'?'IDLE':'SLOW'}</span>`,iconSize:null,iconAnchor:[18,24]})}).addTo(layer),()=>popAt(mid,p.name+': '+SPEEDS[sp].toLowerCase(),[sp==='idle'?'Idle speed with the engine up from here':'Slow down from here']+(hasMinTide(p)?[tideWhy(p)]:[]),'#8a4b00'));
+        tapPop(L.marker(mid,{icon:L.divIcon({className:'',html:sp==='idle'?`<span class="spd eng" title="Engine shallow">${ENG_UP}</span>`:'<span class="spd">SLOW</span>',iconSize:null,iconAnchor:sp==='idle'?[19,42]:[18,24]})}).addTo(layer),()=>popAt(mid,p.name+': '+SPEEDS[sp].toLowerCase(),[sp==='idle'?'Engine in shallow position (tilted up), idle speed from here':'Slow down from here']+(hasMinTide(p)?[tideWhy(p)]:[]),'#8a4b00'));
       }
     }
   });
@@ -988,7 +994,7 @@ function drawMap(){
         if(false){const deg=0;
           L.marker([(seg[0][0]+seg[1][0])/2,(seg[0][1]+seg[1][1])/2],{interactive:false,icon:L.divIcon({className:'',html:`<div class="arw" style="transform:rotate(${deg}deg)"></div>`,iconSize:[14,13],iconAnchor:[7,6]})}).addTo(layer)}
         if(sp!=='plane'&&segSpeed(v,i-1)!==sp&&map.getZoom()>=15&&!ed){const ll=[(seg[0][0]+seg[1][0])/2,(seg[0][1]+seg[1][1])/2];
-          tapPop(L.marker(ll,{icon:L.divIcon({className:'',html:`<span class="spd">${sp==='idle'?'IDLE':'SLOW'}</span>`,iconSize:null,iconAnchor:[18,24]})}).addTo(layer),()=>popAt(ll,r.name+': '+SPEEDS[sp].toLowerCase(),[sp==='idle'?'Idle speed with the engine up on this section':'Slow down on this section'],'#8a4b00'))}
+          tapPop(L.marker(ll,{icon:L.divIcon({className:'',html:sp==='idle'?`<span class="spd eng" title="Engine shallow">${ENG_UP}</span>`:'<span class="spd">SLOW</span>',iconSize:null,iconAnchor:sp==='idle'?[19,42]:[18,24]})}).addTo(layer),()=>popAt(ll,r.name+': '+SPEEDS[sp].toLowerCase(),[sp==='idle'?'Idle speed with the engine up on this section':'Slow down on this section'],'#8a4b00'))}
       }
       (v.exits||[]).forEach(x=>{const t=exitTarget(x),q=[x.lat,x.lng];
         tapPop(L.marker(q,{icon:L.divIcon({className:'',html:'<div class="exitmk">⤴</div>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(layer),()=>popAt(q,`${r.name}: exit here for ${t?t.name:'(deleted)'}`));
@@ -1485,7 +1491,7 @@ function chooseSpeed(i){if(wBrush)return;
   const it=editItem(),cur=segSpeed(it,i);
   modal(`<h2>Speed for this section</h2><p class="note">Section ${i+1} of ${it.points.length-1}</p>
   <div class="seg2"><label><input type="radio" name="sc" value="one" checked> This section only</label><label><input type="radio" name="sc" value="rest"> From here to the end</label></div>
-  <div class="menu">${Object.entries(SPEEDS).map(([k,v])=>`<button class="btn${k===cur?'':' alt'}" data-a="setSpeed" data-id="${i}:${k}">${v}${k===cur?' ✓':''}</button>`).join('')}
+  <div class="menu">${Object.entries(SPEEDS).map(([k,v])=>`<button class="btn${k===cur?'':' alt'}" data-a="setSpeed" data-id="${i}:${k}">${k==='idle'?'<span class="engi">'+ENG_UP+'</span>':''}${v}${k===cur?' ✓':''}</button>`).join('')}
   <button class="btn alt" data-a="close">Cancel</button></div>`);
 }
 // DEV: put a line (a pass drawn or imported by mistake, or another route) in place of a route's line.
@@ -1905,7 +1911,7 @@ function render(){
     <div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><label class="f" for="down">Draft engine down (m)</label><input id="down" type="number" step="0.1" inputmode="decimal" value="${st.down}"></div>
     <div><label class="f" for="up">Draft engine up (m)</label><input id="up" type="number" step="0.1" inputmode="decimal" value="${st.up}"></div>
     <div><label class="f" for="margin">Safety margin (m)</label><input id="margin" type="number" step="0.1" inputmode="decimal" value="${st.margin}"></div></div>
-    <div class="note" style="display:grid;gap:6px;margin:10px 0"><div><span class="st go">Green</span> ${(+st.down+ +st.margin).toFixed(1)} m of water or more: go normally</div><div><span class="st slow">Orange</span> ${(+st.up+ +st.margin).toFixed(1)}–${(+st.down+ +st.margin).toFixed(1)} m: engine up, slow</div><div><span class="st no">Red</span> under ${(+st.up+ +st.margin).toFixed(1)} m: do not pass</div></div>`+(D.routes.length?'<h3 style="margin:12px 0 0;font-size:17px">Suggested routes</h3>'+routeList():'')+'<h3 style="margin:12px 0 0;font-size:17px">Passes</h3>'+passList();
+    <div class="note" style="display:grid;gap:6px;margin:10px 0"><div><span class="st go">Green</span> ${(+st.down+ +st.margin).toFixed(1)} m of water or more: go normally</div><div><span class="st slow">Orange</span> ${(+st.up+ +st.margin).toFixed(1)}–${(+st.down+ +st.margin).toFixed(1)} m: <span class="engi sm">${ENG_UP}</span> engine shallow, slow</div><div><span class="st no">Red</span> under ${(+st.up+ +st.margin).toFixed(1)} m: do not pass</div></div>`+(D.routes.length?'<h3 style="margin:12px 0 0;font-size:17px">Suggested routes</h3>'+routeList():'')+'<h3 style="margin:12px 0 0;font-size:17px">Passes</h3>'+passList();
   }else if(tab==='weather'){
     h=weatherBlock();
   }else if(tab==='routes'){
@@ -2045,7 +2051,7 @@ function maneuvers(pts,cum,speeds){
   out.push({at:cum[cum.length-1],arrive:true});
   return out.sort((a,b)=>a.at-b.at);
 }
-function manText(m){if(m.arrive)return'Arrive';if(m.speed)return m.speed==='plane'?'Back on plane':m.speed==='idle'?'Idle, engine up':'Slow down';
+function manText(m){if(m.arrive)return'Arrive';if(m.speed)return m.speed==='plane'?'Back on plane':m.speed==='idle'?'Engine shallow':'Slow down';
   const a=Math.abs(m.ang),side=m.ang<0?'left':'right';return(a<60?'Bear ':a<120?'Turn ':'Sharp ')+side}
 function stopNav(){document.body.classList.remove('outcor');if(NAV&&NAV.oncMk)map.removeLayer(NAV.oncMk);simStop();close3d();NAV=null;document.body.classList.remove('navmode');$('navp').hidden=true;$('navBanner').hidden=true;drawMap()}
 $('navStop').onclick=stopNav;
@@ -2173,6 +2179,7 @@ function navUpdate(pos){
   else if(nx){const d=nx.at-along;
     if(d>800&&!nx.arrive){dist=nm(d);instr='Continue';ang=0}
     else{dist=nm(d);instr=manText(nx);ang=nx.ang?Math.max(-120,Math.min(120,nx.ang)):0}}
+  {const eng=instr==='Engine shallow';I.style.display=eng?'none':'';const E=$('engIcon');if(eng&&!E.innerHTML)E.innerHTML=ENG_UP;E.hidden=!eng}
   I.style.transform=`rotate(${ang}deg)`;
   $('nbDist').textContent=dist;$('nbInstr').textContent=instr;$('nbSteer').textContent=steer;
   $('nCog').textContent=N.cog==null?'–':deg3(N.cog);$('nCts').textContent=deg3(cts);
