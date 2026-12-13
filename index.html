@@ -431,7 +431,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v182 · 13 Dec 08:45';
+const KEY='lagon.grandbaie.v14',APPV='v183 · 13 Dec 09:55';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2194,7 +2194,11 @@ function navUpdate(pos){
   N.pos=P;N.xte=best.d;N.along=along;N.fixT=performance.now();
   {const c=corridorCheck(N,best,along),m=corridorShow(N,c);if(m&&left>=30)$('navNext').textContent=m+($('navNext').textContent?' · '+$('navNext').textContent:'')}
   if(left>=30){let mm='';try{mm=meetShow(N,meetCheck(N,best,along))}catch(e){}if(mm)$('navNext').textContent=mm+($('navNext').textContent?' · '+$('navNext').textContent:'')}
-  if($('nav3d').hidden){if(follow){if(!N.zoomed){map.setView(P,17,{animate:false});N.zoomed=true}else map.panTo(P,{animate:true,duration:.25})}
+  if($('nav3d').hidden){if(follow){const zw=camZoomForWidth(N),zt=zw==null?17:Math.round(zw+0.6),now=Date.now();
+      if(zt!==N.z2t){N.z2t=zt;N.z2since=now}
+      if(!N.zoomed){map.setView(P,zt,{animate:false});N.zoomed=true;N.z2=zt}
+      else if(N.z2!==zt&&now-N.z2since>3000){N.z2=zt;map.setView(P,zt,{animate:true})}
+      else map.panTo(P,{animate:true,duration:.25})}
     if(N.l2){const i=N.idx,k=N.cum[i+1]-N.cum[i]||1,f=Math.max(0,Math.min(1,(along-N.cum[i])/k));N.l2.done.setLatLngs(N.pts.slice(0,i+1).concat([[N.pts[i][0]+(N.pts[i+1][0]-N.pts[i][0])*f,N.pts[i][1]+(N.pts[i+1][1]-N.pts[i][1])*f]]));N.l2.aim.setLatLngs([P,T])}}
   update3d();
 }
@@ -2284,14 +2288,14 @@ function update3d(){
   }
   // Normal: the per-frame camera loop follows the boat (course-up, looking ahead)
   if(CAM.far){CAM.far=false;M3.stop();CAM.c=null}
-  CAM.zt=camZoomForWidth(NAV)??((NAV.sog||0)>15?16.1:(NAV.sog||0)>8?16.5:16.9);
+  CAM.zt=camZoomForWidth(NAV)??((NAV.sog||0)>15?15.8:16.1); // no width drawn here: open water, zoomed out
 }
-// zoom so the route width (narrowest part just behind to 120 m ahead) fills about half the screen width
-function camZoomForWidth(N){if(!N.W||N.along==null)return null;const tot=N.cum[N.cum.length-1],K=N.W.k;let mn=Infinity;
-  for(let d=-10;d<=120;d+=10){const a=Math.max(0,Math.min(tot,N.along+d));if(K){let i=0;while(i<N.pts.length-2&&N.cum[i+1]<a)i++;if(!K[i]||!K[i+1])continue}const x=navWidthAt(N,a);if(x)mn=Math.min(mn,x.l+x.r)}
-  if(!isFinite(mn)||mn<=0)return null;const lat=(N.pos||N.pts[0])[0]*Math.PI/180;
-  const z=Math.log2(40075016*Math.cos(lat)*0.5*innerWidth/(512*mn));return Math.max(15.2,Math.min(18.2,z))
-}
+// Zoom follows the width of the route around the boat: narrow = zoom in, wide = zoom out, open water (no width drawn) = zoomed out.
+function navWidthNear(N){if(!N.W||N.along==null)return null;const tot=N.cum[N.cum.length-1],K=N.W.k;let mn=Infinity;
+  for(let d=-10;d<=60;d+=10){const a=Math.max(0,Math.min(tot,N.along+d));if(K){let i=0;while(i<N.pts.length-2&&N.cum[i+1]<a)i++;if(!K[i]||!K[i+1])continue}const x=navWidthAt(N,a);if(x)mn=Math.min(mn,x.l+x.r)}
+  return isFinite(mn)&&mn>0?mn:null}
+function camZoomForWidth(N){const w=navWidthNear(N);if(w==null)return null; // 15 m wide → 18.4, 30 m → 17.6, 60 m → 16.8, 120 m and more → 16
+  return Math.max(16,Math.min(18.4,18.4-0.8*Math.log2(w/15)))}
 let camRun=false;const CAM={c:null,b:null,z:16.5,zt:16.5,far:false};
 const angLerp=(a,b,t)=>{const d=((b-a+540)%360)-180;return(a+d*t+360)%360};
 function boatNow(){ // displayed boat position & heading: simulation position, or GPS fix extrapolated between fixes
