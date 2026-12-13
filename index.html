@@ -427,7 +427,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v178 · 12 Dec 22:40';
+const KEY='lagon.grandbaie.v14',APPV='v179 · 13 Dec 07:40';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -493,7 +493,8 @@ const SAT='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/Ma
 function satHas(z,y,x){if(z<=13)return Promise.resolve(true);const by=y>>5<<5,bx=x>>5<<5,k=z+'/'+by+'/'+bx;let p=satBlk.get(k);
   if(!p){p=fetch(SAT+`tilemap/${z}/${by}/${bx}/32/32`).then(r=>r.ok?r.json():null).then(j=>j&&Array.isArray(j.data)&&!j.adjusted&&j.data.length===1024?j.data:null).catch(()=>null);satBlk.set(k,p)}
   return p.then(d=>!d||d[(y-by)*32+(x-bx)]!==0)} // unknown = assume the photo exists (same as before)
-async function satBest(z,y,x){for(let zz=z;zz>13;zz--){const s=z-zz;if(await satHas(zz,y>>s,x>>s))return zz}return 13}
+async function satBest(z,y,x){if(z<=13)return z; // zoomed out: photos always exist, use the tile as is
+  for(let zz=z;zz>13;zz--){const s=z-zz;if(await satHas(zz,y>>s,x>>s))return zz}return 13}
 const SatLayer=L.TileLayer.extend({createTile(c,done){const el=document.createElement('div'),img=document.createElement('img');el.style.overflow='hidden';img.alt='';img.setAttribute('role','presentation');
   img.style.cssText='position:absolute;max-width:none;width:100%;height:100%;left:0;top:0';el.appendChild(img);
   satBest(c.z,c.y,c.x).then(zz=>{const s=c.z-zz,n=1<<s;if(s){img.style.width=img.style.height=n*100+'%';img.style.left=-(c.x-((c.x>>s)<<s))*100+'%';img.style.top=-(c.y-((c.y>>s)<<s))*100+'%'}
