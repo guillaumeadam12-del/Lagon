@@ -431,7 +431,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v183 · 13 Dec 09:55';
+const KEY='lagon.grandbaie.v14',APPV='v184 · 13 Dec 17:30';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1151,7 +1151,7 @@ function passEnds(p){const a=p.points[0],b=p.points[p.points.length-1];return p.
 // Weather check on passes: each parameter has a yellow (from) and red (from) threshold, set per pass or as default
 const WXLIM_DEF={wind:[15,25],swell:[1,1.8]};
 const DIR_TOL=15,DIR_HARD=.8,DIR_PCT=Math.round((1-DIR_HARD)*100); // wind or swell from the pass's bad direction → limits 20% lower
-const WXP={wind:{n:'Wind',u:'kn',st:1,h:'mean wind (gusts not counted)'},swell:{n:'Swell',u:'m',st:.1,h:''}};
+const WXP={wind:{n:'Wind',u:'kn',st:1,h:'average of wind and gusts'},swell:{n:'Swell',u:'m',st:.1,h:''}};
 const angDiff=(a,b)=>Math.abs(((a-b)%360+540)%360-180);
 const LVL=[{c:'ok',i:'✓',t:'Good conditions',col:'#1b7a3d'},{c:'warn',i:'!',t:'Be careful',col:'#a66a00'},{c:'no',i:'✗',t:'Not recommended',col:'#c81414'}];
 function wxOn(p){return p.wxCheck!==false&&p.points.length>1}
@@ -1166,7 +1166,7 @@ function exitCheck(p,ms){ // wind, gusts & swell near the sea side of the pass, 
   if(!WX||!WX.t)return null;const now=ms||Date.now();let i=WX.t.findIndex(t=>t>now-1800e3);if(i<0)return null;
   const q=passEnds(p).sea;let w=null,sw=null,dw=Infinity,ds=Infinity;
   WXG.forEach((g,k)=>{const d=map.distance(q,g),a=WX.wind[k]&&WX.wind[k][i],b=WX.swell[k]&&WX.swell[k][i];if(a&&d<dw){dw=d;w=a}if(b&&d<ds){ds=d;sw=b}});
-  if(!w)return null;const L0=passLim(p),wv=w.s,dir=p.dir||{},hit={},L={};
+  if(!w)return null;const L0=passLim(p),wv=(w.s+(w.g??w.s))/2,dir=p.dir||{},hit={},L={}; // wind used for the limits = average of mean wind and gusts
   hit.wind=w.d!=null&&inDir(w.d,dirRange(dir.wind));hit.swell=!!sw&&sw.d!=null&&inDir(sw.d,dirRange(dir.swell));
   for(const k in WXP)L[k]=hit[k]?L0[k].map(x=>+(x*DIR_HARD).toFixed(k==='swell'?2:1)):L0[k];
   const lv={wind:lvlOf(wv,L.wind),swell:sw?lvlOf(sw.h,L.swell):0};
@@ -1174,7 +1174,7 @@ function exitCheck(p,ms){ // wind, gusts & swell near the sea side of the pass, 
   return{lvl,ok:lvl===0,w,wv,sw,lv,L,hit,wOk:lv.wind<2,sOk:lv.swell<2}}
 function exitLines(p,c){const ic=n=>['🟢','🟡','🔴'][n],f=(k,v,d)=>`${ic(c.lv[k])} ${WXP[k].n} ${v.toFixed(d)} ${WXP[k].u} <span class="note">(🟡 ${c.L[k][0]} · 🔴 ${c.L[k][1]})</span>`;
   const hd=k=>c.hit[k]?` <b style="color:#c81414">· bad direction, limits −${DIR_PCT}%</b>`:'';
-  return [f('wind',c.wv,0)+` from ${compass(c.w.d)} <span class="note">(wind ${Math.round(c.w.s)}, gusts ${Math.round(c.w.g)})</span>`+hd('wind'),c.sw?f('swell',c.sw.h,1)+` from ${compass(c.sw.d)}${c.sw.p?' · '+Math.round(c.sw.p)+' s':''}`+hd('swell'):'']}
+  return [f('wind',c.wv,0)+` from ${compass(c.w.d)} <span class="note">(avg of wind ${Math.round(c.w.s)} and gusts ${Math.round(c.w.g)})</span>`+hd('wind'),c.sw?f('swell',c.sw.h,1)+` from ${compass(c.sw.d)}${c.sw.p?' · '+Math.round(c.sw.p)+' s':''}`+hd('swell'):'']}
 // direction dial: a range of "bad" directions (clockwise from a to b); drag either handle
 const dirRange=v=>v==null?null:Array.isArray(v)?v:[(v-DIR_TOL+360)%360,(v+DIR_TOL)%360]; // older passes stored one direction (±15°)
 const inDir=(d,r)=>r&&((d-r[0]+360)%360)<=((r[1]-r[0]+360)%360);
@@ -1207,7 +1207,7 @@ function exitWhy(p,c){const L0=passLim(p),dr=dirRange,lab=['green','yellow','red
     let t=`${dot[lv]} <b>${WXP[k].n} ${x(v)}</b>${from!=null?' from '+compass(from):''}: `+(lv===2?`above the red limit (${x(l[1])})`:lv===1?`above the yellow limit (${x(l[0])}), below red (${x(l[1])})`:`below the yellow limit (${x(l[0])})`)+'.';
     if(c.hit[k])t+=` <span style="color:#c81414">It comes from this pass's bad direction (${dirTxt(dr((p.dir||{})[k]))}), so the limits are ${DIR_PCT}% lower than usual (${x(L0[k][0])} / ${x(L0[k][1])}).</span>`;
     return t};
-  out.push(f('wind',c.wv,0,c.w.d)+(c.w.g?` <span class="note">Gusts ${Math.round(c.w.g)} kn are not counted.</span>`:''));
+  out.push(f('wind',c.wv,0,c.w.d)+(c.w.g?` <span class="note">Average of wind ${Math.round(c.w.s)} kn and gusts ${Math.round(c.w.g)} kn.</span>`:''));
   if(c.sw)out.push(f('swell',c.sw.h,1,c.sw.d)+(c.sw.p?` <span class="note">Period ${Math.round(c.sw.p)} s.</span>`:''));else out.push('<span class="note">No swell forecast here: wind only.</span>');
   const K=['wind','swell'].filter(k=>c.lv[k]===c.lvl&&(k==='wind'||c.sw)),nm=K.map(k=>'the '+WXP[k].n.toLowerCase()).join(' and ');
   const why=c.lvl===0?`<b style="color:${col[0]}">Green</b> because the wind${c.sw?' and the swell are':' is'} below the yellow limits.`:
@@ -1223,7 +1223,7 @@ let pillT=0;function passPill(icon,col,text,detail,ms){const b=$('passPill');b.q
   clearTimeout(pillT);pillT=setTimeout(()=>b.hidden=true,ms||9000)}
 $('passPill').onclick=()=>{const b=$('passPill');if(b.classList.contains('big')){b.hidden=true;clearTimeout(pillT)}else{b.classList.add('big');clearTimeout(pillT);pillT=setTimeout(()=>b.hidden=true,12000)}};
 function passInfoPill(p){const s=passStatus(p),c=exitCheck(p),col=COL[s.c]||'#0e4a5a';
-  passPill(s.c==='no'?'✗':s.c==='slow'?'!':s.c==='unk'?'?':'✓',col,p.name+' · '+s.t,(s.w!=null?s.w.toFixed(1)+' m of water now':'')+(c?(s.w!=null?' · ':'')+'wind '+Math.round(c.w.s)+' kn':''))}
+  passPill(s.c==='no'?'✗':s.c==='slow'?'!':s.c==='unk'?'?':'✓',col,p.name+' · '+s.t,(s.w!=null?s.w.toFixed(1)+' m of water now':'')+(c?(s.w!=null?' · ':'')+'wind '+Math.round(c.wv)+' kn':''))}
 // approaching a pass from the lagoon side -> show the check once
 const exitSeen={};let exitLoading=false;
 function passCheck(pos){
@@ -1234,7 +1234,7 @@ function passCheck(pos){
     if(!st.done&&d<250&&dsea>d&&d<st.prev-3){st.done=true;
       const c=exitCheck(p),s=passStatus(p);
       const col=c?['#1b7a3d','#e08a00','#c81414'][c.lvl]:'#e08a00';
-      passPill(c?LVL[c.lvl].i:'⚠',col,'Out by '+p.name+(c?' · '+LVL[c.lvl].t:''),[c?'Wind '+Math.round(c.w.s)+' kn, gusts '+Math.round(c.w.g)+(c.sw?', swell '+c.sw.h.toFixed(1)+' m':''):'Wind/swell not loaded','Tide: '+s.t,p.notes||''].filter(Boolean).join(' · '),c&&c.lvl===0?7000:12000);
+      passPill(c?LVL[c.lvl].i:'⚠',col,'Out by '+p.name+(c?' · '+LVL[c.lvl].t:''),[c?'Wind '+Math.round(c.wv)+' kn (avg with gusts '+Math.round(c.w.g)+')'+(c.sw?', swell '+c.sw.h.toFixed(1)+' m':''):'Wind/swell not loaded','Tide: '+s.t,p.notes||''].filter(Boolean).join(' · '),c&&c.lvl===0?7000:12000);
       if(navigator.vibrate)navigator.vibrate(!c||c.lvl===2?[400,200,400,200,400]:c.lvl===1?[300,150,300]:[200])}
     st.prev=d})}
 
@@ -1588,7 +1588,7 @@ function openPassage(id){
     ${p.wxCheck!==false?`<p style="margin:8px 0 0">${exitCheckHtml(p)}</p>`:''}
     <table style="width:100%;border-collapse:collapse;margin-top:8px"><tr><th></th><th style="text-align:left">🟡 Yellow from</th><th style="text-align:left">🔴 Red from</th></tr>
     ${Object.keys(WXP).map(k=>{const l=passLim(p)[k];return `<tr><td style="padding-right:6px"><b>${WXP[k].n}</b><br><span class="note">${WXP[k].u}</span></td><td><input id="pL_${k}0" type="number" step="${WXP[k].st}" inputmode="decimal" value="${l[0]}"></td><td><input id="pL_${k}1" type="number" step="${WXP[k].st}" inputmode="decimal" value="${l[1]}"></td></tr>`}).join('')}</table>
-    <p class="note" style="margin:6px 0 0">Below yellow = 🟢 green. Wind = mean wind, gusts not counted. Defaults: wind ${defLim().wind.join('/')} kn, swell ${defLim().swell.join('/')} m.</p>
+    <p class="note" style="margin:6px 0 0">Below yellow = 🟢 green. Wind = average of mean wind and gusts. Defaults: wind ${defLim().wind.join('/')} kn, swell ${defLim().swell.join('/')} m.</p>
     <p style="margin:10px 0 2px"><b>Bad direction</b> <span class="note">– when the wind or swell comes from inside the red range, the limits are ${DIR_PCT}% lower. Tap the dial, then drag the two red handles to set the range.</span></p>
     <div style="display:flex;justify-content:space-around;gap:8px">${knobHtml('wind',(p.dir||{}).wind)}${knobHtml('swell',(p.dir||{}).swell)}</div>
     <div class="btns" style="margin-top:6px"><button class="btn alt" data-a="limDefault" data-id="${p.id}">Use these for all passes</button><button class="btn alt" data-a="limReset" data-id="${p.id}">Back to defaults</button></div>
@@ -1986,7 +1986,7 @@ function sunLine(){const now=nowMs(),s=sunToday(now);
 function tripExitWarn(r){return r.legs.filter(l=>l.kind==='pass').map(l=>{const p=D.passages.find(x=>x.id===l.uid);if(!p||!p.exitAlert)return '';
   const e=passEnds(p);if(map.distance(l.pts[0],e.lag)>map.distance(l.pts[l.pts.length-1],e.lag))return ''; // going in, not out
   const c=exitCheck(p);if(!c)return '';
-  const L0=LVL[c.lvl];return `<div style="margin-top:4px;font-size:13px;background:${['#1b7a3d','#f5b40b','#c81414'][c.lvl]};color:${c.lvl===1?'#2a1a00':'#fff'};border-radius:8px;padding:3px 8px;display:inline-block">${L0.i} Out by ${esc(p.name)}: wind ${Math.round(c.w.s)} kn, gusts ${Math.round(c.w.g)}${c.sw?', swell '+c.sw.h.toFixed(1)+' m':''}${c.lvl?' – '+L0.t.toLowerCase():''}</div>`}).join('')}
+  const L0=LVL[c.lvl];return `<div style="margin-top:4px;font-size:13px;background:${['#1b7a3d','#f5b40b','#c81414'][c.lvl]};color:${c.lvl===1?'#2a1a00':'#fff'};border-radius:8px;padding:3px 8px;display:inline-block">${L0.i} Out by ${esc(p.name)}: wind ${Math.round(c.wv)} kn (avg with gusts ${Math.round(c.w.g)})${c.sw?', swell '+c.sw.h.toFixed(1)+' m':''}${c.lvl?' – '+L0.t.toLowerCase():''}</div>`}).join('')}
 function sunWarn(arriveMs){const s=sunToday(arriveMs);return arriveMs>s.set&&arriveMs<s.set+10*36e5?`<div style="margin-top:4px;font-size:13px;background:#a64b00;color:#fff;border-radius:8px;padding:3px 8px;display:inline-block">🌇 Arrives after sunset (${hm(s.set)})</div>`:''}
 // reminder while navigating: 30 min before sunset, and at sunset
 let sunWarned={};
