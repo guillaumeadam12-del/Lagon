@@ -431,7 +431,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v184 · 13 Dec 17:30';
+const KEY='lagon.grandbaie.v14',APPV='v185 · 13 Dec 18:15';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -499,10 +499,17 @@ function satHas(z,y,x){if(z<=13)return Promise.resolve(true);const by=y>>5<<5,bx
   return p.then(d=>!d||d[(y-by)*32+(x-bx)]!==0)} // unknown = assume the photo exists (same as before)
 async function satBest(z,y,x){if(z<=13)return z; // zoomed out: photos always exist, use the tile as is
   for(let zz=z;zz>13;zz--){const s=z-zz;if(await satHas(zz,y>>s,x>>s))return zz}return 13}
-const SatLayer=L.TileLayer.extend({createTile(c,done){const el=document.createElement('div'),img=document.createElement('img');el.style.overflow='hidden';img.alt='';img.setAttribute('role','presentation');
-  img.style.cssText='position:absolute;max-width:none;width:100%;height:100%;left:0;top:0';el.appendChild(img);
-  satBest(c.z,c.y,c.x).then(zz=>{const s=c.z-zz,n=1<<s;if(s){img.style.width=img.style.height=n*100+'%';img.style.left=-(c.x-((c.x>>s)<<s))*100+'%';img.style.top=-(c.y-((c.y>>s)<<s))*100+'%'}
-    img.onload=()=>done(null,el);img.onerror=e=>done(e,el);img.src=SAT+`tile/${zz}/${c.y>>s}/${c.x>>s}`});return el}});
+// Satellite tiles: each tile is a plain <img> loaded straight away (fast, and Leaflet can cancel it when you pan away).
+// Only where Esri has no close-up photo (checked in the background) is the tile replaced by an enlarged piece of the closest photo.
+const satCut=new Map();
+function satCrop(z,y,x,zz){const k=z+'/'+y+'/'+x;let p=satCut.get(k);if(p)return p;const s=z-zz,n=1<<s;
+  p=new Promise((ok,ko)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{try{const cv=document.createElement('canvas');cv.width=cv.height=256;
+      cv.getContext('2d').drawImage(im,(x-((x>>s)<<s))*256/n,(y-((y>>s)<<s))*256/n,256/n,256/n,0,0,256,256);cv.toBlob(b=>b?ok(URL.createObjectURL(b)):ko(),'image/jpeg',.88)}catch(e){ko(e)}};
+    im.onerror=ko;im.src=SAT+`tile/${zz}/${y>>s}/${x>>s}`});satCut.set(k,p);if(satCut.size>400){const o=satCut.keys().next().value;satCut.get(o).then(u=>setTimeout(()=>URL.revokeObjectURL(u),6e4)).catch(()=>{});satCut.delete(o)}return p}
+const SatLayer=L.TileLayer.extend({createTile(c,done){const img=document.createElement('img');img.alt='';img.setAttribute('role','presentation');
+  img.onload=()=>done(null,img);img.onerror=e=>done(e,img);img.src=SAT+`tile/${c.z}/${c.y}/${c.x}`;
+  if(c.z>13)satBest(c.z,c.y,c.x).then(zz=>{if(zz===c.z||!img.isConnected&&img.complete)return;return satCrop(c.z,c.y,c.x,zz).then(u=>{img.src=u})}).catch(()=>{});
+  return img}});
 const satLayer=o=>new SatLayer('',Object.assign({maxZoom:19,maxNativeZoom:18},o||{}));
 let satProto=false;function satProtocol(){if(satProto||!window.maplibregl)return;satProto=true;
   maplibregl.addProtocol('esri',async(params,ac)=>{const m=params.url.match(/(\d+)\/(\d+)\/(\d+)$/),z=+m[1],y=+m[2],x=+m[3];let zz=z;try{zz=await satBest(z,y,x)}catch(e){}
@@ -1144,7 +1151,7 @@ $('tbR').addEventListener('input',e=>{if(tbPlayT)tbPlay(false);tbDrag=true;tbSet
 $('tbNow').onclick=()=>{tbPlay(false);tbSet(0)};$('tbPlay').onclick=()=>tbPlay(!tbPlayT);
 function tbShow(on){$('tbar').hidden=!on;document.body.classList.toggle('tbon',on);if(!on)tbPlay(false);try{localStorage.setItem(KEY+'.tb',on?'1':'')}catch(e){}tbSync()}
 $('tbChip').onclick=()=>tbShow($('tbar').hidden);$('tbX').onclick=()=>tbShow(false);
-try{if(localStorage.getItem(KEY+'.tb')==='1')tbShow(true)}catch(e){}tbTrack();setInterval(()=>{tbTrack();tbSync()},6e5);map.on('moveend',()=>{try{tbSync()}catch(e){}});
+try{if(localStorage.getItem(KEY+'.tb')==='1')tbShow(true)}catch(e){}tbTrack();setInterval(()=>{tbTrack();tbSync()},6e5);map.on('moveend',()=>{if(!$('tbar').hidden)try{tbSync()}catch(e){}});
 
 // ---- Exit alert on passes: is the weather OK to go out to sea through this pass? ----
 function passEnds(p){const a=p.points[0],b=p.points[p.points.length-1];return p.lagoonEnd==='end'?{lag:b,sea:a}:{lag:a,sea:b}}
