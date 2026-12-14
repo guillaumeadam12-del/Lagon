@@ -448,7 +448,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v194 · 14 Dec 15:20';
+const KEY='lagon.grandbaie.v14',APPV='v195 · 14 Dec 15:35';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1378,7 +1378,7 @@ function drawDrawing(){if(!DRL)DRL=L.layerGroup().addTo(map);DRL.clearLayers();
   if(drawing&&drawing.points.length){(drawing.kind==='zone'&&drawing.points.length>2?L.polygon:L.polyline)(drawing.points,{color:'#e07a5f',weight:4,dashArray:'4 6',fillOpacity:.2,interactive:false}).addTo(DRL);drawing.points.forEach(pt=>L.circleMarker(pt,{radius:5,color:'#fff',weight:2,fillColor:'#e07a5f',fillOpacity:1,interactive:false}).addTo(DRL))}}
 function mapClick(e){
   if(wBrush)return;
-  if(vgArm){vgSet([e.latlng.lat,e.latlng.lng]);flash('🛰 Virtual GPS here. Tap 🛰 again to move it or turn it off');return}
+  if(vgArm){const p=[e.latlng.lat,e.latlng.lng];if(NAV&&NAV.sim){vgArm=false;$('vgpsBtn').classList.remove('arm');VGPS=p;$('vgpsBtn').classList.add('on');NAV.simJump=p;reroute();return}vgSet(p);flash('🛰 Virtual GPS here. Tap 🛰 again to move it or turn it off');return}
   if(divePick){divePick.c=[e.latlng.lat,e.latlng.lng];hideBanner();diveDraw();diveForm();return}
   if(ancPick){const r=ancPick;ancPick=false;hideBanner();ancDrop([e.latlng.lat,e.latlng.lng],r);return}
   if(pickExit&&!pickExit.pt){exitChoose(pickExit.vid,[e.latlng.lat,e.latlng.lng]);return}
@@ -1970,19 +1970,20 @@ ACTIONS.tripShow=(i,all,keep)=>{if(!navPaid()&&!tripFree(TRIP)){TRIP.sel=+i;TRIP
 function tripNav(r,simIt){startNav(TRIP.a.label+' → '+TRIP.b.label,r.legs.flatMap((l,i)=>i?l.pts.slice(1):l.pts),r.legs.flatMap(l=>{const n=l.pts.length-1;return Array.from({length:n},(_,k)=>l.kind==='pass'?'slow':'plane')}),false,null,simIt);
   if(NAV)NAV.dest=TRIP.b;if(simIt&&NAV){NAV.simKn=Math.round(r.len/1852/(r.cost/60))||10;simStart()}}
 // Re-route: from where the boat is now (GPS, virtual GPS or simulated boat) to the same destination, joining the nearest safe route
-function reroute(){const N=NAV;if(!N)return;const P=N.sim&&N.simP?N.simP.p:(VGPS||me);if(!P){startGPS();return flash('Waiting for GPS…')}
-  const last=N.pts[N.pts.length-1],b=N.dest||{lat:last[0],lng:last[1],label:N.name.split(' → ').pop()},sim=!!N.sim;
+function reroute(){const N=NAV;if(!N)return;const P=N.simJump||(N.sim&&N.simP?N.simP.p:(VGPS||me));if(!P){startGPS();return flash('Waiting for GPS…')}
+  const last=N.pts[N.pts.length-1],b=N.dest||{lat:last[0],lng:last[1],label:N.name.split(' → ').pop().replace(' (from here)','')},sim=!!N.sim;
   const R=planTrips({lat:P[0],lng:P[1],label:'Here'},b).filter(t=>t.when==='now');
   if(!R.length)return flash('No safe way found from here to '+b.label+' at this tide. Head back to a route you know.');
   stopNav();TRIP={a:{lat:P[0],lng:P[1],label:'Here',id:'me'},b,results:R,sel:0};tripNav(R[0],sim);
   flash('↻ New route from here to '+b.label+': '+R[0].legs.filter(l=>l.kind!=='hop').map(l=>l.name).join(' → '))}
 ACTIONS.tripFromA=()=>{closeModal();tripNav(TRIP.results[TRIP.sel],false)};
-ACTIONS.tripHere=()=>{closeModal();const P=VGPS||me;if(!P)return flash('Waiting for GPS…');const b=TRIP.b,R=planTrips({lat:P[0],lng:P[1],label:'My position'},b).filter(t=>t.when==='now');
-  if(!R.length)return flash('No safe way found from here to '+b.label+' at this tide');TRIP={a:{lat:P[0],lng:P[1],label:'My position',id:'me'},b,results:R,sel:0};tripNav(R[0],false)};
+ACTIONS.tripHereSim=()=>ACTIONS.tripHere(true);
+ACTIONS.tripHere=sim=>{closeModal();const P=VGPS||me;if(!P)return flash('Waiting for GPS…');const b=TRIP.b,R=planTrips({lat:P[0],lng:P[1],label:'My position'},b).filter(t=>t.when==='now');
+  if(!R.length)return flash('No safe way found from here to '+b.label+' at this tide');TRIP={a:{lat:P[0],lng:P[1],label:'My position',id:'me'},b,results:R,sel:0};tripNav(R[0],!!sim)};
 ACTIONS.tripClear=()=>{TRIP=null;closeModal();hideBanner();drawMap()};
 $('banner').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;if(b.dataset.t==='pick'){tripPick(+b.dataset.i);return}if(b.dataset.t==='nav'||b.dataset.t==='sim'){TRIP.focus=false;const P=VGPS||me;
-    if(b.dataset.t==='nav'&&P&&TRIP.a.id!=='me'&&map.distance(P,[TRIP.a.lat,TRIP.a.lng])>300)return modal(`<h2>Start the trip</h2><p class="note">You are ${(map.distance(P,[TRIP.a.lat,TRIP.a.lng])/1852).toFixed(2)} NM from ${esc(TRIP.a.label)}.</p>
-      <div class="menu"><button class="btn" data-a="tripHere">📍 Start from my position to ${esc(TRIP.b.label)}</button><button class="btn alt" data-a="tripFromA">Start from ${esc(TRIP.a.label)}</button><button class="btn alt" data-a="close">Cancel</button></div>`);
+    if(P&&TRIP.a.id!=='me'&&(b.dataset.t==='nav'||VGPS)&&map.distance(P,[TRIP.a.lat,TRIP.a.lng])>300)return modal(`<h2>Start the trip</h2><p class="note">You are ${(map.distance(P,[TRIP.a.lat,TRIP.a.lng])/1852).toFixed(2)} NM from ${esc(TRIP.a.label)}.</p>
+      <div class="menu"><button class="btn" data-a="tripHere">📍 Start from my position to ${esc(TRIP.b.label)}</button>${DEV?`<button class="btn alt" data-a="tripHereSim">▶ Simulate from my position</button>`:''}<button class="btn alt" data-a="tripFromA">Start from ${esc(TRIP.a.label)}</button><button class="btn alt" data-a="close">Cancel</button></div>`);
     tripNav(TRIP.results[TRIP.sel],b.dataset.t==='sim');return}if(b.dataset.t==='open'){TRIP.focus=false;drawMap();openTrip()}else ACTIONS.tripClear()});
 $('goBtn').onclick=()=>openTrip();
 ACTIONS.delPass=id=>{D.passages=D.passages.filter(x=>x.id!==id);save();drawMap();render();closeModal()};
@@ -2331,6 +2332,7 @@ async function open3d(){
     M3=window.lagon3d=new maplibregl.Map({container:'nav3d',attributionControl:{compact:true},pitch:60,maxPitch:70,zoom:16,center:LL(NAV.pts[0]),
       style:{version:8,sources:{sat:{type:'raster',tiles:['esri://{z}/{y}/{x}'],tileSize:256,maxzoom:18,attribution:'Imagery © Esri'}},layers:[{id:'sat',type:'raster',source:'sat'}]}});
     const go=()=>{if(m3ready)return;m3ready=true;init3dLayers();update3d();draw3d()};
+    M3.on('click',e=>{if(vgArm)mapClick({latlng:{lat:e.lngLat.lat,lng:e.lngLat.lng}})}); // 🛰 virtual GPS can be placed on the 3D map too
     M3.on('style.load',go);M3.on('load',go);setTimeout(go,1500);
     const el=document.createElement('div');el.className='boat3d';el.innerHTML='<svg viewBox="0 0 40 40"><path d="M20 3 L33 35 L20 28 L7 35Z" fill="#0288d1" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
     boatMk=new maplibregl.Marker({element:el,rotationAlignment:'map',pitchAlignment:'map'});
@@ -2491,21 +2493,26 @@ function simLoop(ts){
 $('simBtn').onclick=()=>{if(NAV&&NAV.sim)simStop();else simStart()};
 $('simL').onclick=()=>{if(NAV&&NAV.sim)NAV.sim.off-=10};$('simR').onclick=()=>{if(NAV&&NAV.sim)NAV.sim.off+=10};
 const vW=v=>{if(!hasW(v))return null;const n=v.points.length,l=wFill(v.wl,n)||wFill(v.wr,n),r=wFill(v.wr,n)||l;return{l,r}};
-ACTIONS.simVar=id=>{const{r,v}=findVariant(id);startNav(r.name+(r.variants.length>1&&v.label?' ('+v.label+')':''),v.points,v.speeds||[],false,vW(v),true);if(!NAV)return;NAV.simKn=+v.speedKn||10;simStart()};
+ACTIONS.simVar=id=>{const{r,v}=findVariant(id);
+  if(VGPS&&map.distance(VGPS,v.points[0])>150)return modal(`<h2>Simulate ${esc(r.name)}</h2><p class="note">Your virtual position is ${(map.distance(VGPS,v.points[0])/1852).toFixed(2)} NM from the start of this route.</p>
+    <div class="menu"><button class="btn" data-a="navVarHereSim" data-id="${v.id}">▶ Simulate from my virtual position</button><button class="btn alt" data-a="simVarStart" data-id="${v.id}">Simulate from the beginning</button><button class="btn alt" data-a="close">Cancel</button></div>`);
+  ACTIONS.simVarStart(id)};
+ACTIONS.simVarStart=id=>{closeModal();const{r,v}=findVariant(id);startNav(r.name+(r.variants.length>1&&v.label?' ('+v.label+')':''),v.points,v.speeds||[],false,vW(v),true);if(!NAV)return;NAV.simKn=+v.speedKn||10;simStart()};
 
 ACTIONS.navVar=id=>{const{r,v}=findVariant(id),P=VGPS||me;
   if(P&&map.distance(P,v.points[0])>150&&map.distance(P,v.points[v.points.length-1])>150)return modal(`<h2>Start ${esc(r.name)}</h2><p class="note">You are ${(map.distance(P,v.points[0])/1852).toFixed(2)} NM from the start of this route.</p>
-    <div class="menu"><button class="btn" data-a="navVarHere" data-id="${v.id}">📍 Start from my position: join the route ahead</button><button class="btn alt" data-a="navVarStart" data-id="${v.id}">Start from the beginning of the route</button><button class="btn alt" data-a="close">Cancel</button></div>`);
+    <div class="menu"><button class="btn" data-a="navVarHere" data-id="${v.id}">📍 Start from my position: join the route ahead</button>${DEV?`<button class="btn alt" data-a="navVarHereSim" data-id="${v.id}">▶ Simulate from my position</button>`:''}<button class="btn alt" data-a="navVarStart" data-id="${v.id}">Start from the beginning of the route</button><button class="btn alt" data-a="close">Cancel</button></div>`);
   ACTIONS.navVarStart(id)};
+ACTIONS.navVarHereSim=id=>ACTIONS.navVarHere(id,true);
 ACTIONS.navVarStart=id=>{closeModal();const{r,v}=findVariant(id);startNav(r.name+(r.variants.length>1&&v.label?' ('+v.label+')':''),v.points,v.speeds||[],true,vW(v))};
 // From where the boat is: a straight safe line to the point of this route that makes the rest of the trip shortest, then the route to its end
-ACTIONS.navVarHere=id=>{closeModal();const{r,v}=findVariant(id),P=VGPS||me;if(!P)return flash('Waiting for GPS…');const Q=v.points,kn=+v.speedKn||10;
+ACTIONS.navVarHere=(id,sim)=>{closeModal();const{r,v}=findVariant(id),P=VGPS||me;if(!P)return flash('Waiting for GPS…');const Q=v.points,kn=+v.speedKn||10;
   const rest=[0];for(let i=Q.length-2;i>=0;i--)rest.unshift(rest[0]+map.distance(Q[i],Q[i+1])); // distance from each point to the end
   let best=null;for(let j=0;j<Q.length-1;j++){const n=Math.max(1,Math.ceil(map.distance(Q[j],Q[j+1])/60));for(let k=0;k<n;k++){const t=k/n,q=[Q[j][0]+(Q[j+1][0]-Q[j][0])*t,Q[j][1]+(Q[j+1][1]-Q[j][1])*t],d=map.distance(P,q),
       left=rest[j+1]+map.distance(q,Q[j+1]),cost=d/1852/12*60*1.25+left/1852/kn*60;if(best&&cost>=best.cost)continue;if(lineReq([P,q],true,true).req===Infinity)continue;best={j,q,d,cost}}}
   if(!best)return flash('No safe straight line from here to this route. Start from the beginning or use A → B.');
   const pts=[P,best.q].concat(Q.slice(best.j+1)),sp=['plane'].concat((v.speeds||[]).slice(best.j));
-  startNav(r.name+' (from here)',pts,sp,true,null);flash(`📍 ${Math.round(best.d)} m straight to join ${r.name}, then follow it`)};
+  startNav(r.name+' (from here)',pts,sp,!sim,null,!!sim);if(sim&&NAV){NAV.simKn=kn;simStart()}flash(`📍 ${Math.round(best.d)} m straight to join ${r.name}, then follow it`)};
 
 // ---- Routes on/off ----
 function routesChipUpdate(){const c=$('routesChip');c.classList.toggle('off',!D.settings.routesOn);c.setAttribute('aria-pressed',D.settings.routesOn)}
