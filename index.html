@@ -119,6 +119,7 @@ body.navmode #navCyc:not([hidden]){display:block}
 .tile{position:relative}.tile .cyct{position:absolute;top:8px;right:10px;background:#c81414;color:#fff;border-radius:12px;font-size:12px;font-weight:800;padding:2px 8px}
 .exitmk2{position:relative}.exitmk2 .cyc3{position:absolute;right:-12px;top:-12px;width:20px;height:20px;border-radius:50%;background:#c81414;border:2px solid #fff;font-size:12px;line-height:16px;text-align:center;font-style:normal;transform:none}
 .exitmk2.warn .cyc3{transform:rotate(-45deg);right:-14px;top:-6px}
+.offw{background:#eef1f2;border:1.5px dashed #8aa;color:#3b4f55;border-radius:12px;padding:8px 11px;margin:6px 0;font-size:14px}.row.off{opacity:.55}
 .cycw{background:#fdecea;border:1.5px solid #c81414;color:#7a0d0d;border-radius:12px;padding:9px 11px;margin:8px 0;font-size:14px;line-height:1.35}.cycw .note{color:#7a3a3a}.cycw.sm{font-size:13px;padding:7px 9px;margin:6px 0}
 .onc{background:none;border:0}.onc svg{width:30px;height:30px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 #navBanner{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:700;display:flex;align-items:center;gap:12px;background:#1aa35b;color:#fff;border-radius:16px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.35);transition:background .3s}
@@ -443,7 +444,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v190 · 14 Dec 12:45';
+const KEY='lagon.grandbaie.v14',APPV='v191 · 14 Dec 14:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -818,14 +819,14 @@ function firstHit(line,poly){const{P,b}=pjPoly(poly),{L2,bb}=pjLine(line),[x0,y0
 const _RIC=new WeakMap();
 const ptsKey=pts=>{let h=pts.length;pts.forEach((p,i)=>{h+=p[0]*(13+i%7)+p[1]*(17+i%5)});return h};
 let _ZK=null;function zonesKey(){const t=performance.now();if(_ZK&&t-_ZK.t<400)return _ZK.k; // reused for a moment: many calls in one redraw
-  const k=D.zones.map(z=>z.type+'/'+z.minTide+'/'+z.maxTide+'/'+z.minDepth+'/'+ptsKey(z.points)).join(',')+'#'+D.passages.map(p=>p.minTide+'/'+p.minDepth+'/'+(p.alwaysSlow?1:0)+'/'+ptsKey(p.points)+'/'+(p.wl||'')+'/'+(p.wr||'')+'/'+(p.widths||p.width||'')).join(',');_ZK={t,k};return k}
+  const k=D.zones.map(z=>z.type+'/'+z.minTide+'/'+z.maxTide+'/'+z.minDepth+'/'+ptsKey(z.points)).join(',')+'#'+D.passages.map(p=>(p.off?'x':'')+p.minTide+'/'+p.minDepth+'/'+(p.alwaysSlow?1:0)+'/'+ptsKey(p.points)+'/'+(p.wl||'')+'/'+(p.wr||'')+'/'+(p.widths||p.width||'')).join(',');_ZK={t,k};return k}
 function routeIssues(v){const base=zonesKey()+'|'+ptsKey(v.points)+'|'+D.settings.down+'/'+D.settings.up+'/'+D.settings.margin,pct=tidePct();
   let c=_RIC.get(v.points);if(!c||c.base!==base){c={base,m:new Map()};_RIC.set(v.points,c)} // one answer per tide %, kept until the route, zones, passes or drafts change
   if(c.m.has(pct))return c.m.get(pct);const r=routeIssues0(v,base);c.m.set(pct,r);return r}
 function routeHits(v,base){let c=_RHC.get(v.points);if(c&&c.base===base)return c.hits; // which zones / passes this route crosses: geometry only, no tide
   const hits=[],lb=pjLine(v.points).bb,miss=b=>lb[2]<b[0]||lb[0]>b[2]||lb[3]<b[1]||lb[1]>b[3];
   D.zones.forEach(z=>{if(z.points.length<3||z.type==='open')return;const i=firstHit(v.points,z.points);if(i>=0)hits.push({z,i})});
-  D.passages.forEach(p=>{if(p.points.length<2)return;const ch=channel(p),poly=ch.Lf.concat(ch.Rt.slice().reverse());if(miss(pjPoly(poly).b))return;let hit=-1;
+  PA().forEach(p=>{if(p.points.length<2)return;const ch=channel(p),poly=ch.Lf.concat(ch.Rt.slice().reverse());if(miss(pjPoly(poly).b))return;let hit=-1;
     for(let k=0;k<p.points.length-1&&hit<0;k++)hit=firstHit(v.points,[ch.Lf[k],ch.Lf[k+1],ch.Rt[k+1],ch.Rt[k]]);
     if(hit>=0)hits.push({p,i:hit})});
   _RHC.set(v.points,{base,hits});return hits}
@@ -961,7 +962,7 @@ function drawMap(){
     const zs=zoneStyle(z);if(editing&&editing.kind==='zone'&&editing.id===z.id){zs.weight=4;zs.color='#e07a5f'}
     tap(L.polygon(z.points,zs).addTo(layer).bindTooltip(esc(z.name)+' · '+esc(zoneLabel(z)),{className:'lbl',sticky:true}),()=>openZone(z.id));
   });
-  D.passages.forEach(p=>{
+  PA().forEach(p=>{
     if(p.points.length<2)return;
     const s=passStatus(p);
     const ed=editing&&editing.kind==='passage'&&editing.id===p.id,wide=map.getZoom()>=15||ed;
@@ -991,9 +992,9 @@ function drawMap(){
       }
     }
   });
-  D.passages.forEach(p=>{try{drawDepths(p,layer)}catch(e){}});
-  if(!NAV&&DEV&&D.settings.routesOn)D.routes.forEach(r=>r.variants.forEach(v=>{try{drawDepths(v,layer)}catch(e){}}));
-  if(!NAV&&((DEV&&D.settings.routesOn)||(editing&&editing.kind==='variant')))D.routes.forEach(r=>{
+  PA().forEach(p=>{try{drawDepths(p,layer)}catch(e){}});
+  if(!NAV&&DEV&&D.settings.routesOn)RA().forEach(r=>r.variants.forEach(v=>{try{drawDepths(v,layer)}catch(e){}}));
+  if(!NAV&&((DEV&&D.settings.routesOn)||(editing&&editing.kind==='variant')))RA().forEach(r=>{
     const act=pickVariant(r);
     r.variants.forEach(v=>{
       if(v.points.length<2)return;
@@ -1201,7 +1202,9 @@ const DIR_TOL=15,DIR_HARD=.8,DIR_PCT=Math.round((1-DIR_HARD)*100); // wind or sw
 const WXP={wind:{n:'Wind',u:'kn',st:1,h:'average of wind and gusts'},swell:{n:'Swell',u:'m',st:.1,h:''}};
 const angDiff=(a,b)=>Math.abs(((a-b)%360+540)%360-180);
 const LVL=[{c:'ok',i:'✓',t:'Good conditions',col:'#1b7a3d'},{c:'warn',i:'!',t:'Be careful',col:'#a66a00'},{c:'no',i:'✗',t:'Not recommended',col:'#c81414'}];
-function wxOn(p){return p.wxCheck!==false&&p.points.length>1}
+function wxOn(p){return !p.off&&p.wxCheck!==false&&p.points.length>1}
+// A pass or route can be switched off: kept, but ignored everywhere (map, alerts, route checks, A→B, navigation) until switched back on.
+const PA=()=>D.passages.filter(p=>!p.off),RA=()=>D.routes.filter(r=>!r.off);
 function defLim(){return Object.assign({},WXLIM_DEF,(D.settings&&D.settings.wxLim)||{})}
 function passLim(p){const g=defLim(),o=p.lim||{},r={};
   for(const k in WXP)r[k]=o[k]||g[k];
@@ -1279,7 +1282,7 @@ function passInfoPill(p){const s=passStatus(p),c=exitCheck(p),col=COL[s.c]||'#0e
 // approaching a pass from the lagoon side -> show the check once
 const exitSeen={};let exitLoading=false;
 function passCheck(pos){
-  const P=D.passages.filter(p=>p.exitAlert&&p.points.length>1);if(!P.length)return;
+  const P=PA().filter(p=>p.exitAlert&&p.points.length>1);if(!P.length)return;
   if(!WX&&!exitLoading){exitLoading=true;loadWx().finally(()=>exitLoading=false)}
   P.forEach(p=>{const e=passEnds(p),d=map.distance(pos,e.lag),dsea=map.distance(pos,e.sea),st=exitSeen[p.id]||(exitSeen[p.id]={prev:d,done:false});
     if(d>600)st.done=false;
@@ -1557,6 +1560,9 @@ function snapDepths(pts,list){const lat0=pts[0][0]*Math.PI/180,kx=111320*Math.co
   return[...bins.values()].sort((a,b)=>a.al-b.al).map(o=>o.q)}
 const ACTIONS={
   close:closeModal,
+  togOff(arg){const[k,id]=arg.split(':'),it=k==='p'?D.passages.find(x=>x.id===id):D.routes.find(x=>x.id===id);if(!it)return;
+    if(it.off)delete it.off;else it.off=true;save();drawMap();render();closeModal();
+    flash(`${it.name} ${it.off?'deactivated: hidden from the map and ignored for alerts, routes and navigation':'activated again'}`)},
   matchDepth(src){ // move depth points onto this line: its own, plus any measured on other routes or passes within 25 m of it
     const S=lineSrc(src);if(!S)return;const it=S.it,own=it.depths||[],lat0=it.points[0][0]*Math.PI/180,kx=111320*Math.cos(lat0),ky=110540,X=q=>[q[1]*kx,q[0]*ky],P=it.points.map(X);
     const dist=q=>{const x=X(q);let m=Infinity;for(let i=0;i<P.length-1;i++){const A=P[i],B=P[i+1],dx=B[0]-A[0],dy=B[1]-A[1],L=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((x[0]-A[0])*dx+(x[1]-A[1])*dy)/L));m=Math.min(m,Math.hypot(x[0]-A[0]-t*dx,x[1]-A[1]-t*dy))}return m};
@@ -1629,7 +1635,7 @@ ACTIONS.delSpot=id=>{D.spots=D.spots.filter(x=>x.id!==id);save();drawMap();rende
 function openPassage(id){
   const p=D.passages.find(x=>x.id===id);if(!p)return;map.fitBounds(p.points,{padding:[40,40],maxZoom:17});
   const s=passStatus(p);
-  modal(`<h2>${esc(p.name)}</h2>${cycHtml()}<p><span class="st ${s.c}">${s.t}</span> ${s.w!=null?`<span class="note">${s.w.toFixed(2)} m of water now</span>`:''}</p>
+  modal(`<h2>${esc(p.name)}</h2>${p.off?'<div class="offw">⏸ Deactivated: hidden from the map and ignored everywhere.</div>':''}${cycHtml()}<p><span class="st ${s.c}">${s.t}</span> ${s.w!=null?`<span class="note">${s.w.toFixed(2)} m of water now</span>`:''}</p>
   ${p.depths&&p.depths.length?`<div class="note" style="background:#eef8f7;border:1px solid #bfe3df;border-radius:10px;padding:10px;margin:8px 0">📡 <b>Measured depth (Garmin)</b>: shallowest ${depthMin(p).toFixed(2)} m at lowest tide, so ${(depthMin(p)+tideM()).toFixed(2)} m now. ${p.depths.length} points along the pass, coloured on the map (zoom in).${p.depthInfo?` Recorded ${esc(String(p.depthInfo.date).slice(0,10))}, corrected for the tide at the time.`:''}</div>`:''}
   <label class="f" for="pN">Name</label><input id="pN" value="${esc(p.name)}">
   <label class="f" for="pMT">Minimum tide for recommended passage (%)</label><input id="pMT" type="number" step="5" min="0" max="100" inputmode="numeric" placeholder="e.g. 40" value="${esc(p.minTide??'')}">
@@ -1652,6 +1658,7 @@ function openPassage(id){
   <p class="note">${p.points.length} points · ${(p.points.reduce((a,pt,i)=>i?a+map.distance(p.points[i-1],pt):0,0)/1000).toFixed(2)} km${(()=>{const n=(p.speeds||[]).filter(x=>x&&x!=='plane').length;return n?` · ${n} slow section${n>1?'s':''}`:''})()}</p>
   <div class="btns"><button class="btn" data-a="savePass" data-id="${p.id}">Save</button>
   <button class="btn alt" data-a="editPass" data-id="${p.id}">Edit route &amp; speeds</button>
+  <button class="btn alt" data-a="togOff" data-id="p:${p.id}">${p.off?'▶ Activate this pass':'⏸ Deactivate this pass'}</button>
   <button class="btn danger" data-a="delPass" data-id="${p.id}">Delete</button>
   ${DEV?`<button class="btn alt" data-a="useLine" data-id="p:${p.id}">↪ Make it a suggested route…</button><button class="btn alt" data-a="matchDepth" data-id="p:${p.id}">📡 Match Garmin depths to this line</button>`:''}
   <button class="btn alt" data-a="close">Close</button></div>`);
@@ -1669,7 +1676,7 @@ ACTIONS.savePass=id=>{const p=D.passages.find(x=>x.id===id);p.name=$('pN').value
 function openRoute(id){
   const r=D.routes.find(x=>x.id===id);if(!r)return;const act=pickVariant(r),pct=tidePct(),ch=nextVariantChange(r);
   const all=r.variants.flatMap(v=>v.points);if(all.length)map.fitBounds(all,{padding:[40,40],maxZoom:16});
-  modal(`<h2>${esc(r.name)}</h2>
+  modal(`<h2>${esc(r.name)}</h2>${r.off?'<div class="offw">⏸ Deactivated: not suggested, not used for A → B or navigation.</div>':''}
   <p class="note">Tide ${pct}%${offsetH&&live()?' at '+hm(nowMs()):' now'} → ${act?`use <b>${esc(act.label||'this route')}</b>${blocked(act)?' <b style="color:#d93636">⚠ but it is blocked, see below</b>':''}`:'<b style="color:#d93636">no suggested route for this tide</b>'}${ch?` · changes at ${hm(ch.ms)}${ch.v?' to '+esc(ch.v.label||''):''}`:''}</p>
   ${r.variants.map(v=>`<div class="vrow${v===act?' on':''}"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">${esc(v.label||'Option')}</b><span class="st ${v===act?'go':'unk'}">${vMin(v)}–${vMax(v)}%</span></div>
     ${issuesHtml(v)}
@@ -1680,6 +1687,7 @@ function openRoute(id){
   <label class="f" for="rO">Notes for the whole route</label><textarea id="rO" rows="3">${esc(r.notes)}</textarea>
   <div class="btns"><button class="btn" data-a="saveRoute" data-id="${r.id}">Save</button>
   <button class="btn alt" data-a="drawRoute" data-id="${r.id}">+ Add a tide option</button>
+  <button class="btn alt" data-a="togOff" data-id="r:${r.id}">${r.off?'▶ Activate this route':'⏸ Deactivate this route'}</button>
   <button class="btn danger" data-a="delRoute" data-id="${r.id}">Delete route</button>
   <button class="btn alt" data-a="close">Close</button></div>`);
 }
@@ -1747,7 +1755,7 @@ function lineReq(points,strict,link){
     if(z.type==='caution'){if(strict)req=Infinity;else warn.push(`Passes ${z.name}: careful, rocks`);return}
     if(z.type==='slow')warn.push(`Through ${z.name}: slow down`);
   });
-  D.passages.forEach(p=>{if(p.points.length<2)return;const ch=channel(p);let hit=false;
+  PA().forEach(p=>{if(p.points.length<2)return;const ch=channel(p);let hit=false;
     for(let k=0;k<p.points.length-1&&!hit;k++)hit=firstHit(points,[ch.Lf[k],ch.Lf[k+1],ch.Rt[k+1],ch.Rt[k]])>=0;
     if(!hit)return;
     if(link){const ends=[p.points[0],p.points[p.points.length-1]];const touches=[points[0],points[points.length-1]].some(q=>ends.some(e=>map.distance(q,e)<40));
@@ -1761,7 +1769,7 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
   // Paths are always: start -link-> in -route-> out (-join-> in -route-> out)* -link-> destination
   const nodes=[[a.lat,a.lng],[b.lat,b.lng]],E=[],ends=[],lines=[];
   const add=(u,v,leg)=>{E.push({id:E.length,u,v,leg})};
-  D.routes.forEach(r=>r.variants.forEach(v=>{
+  RA().forEach(r=>r.variants.forEach(v=>{
     if(v.points.length<2)return;const lr=lineReq(v.points,false);const req=Math.max(vMin(v),lr.req);if(req===Infinity)return;
     const len=routeLen(v.points),kn=+v.speedKn||10,P=v.points;
     const mk=pt=>{const i=nodes.push(pt)-1,o=nodes.push(pt)-1;ends.push({pt,i,o});return{i,o}};
@@ -1770,7 +1778,7 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
     add(s0.i,s1.o,{...leg,pts:P});add(s1.i,s0.o,{...leg,pts:P.slice().reverse()});lines.push({P,leg,s0,s1,key:'r:'+r.id,v});
   }));
   // Your passes are part of the network too (e.g. reef -> pass -> lagoon)
-  D.passages.forEach(p=>{
+  PA().forEach(p=>{
     if(p.points.length<2)return;const req=passReq(p);if(req===Infinity)return;
     const P=p.points,len=routeLen(P),kn=p.alwaysSlow?5:8;
     const mk=pt=>{const i=nodes.push(pt)-1,o=nodes.push(pt)-1;ends.push({pt,i,o});return{i,o}};
@@ -1782,7 +1790,7 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
   const link=(from,to,ab)=>{const d=map.distance(from,to);if(d>GAP)return null;const st=ab?strict:false;
     const lr=d<1?{req:0,warn:[]}:lineReq([from,to],st,true);if(lr.req===Infinity)return null;return{d,lr}};
   // If one of your passes ends near the start/destination, the trip must arrive/leave through it (or be very close)
-  const passEnds=D.passages.flatMap(p=>p.points.length>1?[p.points[0],p.points[p.points.length-1]]:[]);
+  const passEnds=PA().flatMap(p=>p.points.length>1?[p.points[0],p.points[p.points.length-1]]:[]);
   const viaPass=q=>passEnds.filter(e=>map.distance(q,e)<600);
   const okLink=(q,pt)=>{const pe=viaPass(q);if(!pe.length)return true;return map.distance(q,pt)<300||pe.some(e=>map.distance(e,pt)<40)};
   ends.forEach(e=>{
@@ -2011,7 +2019,7 @@ function render(){
 function backupData(why){try{localStorage.setItem(KEY+'.backup',JSON.stringify({t:Date.now(),why,d:D}))}catch(e){}}
 ACTIONS.restoreBackup=()=>{try{const b=JSON.parse(localStorage.getItem(KEY+'.backup'));const cur=D;D=b.d;localStorage.setItem(KEY+'.backup',JSON.stringify({t:Date.now(),why:'before restore',d:cur}));save();drawMap();render();closeModal();flash('Previous data restored')}catch(e){flash('No backup found')}};
 ACTIONS.doReset=()=>{backupData('before reset');D=JSON.parse(JSON.stringify(SAMPLE));save();drawMap();render();closeModal()};
-function passList(){return D.passages.map(p=>{const s=passStatus(p);return `<div class="row" data-pass="${p.id}"><div class="t"><b>${esc(p.name)}</b><small>${p.alwaysSlow?'Slow speed · ':''}${hasMinTide(p)?'Recommended from '+p.minTide+'% tide':p.minDepth===''?'Set its minimum tide or depth':'Min '+p.minDepth+' m at low tide'+(s.w!=null?' · '+s.w.toFixed(2)+' m now':'')}</small></div>${(()=>{const c=wxOn(p)&&exitCheck(p);return c?`<span title="Weather" style="font-size:18px;margin-right:6px">${['🟢','🟡','🔴'][c.lvl]}</span>`:''})()}<span class="st ${s.c}">${s.t}</span></div>`}).join('')}
+function passList(){return D.passages.slice().sort((a,b)=>(a.off?1:0)-(b.off?1:0)).map(p=>{const s=passStatus(p);if(p.off)return `<div class="row off" data-pass="${p.id}"><div class="t"><b>${esc(p.name)}</b><small>⏸ Deactivated · tap to switch it back on</small></div><span aria-hidden="true">›</span></div>`;return `<div class="row" data-pass="${p.id}"><div class="t"><b>${esc(p.name)}</b><small>${p.alwaysSlow?'Slow speed · ':''}${hasMinTide(p)?'Recommended from '+p.minTide+'% tide':p.minDepth===''?'Set its minimum tide or depth':'Min '+p.minDepth+' m at low tide'+(s.w!=null?' · '+s.w.toFixed(2)+' m now':'')}</small></div>${(()=>{const c=wxOn(p)&&exitCheck(p);return c?`<span title="Weather" style="font-size:18px;margin-right:6px">${['🟢','🟡','🔴'][c.lvl]}</span>`:''})()}<span class="st ${s.c}">${s.t}</span></div>`}).join('')}
 function tideCurve(){
   if(!live())return'';const W=320,H=56,from=Date.now()-2*3600e3,to=Date.now()+24*3600e3;
   const lo=Math.min(...TIDE.h),hi=Math.max(...TIDE.h),X=ms=>((ms-from)/(to-from)*W).toFixed(1),Y=v=>(H-6-(v-lo)/(hi-lo||1)*(H-14)).toFixed(1);
@@ -2063,9 +2071,9 @@ function bindTide(){
   if($('pct'))$('pct').oninput=e=>{D.settings.pct=+e.target.value;save();drawMap();const y=$('panel').scrollTop;render();$('panel').scrollTop=y;$('pct').focus()};
 }
 function refreshTide(){if(M3&&m3ready&&NAV)draw3d();drawMap();const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&$('panel').contains(a)))render()}
-function routeList(){return D.routes.map(r=>{const v=pickVariant(r),ch=nextVariantChange(r);return `<div class="row" data-route="${r.id}"><span class="dot" style="background:${v&&!blocked(v)?RCOL:'#d93636'}"></span><div class="t"><b>${esc(r.name)}</b><small>${v?(blocked(v)?'<b style="color:#d93636">⚠ '+esc(routeIssues(v).find(x=>x.sev==='no').txt)+'</b>':'Use: '+esc(v.label||'route')+(vTime(v)?' · '+vTime(v):'')):'No option for this tide'}${ch?' · changes at '+hm(ch.ms):''}</small></div><span aria-hidden="true">›</span></div>`}).join('')}
+function routeList(){return D.routes.slice().sort((a,b)=>(a.off?1:0)-(b.off?1:0)).map(r=>{if(r.off)return `<div class="row off" data-roff="${r.id}"><span class="dot" style="background:#bbb"></span><div class="t"><b>${esc(r.name)}</b><small>⏸ Deactivated · tap to switch it back on</small></div><span aria-hidden="true">›</span></div>`;const v=pickVariant(r),ch=nextVariantChange(r);return `<div class="row" data-route="${r.id}"><span class="dot" style="background:${v&&!blocked(v)?RCOL:'#d93636'}"></span><div class="t"><b>${esc(r.name)}</b><small>${v?(blocked(v)?'<b style="color:#d93636">⚠ '+esc(routeIssues(v).find(x=>x.sev==='no').txt)+'</b>':'Use: '+esc(v.label||'route')+(vTime(v)?' · '+vTime(v):'')):'No option for this tide'}${ch?' · changes at '+hm(ch.ms):''}</small></div><span aria-hidden="true">›</span></div>`}).join('')}
 function refreshList(){render()}
-$('panel').addEventListener('click',e=>{if(e.target.closest('[data-a="navWall"]'))return navPaywall(null);const r=e.target.closest('.row');if(!r)return;if(r.dataset.pass)openPassage(r.dataset.pass);if(r.dataset.spot)openSpot(r.dataset.spot);if(r.dataset.zone)openZone(r.dataset.zone);if(r.dataset.route)previewRoute(r.dataset.route)});
+$('panel').addEventListener('click',e=>{if(e.target.closest('[data-a="navWall"]'))return navPaywall(null);const r=e.target.closest('.row');if(!r)return;if(r.dataset.pass)openPassage(r.dataset.pass);if(r.dataset.spot)openSpot(r.dataset.spot);if(r.dataset.zone)openZone(r.dataset.zone);if(r.dataset.route)previewRoute(r.dataset.route);if(r.dataset.roff)openRoute(r.dataset.roff)});
 
 // First launch warning
 function navWarn(){try{if(!localStorage.getItem(KEY+'.ok')){modal(`<h2>Guide only</h2><p>This app is a guide, not a navigation chart. Positions and depths can be wrong and sand banks move. Always watch the water and your depth sounder.</p><div class="btns"><button class="btn" data-a="okWarn">I understand</button></div>`)}}catch(e){}}
@@ -2116,8 +2124,8 @@ function edgeArrows(P,Lh,Rh){const cum=[0];for(let i=1;i<P.length;i++)cum.push(c
     [[m.l,-90],[m.r,90]].forEach(([hw,side])=>{const e=geoDest(m.c,m.h+side,hw),dir=m.h+(nar?-side*0.6:side*0.6);out.push({p:e,b:(dir+360)%360,nar})});d+=30}
   return out}
 // Widths for any navigation line (a route, a trip made of several routes and passes, part of a route): taken from the route or pass it runs on
-function navWidths(pts){const src=[];D.routes.forEach(r=>r.variants.forEach(v=>{if(v.points.length>1&&hasW(v)){const n=v.points.length,l=wFill(v.wl,n)||wFill(v.wr,n),rr=wFill(v.wr,n)||l;src.push({P:v.points,l,r:rr})}}));
-  D.passages.forEach(p=>{if(p.points.length>1)src.push({P:p.points,l:p.points.map((_,i)=>half(p,i,'l')),r:p.points.map((_,i)=>half(p,i,'r'))})});
+function navWidths(pts){const src=[];RA().forEach(r=>r.variants.forEach(v=>{if(v.points.length>1&&hasW(v)){const n=v.points.length,l=wFill(v.wl,n)||wFill(v.wr,n),rr=wFill(v.wr,n)||l;src.push({P:v.points,l,r:rr})}}));
+  PA().forEach(p=>{if(p.points.length>1)src.push({P:p.points,l:p.points.map((_,i)=>half(p,i,'l')),r:p.points.map((_,i)=>half(p,i,'r'))})});
   if(!src.length)return null;const lat0=pts[0][0];let found=false;
   const L=[],R=[],K=[];pts.forEach((q,i)=>{const d=brg(pts[Math.max(0,i-(i===pts.length-1?1:0))],pts[Math.min(pts.length-1,i+(i===pts.length-1?0:1))]),X=toXY(q,lat0);let best=null;
     src.forEach(S=>{for(let k=0;k<S.P.length-1;k++){const A=toXY(S.P[k],lat0),B=toXY(S.P[k+1],lat0),dx=B[0]-A[0],dy=B[1]-A[1],L2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((X[0]-A[0])*dx+(X[1]-A[1])*dy)/L2)),dd=Math.hypot(X[0]-(A[0]+t*dx),X[1]-(A[1]+t*dy));
@@ -2125,7 +2133,7 @@ function navWidths(pts){const src=[];D.routes.forEach(r=>r.variants.forEach(v=>{
     if(best)found=true;K.push(!!best);L.push(best?best.l:10);R.push(best?best.r:10)});
   return found?{l:L,r:R,k:K,lookup:true}:null}
 function navArrows(N){const A=[];if(N.W)A.push(...edgeArrows(N.pts,N.W.l,N.W.r));if(N.W&&N.W.lookup)return A;
-  D.passages.forEach(p=>{if(p.points.length<2)return;const ch=channel(p),poly=ch.Lf.concat(ch.Rt.slice().reverse()),hit=N.pts.findIndex(q=>inPoly(q,poly));if(hit<0)return;
+  PA().forEach(p=>{if(p.points.length<2)return;const ch=channel(p),poly=ch.Lf.concat(ch.Rt.slice().reverse()),hit=N.pts.findIndex(q=>inPoly(q,poly));if(hit<0)return;
     const rb=brg(N.pts[Math.max(0,hit-1)],N.pts[Math.min(N.pts.length-1,hit+1)]),pb=brg(p.points[0],p.points[p.points.length-1]),fw=angDiff(rb,pb)<90;
     let P=p.points.slice(),Lh=P.map((_,i)=>half(p,i,'l')),Rh=P.map((_,i)=>half(p,i,'r'));if(!fw){P.reverse();const l2=Rh.slice().reverse();Rh=Lh.slice().reverse();Lh=l2}
     A.push(...edgeArrows(P,Lh,Rh))});
@@ -2262,7 +2270,7 @@ function loadML(){return new Promise((ok,ko)=>{if(window.maplibregl)return ok();
   const sc=document.createElement('script');sc.src='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';sc.onload=ok;sc.onerror=ko;document.head.appendChild(sc)})}
 function geo3d(){
   const zf=D.zones.filter(z=>z.points.length>2&&z.type!=='open').map(z=>{const st=zoneStyle(z);return{type:'Feature',properties:{c:st.fillColor,o:Math.min(.55,st.fillOpacity+.1),l:st.color},geometry:{type:'Polygon',coordinates:[z.points.map(LL).concat([LL(z.points[0])])]}}});
-  const pf=[];D.passages.forEach(p=>{if(p.points.length<2)return;const ch=channel(p),c=COL[passStatus(p).c];
+  const pf=[];PA().forEach(p=>{if(p.points.length<2)return;const ch=channel(p),c=COL[passStatus(p).c];
     const sm=chSmooth(p,ch);for(let k=0;k<p.points.length-1;k++){const ring=sm.segL[k].concat(sm.segR[k].slice().reverse(),[sm.segL[k][0]]).map(LL);pf.push({type:'Feature',properties:{c},geometry:{type:'Polygon',coordinates:[ring]}})}});
   return{zones:{type:'FeatureCollection',features:zf},passes:{type:'FeatureCollection',features:pf},
     route:{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:NAV.pts.map(LL)}}};
@@ -2303,8 +2311,8 @@ function set3(id,key,make){if(G3.k[id]===key)return;G3.k[id]=key;const sr=M3.get
 function draw3d(){ // only sends to the map what changed (called on each GPS fix / sim step, not at every frame)
   if(!M3||!NAV||!m3ready)return;if(!G3.ok)init3dLayers();if(!G3.ok)return;const N=NAV;
   set3('z3',zonesKey(),()=>fc(D.zones.filter(z=>z.points.length>=3&&z.type!=='open').map(z=>{const st=zoneStyle(z);return{type:'Feature',properties:{f:st.fillColor,o:Math.min(.5,st.fillOpacity+.08),s:st.color},geometry:{type:'Polygon',coordinates:ring(z.points)}}})));
-  const ps=D.passages.filter(p=>p.points.length>=2).map(p=>passStatus(p).c);
-  set3('p3',zonesKey()+ps.join(''),()=>fc(D.passages.filter(p=>p.points.length>=2).map((p,k)=>{const ch=channel(p),sm=chSmooth(p,ch);return{type:'Feature',properties:{f:COL[ps[k]]},geometry:{type:'Polygon',coordinates:ring(sm.Lf.concat(sm.Rt.slice().reverse()))}}})));
+  const ps=PA().filter(p=>p.points.length>=2).map(p=>passStatus(p).c);
+  set3('p3',zonesKey()+ps.join(''),()=>fc(PA().filter(p=>p.points.length>=2).map((p,k)=>{const ch=channel(p),sm=chSmooth(p,ch);return{type:'Feature',properties:{f:COL[ps[k]]},geometry:{type:'Polygon',coordinates:ring(sm.Lf.concat(sm.Rt.slice().reverse()))}}})));
   set3('c3',N.corr?N.corr.Lf.length+'/'+N.pts.length+'/'+N.name:'none',()=>fc(N.corr?[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:ring(N.corr.Lf.concat(N.corr.Rt.slice().reverse()))}},
     {type:'Feature',properties:{},geometry:{type:'LineString',coordinates:N.corr.Lf.map(LL)}},{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:N.corr.Rt.map(LL)}}]:[]));
   set3('a3',(N.arrows||[]).length+'/'+N.name,()=>fc((N.arrows||[]).map(a=>({type:'Feature',properties:{i:a.nar?'arrN':'arrW',b:a.b},geometry:{type:'Point',coordinates:LL(a.p)}}))));
@@ -2590,7 +2598,7 @@ function navDashRender(){const b=$('navBody'),now=nowMs(),pct=tidePct(),r=rising
   navMini=L.map('navMini',{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,touchZoom:false,boxZoom:false,keyboard:false,tap:false});
   satLayer().addTo(navMini);
   const pts=[];
-  if(D.settings.routesOn!==false)D.routes.forEach(rt=>rt.variants.forEach(v=>{if(v.points.length>1)L.polyline(v.points,{color:'#b98cff',weight:2,opacity:.8,interactive:false}).addTo(navMini)}));
+  if(D.settings.routesOn!==false)RA().forEach(rt=>rt.variants.forEach(v=>{if(v.points.length>1)L.polyline(v.points,{color:'#b98cff',weight:2,opacity:.8,interactive:false}).addTo(navMini)}));
   P.forEach(x=>{const q=passEnds(x.p).lag;pts.push(q);L.polyline(x.p.points,{color:'#fff',weight:3,opacity:.9,interactive:false}).addTo(navMini);
     L.circleMarker(q,{radius:6,weight:2,color:'#fff',fillOpacity:1,fillColor:x.c?['#1b9e4b','#f5b40b','#d93636'][x.c.lvl]:'#777',interactive:false}).addTo(navMini)});
   if(typeof me!=='undefined'&&me){L.circleMarker(me,{radius:7,weight:3,color:'#fff',fillColor:'#1e63d6',fillOpacity:1,interactive:false}).addTo(navMini);pts.push(me)}
@@ -3454,7 +3462,7 @@ function diveSlots(c){const t=new Date();t.setMinutes(0,0,0);const base=t.getTim
   return [1,3,5].map((h,k)=>{const lv=(i+k)%3;return {id:c.id+'s'+k,ms:base+(h+i%2)*3600e3,site:c.sites[k],level:lv,depth:[18,30,40][lv],seats:(i*3+k*2)%5}}).filter(x=>x.seats>0)}
 
 function liveStop(){if(LIVE){clearInterval(LIVE.t);try{LIVE.m.remove()}catch(e){}LIVE=null}}
-function fleetInit(){if(window._fleet&&window._fleet.length===FLEET.length)return window._fleet;const R=D.routes.filter(r=>r.variants[0]&&r.variants[0].points.length>4);let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
+function fleetInit(){if(window._fleet&&window._fleet.length===FLEET.length)return window._fleet;const R=RA().filter(r=>r.variants[0]&&r.variants[0].points.length>4);let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
   window._fleet=FLEET.map(([name,type,cap,inMin,cat],i)=>{const r=R[Math.floor(rnd()*R.length)],pts=r.variants[0].points;return {id:'b'+i,name,type,cap,inMin,cat,pts,pos:rnd()*(pts.length-1),dir:rnd()<.5?1:-1,kn:type==='Catamaran'?8:type.startsWith('Pirogue')?6:type==='Glass bottom'?5:18}});return window._fleet}
 function boatAt(b){const i=Math.floor(b.pos),f=b.pos-i,a=b.pts[i],c=b.pts[Math.min(i+1,b.pts.length-1)];return [a[0]+(c[0]-a[0])*f,a[1]+(c[1]-a[1])*f]}
 function pickupPt(){return me?me.slice():[ (D.spots.find(x=>x.id===(D.owner.home||'xfhwuio'))||D.spots[0]).lat,(D.spots.find(x=>x.id===(D.owner.home||'xfhwuio'))||D.spots[0]).lng]}
