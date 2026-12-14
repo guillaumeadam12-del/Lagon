@@ -114,6 +114,7 @@ body.navmode #locBtn{bottom:calc(var(--navh,170px) + 14px)}
 .cycbtn i{font-style:normal;font-size:26px;animation:cycspin 3s linear infinite}.cycbtn b{display:block;font-size:15px}.cycbtn small{opacity:.9;font-size:12.5px}
 @keyframes cycspin{to{transform:rotate(-360deg)}}@media(prefers-reduced-motion:reduce){.cycbtn i,.cyc3 i{animation:none}}
 #homeCyc[hidden],#navCyc[hidden]{display:none}
+#rerouteBtn.hot{background:#e07a5f;color:#fff;animation:exitp 1.4s infinite}
 #navCyc{position:fixed;z-index:715;left:8px;top:calc(env(safe-area-inset-top) + 112px);border:0;border-radius:20px;background:#c81414;color:#fff;font:inherit;font-weight:700;font-size:13px;padding:6px 11px;box-shadow:0 2px 8px rgba(0,0,0,.35);display:none}
 body.navmode #navCyc:not([hidden]){display:block}
 .tile{position:relative}.tile .cyct{position:absolute;top:8px;right:10px;background:#c81414;color:#fff;border-radius:12px;font-size:12px;font-weight:800;padding:2px 8px}
@@ -186,6 +187,8 @@ body.navmode #wxBar,body.previewmode #wxBar{display:none}
 .fday h3{margin:0;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:8px}.fday h3 .ic{font-size:22px}
 .fday .l{font-size:14px;margin-top:4px;line-height:1.35}.fday .chip2{display:inline-block;border-radius:8px;padding:1px 6px;font-weight:800;color:#173840}
 .fhrs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px;text-align:center;font-size:12.5px}.fhrs div{background:#f4f0e6;border-radius:8px;padding:5px 2px}.fhrs b{display:block;font-size:13px}
+#vgpsBtn{left:12px;right:auto;bottom:calc(var(--sheet) + 200px);font-size:22px;display:none}body.dev #vgpsBtn{display:grid}#vgpsBtn.on{background:#7b2cbf;color:#fff}#vgpsBtn.arm{background:#e07a5f}
+body.dev.navmode #vgpsBtn{bottom:auto;top:calc(45% - 62px)}body.previewmode #vgpsBtn{display:none!important}
 #markBtn{left:12px;right:auto;bottom:calc(var(--sheet) + 138px);font-size:24px;display:none}body.dev #markBtn{display:grid}
 body.dev.navmode #markBtn{bottom:auto;top:45%}body.previewmode #markBtn{display:none!important}
 .qmk{background:none;border:0}.qmk svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
@@ -322,6 +325,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <button class="fab" id="goBtn" aria-label="Plan a trip from A to B" style="font-size:15px">A→B</button>
 <button class="fab" id="locBtn" aria-label="Show my position">◎</button>
 <button class="fab" id="ancBtn" aria-label="Anchor alarm">⚓</button>
+<button class="fab" id="vgpsBtn" aria-label="Virtual GPS position (test)">🛰</button>
 <button class="fab" id="markBtn" aria-label="Quick mark: save this GPS position">📍</button>
 <button class="fab" id="colBtn" aria-label="Test the close-pass alert">🚤</button>
 <div id="colAlert" hidden role="alert" aria-live="assertive"><div class="cah"><b id="caT"></b><span id="caD"></span></div><div class="cas" id="caS"></div><div class="caa" id="caA"></div><div class="cab" id="caB"></div></div><div id="ancInfo" hidden></div>
@@ -367,7 +371,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
   </div>
   <div class="navtop"><div class="navname" id="navName"></div>
     <button class="btn alt" id="simBtn">Simulate</button><select id="simX" aria-label="Simulation speed" hidden><option value="1">1×</option><option value="5" selected>5×</option><option value="10">10×</option></select><span id="simLR" hidden style="display:inline-flex;gap:6px"><button class="btn alt" id="simL" aria-label="Push the boat left">◀ 10 m</button><button class="btn alt" id="simR" aria-label="Push the boat right">10 m ▶</button></span>
-    <button class="btn alt" id="nav3dBtn">2D map</button><button class="btn" id="navStop" style="background:#d93636">Stop</button></div>
+    <button class="btn alt" id="rerouteBtn" title="New route from where you are now">↻ Re-route</button><button class="btn alt" id="nav3dBtn">2D map</button><button class="btn" id="navStop" style="background:#d93636">Stop</button></div>
   <div class="navsmall"><span>COG <b id="nCog">–</b></span><span>Steer <b id="nCts">–</b></span><span>Off route <b id="nXte">–</b></span></div>
 </div>
 <section id="home" class="screen">
@@ -444,7 +448,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v191 · 14 Dec 14:00';
+const KEY='lagon.grandbaie.v14',APPV='v192 · 14 Dec 15:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1051,7 +1055,9 @@ function startGPS(){
   if(!navigator.geolocation){flash('GPS not available on this device');return}
   if(watch!==null)return;
   $('gpsChip').textContent='GPS …';
-  watch=navigator.geolocation.watchPosition(pos=>{
+  watch=navigator.geolocation.watchPosition(pos=>{if(!VGPS)onFix(pos)},err=>gpsErr(err),{enableHighAccuracy:true,maximumAge:2000,timeout:20000})}
+let VGPS=null; // DEV: a virtual GPS position set on the map, used instead of the phone's GPS
+function onFix(pos){{
     if(NAV&&NAV.sim)return; // simulating: the virtual boat is the position, the phone's GPS is ignored
     me=[pos.coords.latitude,pos.coords.longitude];try{ownMotion(pos)}catch(e){}
     const acc=Math.round(pos.coords.accuracy);
@@ -1063,8 +1069,8 @@ function startGPS(){
     if(recording)recordPoint(me);
     if(NAV&&!NAV.sim)navUpdate(pos);
     ancCheck(pos);passCheck(me);try{diveCheck(me)}catch(e){}try{colCheck()}catch(e){}
-  },err=>{if(err.code!==1){$('gpsChip').textContent='GPS …';return}$('gpsChip').textContent='GPS off';if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;flash('GPS refused or unavailable. Allow location for this site in your phone settings.')},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
-}
+}}
+function gpsErr(err){if(VGPS)return;if(err.code!==1){$('gpsChip').textContent='GPS …';return}$('gpsChip').textContent='GPS off';if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;flash('GPS refused or unavailable. Allow location for this site in your phone settings.')}
 $('locBtn').onclick=()=>{startGPS();follow=!follow;$('locBtn').classList.toggle('on',follow);if(follow&&me)map.setView(me,Math.max(map.getZoom(),16))};
 map.on('dragstart',()=>{follow=false;$('locBtn').classList.remove('on')});
 
@@ -1130,6 +1136,15 @@ $('markBtn').onclick=()=>{const p=NAV&&NAV.sim&&NAV.simP?NAV.simP.p:me;if(!p)ret
   modal(`<h2>📍 Mark here</h2><p class="note">${QM.lat.toFixed(5)}, ${QM.lng.toFixed(5)}${QM.acc?` · GPS ±${QM.acc} m`:''}</p>
   <div class="qmgrid">${['buoy','rock','rope','stick'].map(k=>`<button data-a="qmark" data-id="${k}"><svg viewBox="0 0 24 24">${MARKS[k]}</svg>${TYPES[k][0]}</button>`).join('')}</div>
   <div class="menu"><button class="btn alt" data-a="close">Cancel</button></div>`)};
+// DEV: virtual GPS. Tap 🛰, then tap the map: the app behaves as if the boat were there (navigation, re-route, A → B from my position)
+let vgArm=false,vgT=null;
+function vgFeed(){if(!VGPS)return;onFix({coords:{latitude:VGPS[0],longitude:VGPS[1],accuracy:5,speed:null,heading:null},timestamp:Date.now()})}
+function vgSet(p){VGPS=p;vgArm=false;clearInterval(vgT);if(p){vgFeed();vgT=setInterval(vgFeed,2000)}$('vgpsBtn').classList.toggle('on',!!p);$('vgpsBtn').classList.remove('arm')}
+$('vgpsBtn').onclick=()=>{if(VGPS&&!vgArm)return modal(`<h2>🛰 Virtual GPS</h2><p class="note">The app uses this test position instead of the phone's GPS.</p><div class="menu"><button class="btn" data-a="vgMove">Move it: tap the map</button><button class="btn alt" data-a="vgOff">Turn off (back to the phone GPS)</button><button class="btn alt" data-a="close">Close</button></div>`);
+  vgArm=!vgArm;$('vgpsBtn').classList.toggle('arm',vgArm);flash(vgArm?'🛰 Tap the map where the boat should be':'Virtual GPS cancelled')};
+setTimeout(()=>Object.assign(ACTIONS,{ // ACTIONS is declared further down
+  vgMove(){closeModal();vgArm=true;$('vgpsBtn').classList.add('arm');flash('🛰 Tap the map where the boat should be')},
+  vgOff(){closeModal();vgSet(null);flash('Virtual GPS off: back to the phone GPS')}}),0);
 $('colBtn').onclick=()=>colTest?colTestStop():colTestStart();
 $('colAlert').addEventListener('click',e=>{const b=e.target.closest('[data-colt]');if(!b||!colTest)return;if(b.dataset.colt==='r')colTest.me.cog=rel(colTest.me.cog+30);else colTest.me.sog=5;colCheck()});
 
@@ -1363,6 +1378,7 @@ function drawDrawing(){if(!DRL)DRL=L.layerGroup().addTo(map);DRL.clearLayers();
   if(drawing&&drawing.points.length){(drawing.kind==='zone'&&drawing.points.length>2?L.polygon:L.polyline)(drawing.points,{color:'#e07a5f',weight:4,dashArray:'4 6',fillOpacity:.2,interactive:false}).addTo(DRL);drawing.points.forEach(pt=>L.circleMarker(pt,{radius:5,color:'#fff',weight:2,fillColor:'#e07a5f',fillOpacity:1,interactive:false}).addTo(DRL))}}
 function mapClick(e){
   if(wBrush)return;
+  if(vgArm){vgSet([e.latlng.lat,e.latlng.lng]);flash('🛰 Virtual GPS here. Tap 🛰 again to move it or turn it off');return}
   if(divePick){divePick.c=[e.latlng.lat,e.latlng.lng];hideBanner();diveDraw();diveForm();return}
   if(ancPick){const r=ancPick;ancPick=false;hideBanner();ancDrop([e.latlng.lat,e.latlng.lng],r);return}
   if(pickExit&&!pickExit.pt){exitChoose(pickExit.vid,[e.latlng.lat,e.latlng.lng]);return}
@@ -1798,6 +1814,22 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
     L=!pr.b||okLink(nodes[1],e.pt)?link(e.pt,nodes[1],true):null;if(L)add(e.o,1,{kind:'hop',name:'Link',kn:6,len:L.d,w:L.d/1852/6*60*2,req:L.lr.req,max:100,pts:[e.pt,nodes[1]],warn:(L.d>300?[`End: ${(L.d/1852).toFixed(2)} NM straight from the route, not surveyed`]:[]).concat(L.lr.warn)});
     ends.forEach(f=>{if(f===e)return;const J=link(e.pt,f.pt,false);if(J)add(e.o,f.i,{kind:'hop',name:'Join',kn:J.d>700?18:6,len:J.d,w:J.d>700?J.d/1852/6*60*1.5+5:J.d/1852/6*60+1,req:J.lr.req,max:100,pts:[e.pt,f.pt],warn:(J.d>500?[`${(J.d/1852).toFixed(2)} NM straight between two routes, not surveyed`]:[]).concat(J.lr.warn)})});
   });
+  // From anywhere (e.g. your position out at sea): join a route part-way at its nearest point that can be reached in a straight line
+  // without crossing rocks, no-go zones or a pass side; and leave a route part-way near the destination the same way.
+  const FAR=3000,cands=(P,q)=>{const c=[];for(let j=0;j<P.length-1;j++){const a=P[j],b=P[j+1],n=Math.max(1,Math.ceil(map.distance(a,b)/80));
+      for(let k=0;k<n;k++){const t=k/n,pt=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];c.push({j,pt,d:map.distance(q,pt)})}}
+    return c.filter(x=>x.d<=FAR&&x.d>2).sort((x,y)=>x.d-y.d)};
+  const reach=(q,c,toQ,okp)=>{const tried=[];for(const x of c){if(tried.length>=6)break;if(tried.some(t=>map.distance(t,x.pt)<150))continue;if(okp&&!okp(x.pt))continue;tried.push(x.pt);
+      const lr=lineReq(toQ?[x.pt,q]:[q,x.pt],strict,true);if(lr.req!==Infinity)return{...x,lr}}return null};
+  const farHop=(x,name,from,to,w)=>({kind:'hop',name,kn:6,len:x.d,w:x.d/1852/6*60*(x.d>GAP?3:2),req:x.lr.req,max:100,pts:[from,to],warn:(x.d>300?[`${w}: ${(x.d/1852).toFixed(2)} NM straight, not surveyed: watch the water`]:[]).concat(x.lr.warn)});
+  lines.forEach(L=>{if(!L.v)return;const P=L.P,part=pts=>{const len=routeLen(pts);return{...L.leg,len,w:len/1852/L.leg.kn*60*(L.leg.mf||1),pts}};
+    const xs=reach(nodes[0],cands(P,nodes[0]),false,pr.a?(pt=>okLink(nodes[0],pt)):null);
+    if(xs){const inn=nodes.push(xs.pt)-1;add(0,inn,farHop(xs,'Join',nodes[0],xs.pt,'To the route '+L.leg.name));
+      add(inn,L.s1.o,part([xs.pt].concat(P.slice(xs.j+1))));add(inn,L.s0.o,part([xs.pt].concat(P.slice(0,xs.j+1).reverse())))}
+    const xe=reach(nodes[1],cands(P,nodes[1]),true,pr.b?(pt=>okLink(nodes[1],pt)):null);
+    if(xe){const out=nodes.push(xe.pt)-1;add(out,1,farHop(xe,'Leave',xe.pt,nodes[1],'From the route '+L.leg.name));
+      add(L.s0.i,out,part(P.slice(0,xe.j+1).concat([xe.pt])));add(L.s1.i,out,part(P.slice(xe.j+1).reverse().concat([xe.pt])))}
+  });
   // Your exit points: leave (or join) a route part-way, only where you marked it, towards the route/pass/spot you chose.
   lines.forEach(L=>{if(!L.v||!(L.v.exits||[]).length)return;const P=L.P;
     L.v.exits.forEach(x=>{const t=exitTarget(x);if(!t)return;const sn=snapLine(P,[x.lat,x.lng]),j=sn.j,q=sn.q;
@@ -1934,8 +1966,17 @@ ACTIONS.tripShow=(i,all,keep)=>{if(!navPaid()&&!tripFree(TRIP)){TRIP.sel=+i;TRIP
   if(!keep)map.fitBounds((all?TRIP.results:[r]).flatMap(x=>x.legs.flatMap(l=>l.pts)),{paddingTopLeft:[30,170],paddingBottomRight:[70,$('sheet').offsetHeight+30]});
   const n=TRIP.results.length;
   sticky(`<div>${!navPaid()&&tripFree(TRIP)?'<b style="background:#2b9a5f;color:#fff;padding:1px 6px;border-radius:6px">🎁 Free route</b> ':''}${esc(TRIP.a.label)} → ${esc(TRIP.b.label)}: <b>${fmtMin(r.cost)}</b> · ${(r.len/1852).toFixed(2)} NM${r.when==='later'?` <b style="color:#fff;background:#a61b1b;padding:1px 6px;border-radius:6px">⚠ needs ${r.req}% tide</b>`:''}${r.when==='later'?'':sunWarn(nowMs()+r.cost*6e4)}${tripExitWarn(r)}</div>${n>1?`<div class="waybar">${TRIP.results.map((x,k)=>`<button data-t="pick" data-i="${k}" class="${k===TRIP.sel?'on':''}${x.when==='later'?' late':''}">${k===TRIP.sel?'✓ ':''}${fmtMin(x.cost)}${x.when==='later'?' ⚠'+x.req+'%':''}</button>`).join('')}</div>`:''}<div class="bb"><button data-t="nav" style="background:#7b2cbf;color:#fff">Navigate</button><button data-t="sim">Simulate</button><button data-t="open">Other ways</button><button data-t="clear">Clear</button></div>`)};
+function tripNav(r,simIt){startNav(TRIP.a.label+' → '+TRIP.b.label,r.legs.flatMap((l,i)=>i?l.pts.slice(1):l.pts),r.legs.flatMap(l=>{const n=l.pts.length-1;return Array.from({length:n},(_,k)=>l.kind==='pass'?'slow':'plane')}),false,null,simIt);
+  if(NAV)NAV.dest=TRIP.b;if(simIt&&NAV){NAV.simKn=Math.round(r.len/1852/(r.cost/60))||10;simStart()}}
+// Re-route: from where the boat is now (GPS, virtual GPS or simulated boat) to the same destination, joining the nearest safe route
+function reroute(){const N=NAV;if(!N)return;const P=N.sim&&N.simP?N.simP.p:(VGPS||me);if(!P){startGPS();return flash('Waiting for GPS…')}
+  const last=N.pts[N.pts.length-1],b=N.dest||{lat:last[0],lng:last[1],label:N.name.split(' → ').pop()},sim=!!N.sim;
+  const R=planTrips({lat:P[0],lng:P[1],label:'Here'},b).filter(t=>t.when==='now');
+  if(!R.length)return flash('No safe way found from here to '+b.label+' at this tide. Head back to a route you know.');
+  stopNav();TRIP={a:{lat:P[0],lng:P[1],label:'Here',id:'me'},b,results:R,sel:0};tripNav(R[0],sim);
+  flash('↻ New route from here to '+b.label+': '+R[0].legs.filter(l=>l.kind!=='hop').map(l=>l.name).join(' → '))}
 ACTIONS.tripClear=()=>{TRIP=null;closeModal();hideBanner();drawMap()};
-$('banner').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;if(b.dataset.t==='pick'){tripPick(+b.dataset.i);return}if(b.dataset.t==='nav'||b.dataset.t==='sim'){const simIt=b.dataset.t==='sim';TRIP.focus=false;const r=TRIP.results[TRIP.sel];startNav(TRIP.a.label+' → '+TRIP.b.label,r.legs.flatMap((l,i)=>i?l.pts.slice(1):l.pts),r.legs.flatMap(l=>{const n=l.pts.length-1;return Array.from({length:n},(_,k)=>l.kind==='pass'?'slow':'plane')}),false,null,simIt);if(simIt&&NAV){NAV.simKn=Math.round(r.len/1852/(r.cost/60))||10;simStart()}return}if(b.dataset.t==='open'){TRIP.focus=false;drawMap();openTrip()}else ACTIONS.tripClear()});
+$('banner').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;if(b.dataset.t==='pick'){tripPick(+b.dataset.i);return}if(b.dataset.t==='nav'||b.dataset.t==='sim'){TRIP.focus=false;tripNav(TRIP.results[TRIP.sel],b.dataset.t==='sim');return}if(b.dataset.t==='open'){TRIP.focus=false;drawMap();openTrip()}else ACTIONS.tripClear()});
 $('goBtn').onclick=()=>openTrip();
 ACTIONS.delPass=id=>{D.passages=D.passages.filter(x=>x.id!==id);save();drawMap();render();closeModal()};
 
@@ -2114,7 +2155,7 @@ function maneuvers(pts,cum,speeds){
 function manText(m){if(m.arrive)return'Arrive';if(m.speed)return m.speed==='plane'?'Back on plane':m.speed==='idle'?'Engine shallow':'Slow down';
   const a=Math.abs(m.ang),side=m.ang<0?'left':'right';return(a<60?'Bear ':a<120?'Turn ':'Sharp ')+side}
 function stopNav(){document.body.classList.remove('outcor');if(NAV&&NAV.oncMk)map.removeLayer(NAV.oncMk);simStop();close3d();NAV=null;document.body.classList.remove('navmode');$('navp').hidden=true;$('navBanner').hidden=true;drawMap()}
-$('navStop').onclick=stopNav;
+$('navStop').onclick=stopNav;$('rerouteBtn').onclick=reroute;
 // ---- Staying inside the drawn width: route corridor and pass channels ----
 // Arrows on the edges where the way narrows (pointing in) or widens (pointing out), in the direction of travel
 function geoDest(q,b,m){const r=b*Math.PI/180;return[q[0]+m*Math.cos(r)/110540,q[1]+m*Math.sin(r)/(111320*Math.cos(q[0]*Math.PI/180))]}
@@ -2252,6 +2293,7 @@ function navUpdate(pos){
   const blk=N.issues.find(x=>x.sev==='no'&&x.i>=best.i);$('navNext').textContent=blk?'⚠ '+(blk.why||blk.txt):'';
   document.documentElement.style.setProperty('--navh',$('navp').offsetHeight+'px');document.documentElement.style.setProperty('--nbh',B.offsetHeight+'px');
   N.pos=P;N.xte=best.d;N.along=along;N.fixT=performance.now();
+  {const off=best.d>50,now=Date.now();if(off){N.offSince=N.offSince||now}else N.offSince=0;const hot=off&&now-N.offSince>8000,B=$('rerouteBtn');if(B&&B.classList.contains('hot')!==hot){B.classList.toggle('hot',hot);if(hot)flash('You are '+Math.round(best.d)+' m off the route: tap ↻ Re-route for a new way from here')}}
   {const c=corridorCheck(N,best,along),m=corridorShow(N,c);if(m&&left>=30)$('navNext').textContent=m+($('navNext').textContent?' · '+$('navNext').textContent:'')}
   if(left>=30){let mm='';try{mm=meetShow(N,meetCheck(N,best,along))}catch(e){}if(mm)$('navNext').textContent=mm+($('navNext').textContent?' · '+$('navNext').textContent:'')}
   if($('nav3d').hidden){if(follow){const zw=camZoomForWidth(N),zt=zw==null?17:Math.round(zw+0.6),now=Date.now();
