@@ -448,7 +448,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v211 · 14 Dec 22:55';
+const KEY='lagon.grandbaie.v14',APPV='v212 · 14 Dec 23:25';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2041,7 +2041,9 @@ function planTrips(a,b){
   // If one option is another one plus a drawn pass/route instead of a straight link (and not much slower), keep only the drawn one
   const legsOf=t=>t.legs.filter(l=>l.kind!=='hop').map(l=>l.name);
   const prune=L=>L.filter(t=>!L.some(o=>o!==t&&legsOf(o).filter(n=>!legsOf(t).includes(n)).every(n=>D.passages.some(p=>p.name===n))&&legsOf(o).length>legsOf(t).length&&legsOf(t).every(n=>legsOf(o).includes(n))&&o.cost<=t.cost+5&&o.req<=Math.max(t.req,pct)));
-  return prune(now).concat(prune(later));
+  // At most two suggestions: the shortest, and the next one only if it is not more than 15% longer (options needing more tide only when nothing works now)
+  const two=L=>{L=L.slice().sort((x,y)=>x.len-y.len);return L.slice(0,1).concat(L[1]&&L[1].len<=L[0].len*1.15?[L[1]]:[])};
+  const N=prune(now);return N.length?two(N):two(prune(later));
 }
 function placeOptions(sel){
   const o=[['','Choose…'],['me','My GPS position'],...D.spots.map(s=>[s.id,s.name]),['pick','Tap a point on the map']];
