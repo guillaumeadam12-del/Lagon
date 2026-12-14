@@ -448,7 +448,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v205 · 14 Dec 19:50';
+const KEY='lagon.grandbaie.v14',APPV='v206 · 14 Dec 20:15';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -634,13 +634,21 @@ async function loadWx(){
   WXG=wxGrid();const sig=WXG.map(p=>p.join(',')).join(';');
   try{const c=JSON.parse(localStorage.getItem(KEY+'.wx')||'null');if(c&&c.sig===sig&&c.days===7&&Date.now()-c.at<3600e3){WX=c;if(D.passages.some(wxOn))setTimeout(drawMap,0);return true}}catch(e){}
   const la=WXG.map(p=>p[0]).join(','),lo=WXG.map(p=>p[1]).join(','),q=`latitude=${la}&longitude=${lo}&timezone=Indian%2FMauritius&timeformat=unixtime&forecast_days=7`;
+  // swell changes slowly over a few km: ask for it at fewer points (about every 4 km), each wind point uses the nearest one (the free service counts every point)
+  const SG=[];WXG.forEach(p=>{if(!SG.some(x=>Math.abs(x[0]-p[0])<0.034&&Math.abs(x[1]-p[1])<0.036))SG.push(p)});
+  const near=WXG.map(p=>{let b=0,bd=Infinity;SG.forEach((x,i)=>{const d=(x[0]-p[0])**2+(x[1]-p[1])**2;if(d<bd){bd=d;b=i}});return b});
+  const qs=`latitude=${SG.map(p=>p[0]).join(',')}&longitude=${SG.map(p=>p[1]).join(',')}&timezone=Indian%2FMauritius&timeformat=unixtime&forecast_days=7`;
   try{
+    let swErr=null;
     const [w,m]=await Promise.all([fetch(`https://api.open-meteo.com/v1/forecast?${q}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn`).then(r=>r.json()),
-      fetch(`https://marine-api.open-meteo.com/v1/marine?${q}&hourly=swell_wave_height,swell_wave_direction,swell_wave_period,wave_height,wave_direction`).then(r=>r.json()).catch(()=>null)]);
-    const W=Array.isArray(w)?w:[w],M=m?(Array.isArray(m)?m:[m]):[];
+      fetch(`https://marine-api.open-meteo.com/v1/marine?${qs}&hourly=swell_wave_height,swell_wave_direction,swell_wave_period,wave_height,wave_direction`).then(r=>r.json()).catch(e=>{swErr='no connection to the swell service';return null})]);
+    if(m&&m.error){swErr=m.reason||'refused by the swell service'}
+    const W=Array.isArray(w)?w:[w],M0=m&&!m.error?(Array.isArray(m)?m:[m]):[],M=WXG.map((_,k)=>M0[near[k]]);
     WX={sig,days:7,at:Date.now(),t:W[0].hourly.time.map(x=>x*1000),
       wind:W.map(o=>o.hourly.time.map((_,i)=>({s:o.hourly.wind_speed_10m[i],d:o.hourly.wind_direction_10m[i],g:o.hourly.wind_gusts_10m[i]}))),
       swell:WXG.map((_,k)=>{const o=M[k];if(!o||!o.hourly)return null;return o.hourly.time.map((_,i)=>{const h=o.hourly.swell_wave_height[i]!=null?o.hourly.swell_wave_height[i]:o.hourly.wave_height[i],d=o.hourly.swell_wave_direction[i]!=null?o.hourly.swell_wave_direction[i]:o.hourly.wave_direction[i];return h==null?null:{h,d,p:o.hourly.swell_wave_period[i]}})})};
+    if(swErr||!WX.swell.some(x=>x)){WX.swErr=swErr||'no swell data returned';WX.at=Date.now()-50*60e3; // try again in 10 minutes, not in an hour
+      flash('Swell unavailable for now ('+WX.swErr.slice(0,90)+'). Wind is fine. Trying again in 10 min.')}
     try{localStorage.setItem(KEY+'.wx',JSON.stringify(WX))}catch(e){}
     if(D.passages.some(wxOn))drawMap();
     return true;
@@ -722,6 +730,7 @@ async function loadForecast(force){
   const [w,m]=await Promise.all([fetch(`https://api.open-meteo.com/v1/forecast?${q}&wind_speed_unit=kn&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,precipitation_probability,temperature_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset`).then(r=>r.json()),
     fetch(`https://marine-api.open-meteo.com/v1/marine?${q}&hourly=swell_wave_height,swell_wave_direction,swell_wave_period,wave_height,wave_direction`).then(r=>r.json()).catch(()=>null)]);
   if(!w||!w.hourly)throw new Error('no data');
+  if(!m||m.error||!m.hourly){flash('Swell unavailable for now'+(m&&m.reason?' ('+String(m.reason).slice(0,90)+')':'')+'. Wind is fine.');FC={key,at:Date.now()-50*60e3,near:sp&&sd<6000?sp.name:null,w,m:null};return FC}
   FC={key,at:Date.now(),near:sp&&sd<6000?sp.name:null,w,m};try{localStorage.setItem(KEY+'.fc',JSON.stringify(FC))}catch(e){}return FC}
 function fcDays(){const w=FC.w,m=FC.m,H=w.hourly,M=m&&m.hourly,days=[];
   w.daily.time.forEach((d0,di)=>{const d1=d0*1000,d2=d1+864e5,hrs=[];
