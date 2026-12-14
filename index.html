@@ -448,7 +448,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v208 · 14 Dec 21:10';
+const KEY='lagon.grandbaie.v14',APPV='v209 · 14 Dec 21:40';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1863,6 +1863,11 @@ function bez(A,C,B,n){n=n||10;const o=[];for(let k=1;k<=n;k++){const t=k/n,u=1-t
 function alongP(P,j,q,d,fwd){let cur=q,i=fwd?j+1:j;while(fwd?i<P.length:i>=0){const sd=map.distance(cur,P[i]);if(sd>=d){const t=d/sd,pt=[cur[0]+(P[i][0]-cur[0])*t,cur[1]+(P[i][1]-cur[1])*t];
     return{pt,rest:[pt].concat(fwd?P.slice(i):P.slice(0,i+1).reverse())}}d-=sd;cur=P[i];i+=fwd?1:-1}
   const e=fwd?P[P.length-1]:P[0];return{pt:e,rest:[e]}}
+// Slip road: the way to a route stays straight, then bends in with a radius to meet the route in its direction (radius fits the room there is)
+// W: the way, ending on the route; R: the route from that point on. Returns {hop,rest} or null. ok(a,b): is this piece clear.
+function slip(W,R,ok){if(W.length<2||R.length<2)return null;const lw=routeLen(W),lr=routeLen(R),r=Math.min(90,Math.max(30,lw*.4),lw*.8,lr*.8);if(r<8)return null;
+  const E=W[W.length-1],bk=alongP(W,W.length-2,E,r,false),ah=alongP(R,0,R[0],r,true),cv=bez(bk.pt,E,ah.pt,12),seg=[bk.pt].concat(cv);
+  if(ok&&!seg.slice(1).every((q,i)=>ok(seg[i],q)))return null;return{hop:bk.rest.slice().reverse().concat(cv),rest:ah.rest}}
 function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
   // Nodes: 0=start, 1=destination, then each route end twice: "in" (about to take a route) and "out" (just finished one).
   // Paths are always: start -link-> in -route-> out (-join-> in -route-> out)* -link-> destination
@@ -1899,18 +1904,23 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
   });
   // From anywhere (e.g. your position out at sea): join a route part-way at its nearest point that can be reached in a straight line
   // without crossing rocks, no-go zones or a pass side; and leave a route part-way near the destination the same way.
-  const FAR=3500,cands=(P,q)=>{const c=[];for(let j=0;j<P.length-1;j++){const a=P[j],b=P[j+1],n=Math.max(1,Math.ceil(map.distance(a,b)/80));
+  const FAR=3500,cands=(P,q)=>{const c=[];for(let j=0;j<P.length-1;j++){const a=P[j],b=P[j+1],n=Math.max(1,Math.ceil(map.distance(a,b)/50)); // hidden entry points every 50 m along each route
       for(let k=0;k<n;k++){const t=k/n,pt=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];c.push({j,pt,d:map.distance(q,pt)})}}
     return c.filter(x=>x.d<=FAR&&x.d>2).sort((x,y)=>x.d-y.d)};
   // Several possible join points per route (spread along it), not just the nearest one: the trip planner then keeps the one that makes
   // the whole trip shortest, so you join the route heading towards your destination instead of at a right angle.
   // the way to each join point goes around rock and no-go zones (curved if needed); up to 4 join points per route, spread along it
   const FA=flood(nodes[0],3600),FB=flood(nodes[1],3600); // 3.6 km around the start and the destination
-  const reach=(q,c,toQ,okp)=>{const F=toQ?FB:FA,ok=[];c.forEach(x=>{x.w=F.cost(x.pt)});const m0=Math.min(Infinity,...c.map(x=>x.w)),lim=FAR*1.6+(F.inside&&isFinite(m0)?m0:0); // starting on land or in a zone: getting out costs a lot, so count from the nearest way out
+  const reach=(q,c,toQ,okp,LP,kn)=>{const F=toQ?FB:FA,ok=[];c.forEach(x=>{x.w=F.cost(x.pt)});const m0=Math.min(Infinity,...c.map(x=>x.w)),lim=FAR*1.6+(F.inside&&isFinite(m0)?m0:0); // starting on land or in a zone: getting out costs a lot, so count from the nearest way out
     c=c.filter(x=>isFinite(x.w)&&x.w<lim).sort((u,w)=>u.w-w.w);
-    for(const x of c){if(ok.length>=8)break;if(ok.some(t=>map.distance(t.pt,x.pt)<350))continue; // up to 8 join points spread along each route, also further along it (towards where you are going)if(okp&&!okp(x.pt))continue;
-      const P=F.path(x.pt);if(!P)continue;const pts=toQ?P.pts.slice().reverse():P.pts,len=routeLen(pts),lr=lineReq(pts,false,true);if(lr.req===Infinity&&!P.inZone)continue;
-      ok.push({...x,d:len,pts,inZone:P.inZone,lr:{req:lr.req===Infinity?0:lr.req,warn:(P.inZone?[F.inside&&!D.zones.some(z=>zoneBlocks(z)&&inPoly(q,z.points))?'Starts or ends on land: the first part is only the way to the water':'Starts or ends inside a rock zone: go slowly until out of it']:[]).concat(lr.warn)}})}
+    const mk=x=>{const P=F.path(x.pt);if(!P)return null;const pts=toQ?P.pts.slice().reverse():P.pts,len=routeLen(pts),lr=lineReq(pts,false,true);if(lr.req===Infinity&&!P.inZone)return null;
+      return{...x,d:len,pts,inZone:P.inZone,lr:{req:lr.req===Infinity?0:lr.req,warn:(P.inZone?[F.inside&&!D.zones.some(z=>zoneBlocks(z)&&inPoly(q,z.points))?'Starts or ends on land: the first part is only the way to the water':'Starts or ends inside a rock zone: go slowly until out of it']:[]).concat(lr.warn)}}};
+    for(const x of c){if(ok.length>=8)break;if(ok.some(t=>map.distance(t.pt,x.pt)<350))continue;if(okp&&!okp(x.pt))continue;const it=mk(x);if(it)ok.push(it)} // up to 8 join points spread along each route
+    // Entry points (joining from where you are): for each direction of travel, the one that gets you furthest along the route for the least way to it and the least turn
+    if(!toQ&&LP){const cum=[0];for(let i=1;i<LP.length;i++)cum.push(cum[i-1]+map.distance(LP[i-1],LP[i]));const tot=cum[cum.length-1],km=(kn||10)*1852/60; // metres per minute on this route
+      [true,false].forEach(fwd=>{let best=null,bs=Infinity;c.forEach(x=>{if(okp&&!okp(x.pt))return;const at=cum[x.j]+map.distance(LP[x.j],x.pt),left=fwd?tot-at:at,
+          rb=fwd?brg(LP[x.j],LP[x.j+1]):brg(LP[x.j+1],LP[x.j]),ang=angDiff(brg(q,x.pt),rb),sc=x.w*1.15+left+(ang/90+(ang>60?(ang-60)/120*6:0))*km;if(sc<bs){bs=sc;best=x}});
+        if(!best)return;const dup=ok.find(t=>map.distance(t.pt,best.pt)<60);if(dup){dup.only=null;return}const it=mk(best);if(it){it.only=fwd;ok.push(it)}})}
     return ok};
   // open water to or from a route: counted at the speed of that route (+15% because it is not surveyed), so the shortest way wins
   const farHop=(x,name,from,to,w,kn)=>({kind:'hop',name,kn:12,len:x.d,w:x.d/1852/(kn||12)*60*1.15+(x.d>GAP?1:0),req:x.lr.req,max:100,pts:x.pts||[from,to],warn:(x.d>300?[`${w}: ${(x.d/1852).toFixed(2)} NM ${x.pts&&x.pts.length>2?'around the rocks':'straight'}, not surveyed: watch the water`]:[]).concat(x.lr.warn)});
@@ -1930,18 +1940,18 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
           if(!TRA.has(A))TRA.set(A,[]);TRA.get(A).push({pt:P[j],x,fa});if(!TRB.has(B))TRB.set(B,[]);TRB.get(B).push({pt:Q[k],from:P[j],x,fb,seg})})}}))}
   lines.forEach(L=>{const P=L.P,part=pts=>{const len=routeLen(pts);return{...L.leg,len,w:len/1852/L.leg.kn*60*(L.leg.mf||1),pts}};
     const okCurve=(F,pts)=>pts.slice(1).every((q,i)=>F.free(pts[i],q));
-    reach(nodes[0],cands(P,nodes[0]),false,pr.a?(pt=>okLink(nodes[0],pt)):null).forEach(xs=>{
-      [true,false].forEach(fwd=>{ // one join per direction of travel on the route
-        const W=xs.pts,A=W[W.length-2],ah=alongP(P,xs.j,xs.pt,Math.min(90,Math.max(30,xs.d*.4)),fwd);let hop=W,rest=fwd?[xs.pt].concat(P.slice(xs.j+1)):[xs.pt].concat(P.slice(0,xs.j+1).reverse());
-        if(A&&ah.rest.length>1){const cv=W.slice(0,-1).concat(bez(A,xs.pt,ah.pt));if(okCurve(FA,cv.slice(W.length-2))){hop=cv;rest=ah.rest}}
+    reach(nodes[0],cands(P,nodes[0]),false,pr.a?(pt=>okLink(nodes[0],pt)):null,P,L.leg.kn).forEach(xs=>{
+      [true,false].forEach(fwd=>{if(xs.only!=null&&xs.only!==fwd)return; // one join per direction of travel on the route (an entry point only in its own direction)
+        const W=xs.pts,A=W[W.length-2];let hop=W,rest=fwd?[xs.pt].concat(P.slice(xs.j+1)):[xs.pt].concat(P.slice(0,xs.j+1).reverse());
+        {const sl=slip(W,rest,FA.free);if(sl){hop=sl.hop;rest=sl.rest}}
         const ang=A?angDiff(brg(A,xs.pt),brg(rest[0],rest[1]||rest[0])):0,pen=ang/90+(ang>60?(ang-60)/120*6:0); // joining against the route direction costs more
         const inn=nodes.push(rest[0])-1,h=farHop({...xs,d:routeLen(hop),pts:hop},'Join',nodes[0],rest[0],'To the route '+L.leg.name,L.leg.kn);h.w+=pen;add(0,inn,h);
         add(inn,fwd?L.s1.o:L.s0.o,part(rest));
         (TRA.get(L)||[]).forEach(t=>{if(t.fa!==fwd)return;const k=rest.indexOf(t.pt);if(k>0)add(inn,t.x,part(rest.slice(0,k+1)))})})});
     reach(nodes[1],cands(P,nodes[1]),true,pr.b?(pt=>okLink(nodes[1],pt)):null).forEach(xe=>{
       [true,false].forEach(fwd=>{ // fwd: travelling along increasing points, leaving at xe
-        const W=xe.pts,C1=W[1],bk=alongP(P,xe.j,xe.pt,Math.min(90,Math.max(30,xe.d*.4)),!fwd);let hop=W,head=fwd?P.slice(0,xe.j+1).concat([xe.pt]):P.slice(xe.j+1).reverse().concat([xe.pt]);
-        if(C1&&bk.rest.length>1){const cv=[bk.pt].concat(bez(bk.pt,xe.pt,C1)).concat(W.slice(2));if(okCurve(FB,cv.slice(0,12))){hop=cv;head=bk.rest.slice().reverse()}}
+        const W=xe.pts,C1=W[1];let hop=W,head=fwd?P.slice(0,xe.j+1).concat([xe.pt]):P.slice(xe.j+1).reverse().concat([xe.pt]);
+        {const sl=slip(W.slice().reverse(),head.slice().reverse(),FB.free);if(sl){hop=sl.hop.slice().reverse();head=sl.rest.slice().reverse()}}
         const out=nodes.push(head[head.length-1])-1,ang=C1?angDiff(brg(head[head.length-2]||head[0],head[head.length-1]),brg(xe.pt,C1)):0,pen=ang/90+(ang>60?(ang-60)/120*6:0);
         const h=farHop({...xe,d:routeLen(hop),pts:hop},'Leave',head[head.length-1],nodes[1],'From the route '+L.leg.name,L.leg.kn);h.w+=pen;add(out,1,h);
         add(fwd?L.s0.i:L.s1.i,out,part(head));
@@ -2651,8 +2661,7 @@ function joinTo(A,P){const Q=A.R,kn=A.kn||10,F=flood(P,3000);
   let best=null;for(let j=0;j<Q.length-1;j++){if(A.ok&&!A.ok[j])continue;const n=Math.max(1,Math.ceil(map.distance(Q[j],Q[j+1])/60));for(let k=0;k<n;k++){const t=k/n,q=[Q[j][0]+(Q[j+1][0]-Q[j][0])*t,Q[j][1]+(Q[j+1][1]-Q[j][1])*t],
       left=rest[j+1]+map.distance(q,Q[j+1]),w=F.cost(q);if(!isFinite(w))continue;const ang=angDiff(brg(P,q),brg(Q[j],Q[j+1])),cost=w/1852/kn*60*1.15+left/1852/kn*60+(ang>60?(ang-60)/120*6:0);if(best&&cost>=best.cost)continue;best={j,q,d:w,cost}}}
   if(!best)return null;
-  let way=F.path(best.q).pts,tail=Q.slice(best.j+1),j0=best.j;{const A2=way[way.length-2],ah=alongP(Q,best.j,best.q,Math.min(90,Math.max(30,best.d*.4)),true);
-    if(A2&&ah.rest.length>1){const cv=bez(A2,best.q,ah.pt),seg=[A2].concat(cv);if(seg.slice(1).every((q,i)=>F.free(seg[i],q))){way=way.slice(0,-1).concat(cv);tail=ah.rest.slice(1);j0=Q.length-1-tail.length}}} // bend in to meet the route in its direction
+  let way=F.path(best.q).pts,tail=Q.slice(best.j+1),j0=best.j;{const sl=slip(way,[best.q].concat(tail),F.free);if(sl){way=sl.hop;tail=sl.rest.slice(1);j0=Q.length-1-tail.length}} // bend in to meet the route in its direction
   return{pts:way.concat(tail),sp:Array(way.length-1).fill('plane').concat((A.sp||[]).slice(j0)),join:way[way.length-1],way,d:best.d}}
 // Swap the line being navigated, keeping the rest of the navigation as it is
 function navSwap(pts,sp){const N=NAV;if(!N)return;N.pts=pts;N.speeds=sp;const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+map.distance(pts[i-1],pts[i]));N.cum=cum;
