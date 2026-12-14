@@ -443,7 +443,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v188 · 14 Dec 07:55';
+const KEY='lagon.grandbaie.v14',APPV='v189 · 14 Dec 08:05';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1209,6 +1209,9 @@ function passLim(p){const g=defLim(),o=p.lim||{},r={};
   if(!o.swell&&p.exitMaxSwell!==''&&p.exitMaxSwell!=null)r.swell=[+p.exitMaxSwell,+(+p.exitMaxSwell+.7).toFixed(1)];
   return r}
 const lvlOf=(v,l)=>v==null?0:v>=l[1]?2:v>=l[0]?1:0;
+// Long-period swell carries much more energy and grows when it reaches the reef: the swell limits of a pass are lowered.
+// over 12 s: -30% · over 15 s: -50% (Guillaume's rule, 14 Dec 2026)
+function swellPeriodK(per){return !per?1:per>15?.5:per>12?.7:1}
 function exitCheck(p,ms){ // wind, gusts & swell near the sea side of the pass, compared to the pass thresholds
   if(!WX||!WX.t)return null;const now=ms||Date.now();let i=WX.t.findIndex(t=>t>now-1800e3);if(i<0)return null;
   const q=passEnds(p).sea;let w=null,sw=null,dw=Infinity,ds=Infinity;
@@ -1216,9 +1219,10 @@ function exitCheck(p,ms){ // wind, gusts & swell near the sea side of the pass, 
   if(!w)return null;const L0=passLim(p),wv=(w.s+(w.g??w.s))/2,dir=p.dir||{},hit={},L={}; // wind used for the limits = average of mean wind and gusts
   hit.wind=w.d!=null&&inDir(w.d,dirRange(dir.wind));hit.swell=!!sw&&sw.d!=null&&inDir(sw.d,dirRange(dir.swell));
   for(const k in WXP)L[k]=hit[k]?L0[k].map(x=>+(x*DIR_HARD).toFixed(k==='swell'?2:1)):L0[k];
+  const pk=sw?swellPeriodK(sw.p):1;if(pk<1)L.swell=L.swell.map(x=>+(x*pk).toFixed(2)); // long period: lower swell limits
   const lv={wind:lvlOf(wv,L.wind),swell:sw?lvlOf(sw.h,L.swell):0};
   const lvl=Math.max(lv.wind,lv.swell);
-  return{lvl,ok:lvl===0,w,wv,sw,lv,L,hit,wOk:lv.wind<2,sOk:lv.swell<2}}
+  return{lvl,ok:lvl===0,w,wv,sw,lv,L,hit,pk,wOk:lv.wind<2,sOk:lv.swell<2}}
 function exitLines(p,c){const ic=n=>['🟢','🟡','🔴'][n],f=(k,v,d)=>`${ic(c.lv[k])} ${WXP[k].n} ${v.toFixed(d)} ${WXP[k].u} <span class="note">(🟡 ${c.L[k][0]} · 🔴 ${c.L[k][1]})</span>`;
   const hd=k=>c.hit[k]?` <b style="color:#c81414">· bad direction, limits −${DIR_PCT}%</b>`:'';
   return [f('wind',c.wv,0)+` from ${compass(c.w.d)} <span class="note">(avg of wind ${Math.round(c.w.s)} and gusts ${Math.round(c.w.g)})</span>`+hd('wind'),c.sw?f('swell',c.sw.h,1)+` from ${compass(c.sw.d)}${c.sw.p?' · '+Math.round(c.sw.p)+' s':''}`+hd('swell'):'']}
@@ -1253,12 +1257,13 @@ function exitWhy(p,c){const L0=passLim(p),dr=dirRange,lab=['green','yellow','red
   const f=(k,v,d,from)=>{const u=WXP[k].u,l=c.L[k],x=n=>(+n).toFixed(d)+' '+u,lv=c.lv[k];
     let t=`${dot[lv]} <b>${WXP[k].n} ${x(v)}</b>${from!=null?' from '+compass(from):''}: `+(lv===2?`above the red limit (${x(l[1])})`:lv===1?`above the yellow limit (${x(l[0])}), below red (${x(l[1])})`:`below the yellow limit (${x(l[0])})`)+'.';
     if(c.hit[k])t+=` <span style="color:#c81414">It comes from this pass's bad direction (${dirTxt(dr((p.dir||{})[k]))}), so the limits are ${DIR_PCT}% lower than usual (${x(L0[k][0])} / ${x(L0[k][1])}).</span>`;
+    if(k==='swell'&&c.pk<1)t+=` <span style="color:#c81414">Long swell period (${Math.round(c.sw.p)} s): this swell carries much more energy and grows on the reef, so the swell limits are ${Math.round((1-c.pk)*100)}% lower.</span>`;
     return t};
   out.push(f('wind',c.wv,0,c.w.d)+(c.w.g?` <span class="note">Average of wind ${Math.round(c.w.s)} kn and gusts ${Math.round(c.w.g)} kn.</span>`:''));
-  if(c.sw)out.push(f('swell',c.sw.h,1,c.sw.d)+(c.sw.p?` <span class="note">Period ${Math.round(c.sw.p)} s.</span>`:''));else out.push('<span class="note">No swell forecast here: wind only.</span>');
+  if(c.sw)out.push(f('swell',c.sw.h,1,c.sw.d)+(c.sw.p&&c.pk>=1?` <span class="note">Period ${Math.round(c.sw.p)} s (normal).</span>`:''));else out.push('<span class="note">No swell forecast here: wind only.</span>');
   const K=['wind','swell'].filter(k=>c.lv[k]===c.lvl&&(k==='wind'||c.sw)),nm=K.map(k=>'the '+WXP[k].n.toLowerCase()).join(' and ');
   const why=c.lvl===0?`<b style="color:${col[0]}">Green</b> because the wind${c.sw?' and the swell are':' is'} below the yellow limits.`:
-    `<b style="color:${col[c.lvl]}">${lab[c.lvl][0].toUpperCase()+lab[c.lvl].slice(1)}</b> because ${nm} ${K.length>1?'are':'is'} above the ${lab[c.lvl]} limit${K.length>1?'s':''}${K.some(k=>c.hit[k])?' (lowered for the bad direction)':''}.`;
+    `<b style="color:${col[c.lvl]}">${lab[c.lvl][0].toUpperCase()+lab[c.lvl].slice(1)}</b> because ${nm} ${K.length>1?'are':'is'} above the ${lab[c.lvl]} limit${K.length>1?'s':''}${K.some(k=>c.hit[k])?' (lowered for the bad direction)':''}${K.includes('swell')&&c.pk<1?' (lowered for the long swell period)':''}.`;
   return `<div class="why"><div class="whyv">${why}</div>${out.map(x=>`<div>${x}</div>`).join('')}<div class="note">Tide: ${esc(passStatus(p).t)}. The tide does not change this colour: a red ! on the pass means too shallow.</div></div>`}
 function popAtHtml(ll,title,html,col){L.popup({className:'whyp',maxWidth:290}).setLatLng(ll).setContent(`<b style="color:${col||'#173840'}">${esc(title)}</b>${html}`).openOn(map)}
 function exitCheckHtml(p,ms){const c=exitCheck(p,ms);if(!c)return '<span class="note">Wind/swell not loaded yet (needs internet).</span>';
