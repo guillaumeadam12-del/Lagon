@@ -432,7 +432,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v186 · 14 Dec 07:40';
+const KEY='lagon.grandbaie.v14',APPV='v187 · 14 Dec 07:35';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1154,9 +1154,9 @@ function tbShow(on){$('tbar').hidden=!on;document.body.classList.toggle('tbon',o
 $('tbChip').onclick=()=>tbShow($('tbar').hidden);$('tbX').onclick=()=>tbShow(false);
 try{if(localStorage.getItem(KEY+'.tb')==='1')tbShow(true)}catch(e){}tbTrack();setInterval(()=>{tbTrack();tbSync()},6e5);map.on('moveend',()=>{if(!$('tbar').hidden)try{tbSync()}catch(e){}});
 
-// ---- Cyclone watch: active tropical cyclones from GDACS (EU / UN). If one is less than 700 km from the Mauritius coast,
+// ---- Cyclone watch: active tropical cyclones from GDACS (EU / UN). If one is less than 1200 km from the Mauritius coast,
 // the passes show a warning: wind and swell can be stronger than forecast. Checked every 3 h; the last result is kept offline.
-const CYC_KM=700,CYC_COAST=[[-19.98,57.62],[-20.01,57.57],[-20.16,57.49],[-20.33,57.37],[-20.46,57.32],[-20.52,57.45],[-20.45,57.71],[-20.26,57.79],[-20.10,57.75],[-19.98,57.70]];
+const CYC_KM=1200,CYC_COAST=[[-19.98,57.62],[-20.01,57.57],[-20.16,57.49],[-20.33,57.37],[-20.46,57.32],[-20.52,57.45],[-20.45,57.71],[-20.26,57.79],[-20.10,57.75],[-19.98,57.70]];
 let CYC=(()=>{try{return JSON.parse(localStorage.getItem(KEY+'.cyc')||'null')}catch(e){return null}})();
 function hav(a,b){const R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 async function cycCheck(){try{const d=new Date(),f=new Date(d-12*864e5),iso=x=>x.toISOString().slice(0,10);
