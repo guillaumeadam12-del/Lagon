@@ -443,7 +443,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v189 · 14 Dec 08:05';
+const KEY='lagon.grandbaie.v14',APPV='v190 · 14 Dec 12:45';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1210,8 +1210,8 @@ function passLim(p){const g=defLim(),o=p.lim||{},r={};
   return r}
 const lvlOf=(v,l)=>v==null?0:v>=l[1]?2:v>=l[0]?1:0;
 // Long-period swell carries much more energy and grows when it reaches the reef: the swell limits of a pass are lowered.
-// over 12 s: -30% · over 15 s: -50% (Guillaume's rule, 14 Dec 2026)
-function swellPeriodK(per){return !per?1:per>15?.5:per>12?.7:1}
+// 9.9 s and more (so 10 s): -30% · over 15 s: -50% (Guillaume's rule, 14 Dec 2026)
+function swellPeriodK(per){return !per?1:per>15?.5:per>=9.9?.7:1}
 function exitCheck(p,ms){ // wind, gusts & swell near the sea side of the pass, compared to the pass thresholds
   if(!WX||!WX.t)return null;const now=ms||Date.now();let i=WX.t.findIndex(t=>t>now-1800e3);if(i<0)return null;
   const q=passEnds(p).sea;let w=null,sw=null,dw=Infinity,ds=Infinity;
