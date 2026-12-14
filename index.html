@@ -110,6 +110,7 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--teal);he
 #navp[hidden],#navBanner[hidden]{display:none}
 body.navmode .sheet,body.navmode #addBtn,body.navmode #goBtn,body.navmode .top{display:none}
 body.navmode #locBtn{bottom:calc(var(--navh,170px) + 14px)}
+.cycw{background:#fdecea;border:1.5px solid #c81414;color:#7a0d0d;border-radius:12px;padding:9px 11px;margin:8px 0;font-size:14px;line-height:1.35}.cycw .note{color:#7a3a3a}.cycw.sm{font-size:13px;padding:7px 9px;margin:6px 0}
 .onc{background:none;border:0}.onc svg{width:30px;height:30px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 #navBanner{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:700;display:flex;align-items:center;gap:12px;background:#1aa35b;color:#fff;border-radius:16px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.35);transition:background .3s}
 #passPill{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);z-index:710;max-width:min(92vw,420px);display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:18px;background:rgba(14,74,90,.88);color:#fff;font:600 14px/1.25 Barlow,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}#passPill[hidden]{display:none}#passPill .pi{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:14px;color:#fff}#passPill .pt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#passPill.big .pt{white-space:normal}#passPill small{display:none;font-weight:500;opacity:.9}#passPill.big small{display:block}body.navmode #passPill{top:calc(env(safe-area-inset-top) + var(--nbh,92px) + 16px)}
@@ -303,7 +304,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 </head>
 <body>
 <div id="map"></div>
-<div class="top"><button class="chip" id="homeBtn" aria-label="Home" style="border:0;font-size:17px">⌂</button><h1 class="toplogo" aria-label="Flowt"><svg class="wakemk" viewBox="0 0 170 104" aria-hidden="true"><path d="M166 52 L130 30 L138 52 L130 74 Z" fill="#e07a5f"/><path d="M126 38 C 96 32, 56 18, 8 8" fill="none" stroke="#2ab3b8" stroke-width="9" stroke-linecap="round"/><path d="M126 66 C 96 72, 56 86, 8 96" fill="none" stroke="#2ab3b8" stroke-width="9" stroke-linecap="round"/></svg><span>flowt</span></h1><button class="chip" id="routesChip" style="border:0;font:inherit;font-weight:600">Routes</button><button class="chip" id="devChip" aria-label="Developer mode on, tap to turn off">DEV</button><span class="chip" id="tideChip">Tide …</span><button class="chip" id="wxChip" style="border:0;font:inherit;font-weight:600" aria-label="Show wind or swell">Wind/Swell</button><button class="chip" id="tbChip" style="border:0;font:inherit;font-weight:600" aria-label="Forecast: see the map up to 5 days ahead">🕒 5 days</button><span class="chip" id="gpsChip">GPS off</span></div>
+<div class="top"><button class="chip" id="homeBtn" aria-label="Home" style="border:0;font-size:17px">⌂</button><h1 class="toplogo" aria-label="Flowt"><svg class="wakemk" viewBox="0 0 170 104" aria-hidden="true"><path d="M166 52 L130 30 L138 52 L130 74 Z" fill="#e07a5f"/><path d="M126 38 C 96 32, 56 18, 8 8" fill="none" stroke="#2ab3b8" stroke-width="9" stroke-linecap="round"/><path d="M126 66 C 96 72, 56 86, 8 96" fill="none" stroke="#2ab3b8" stroke-width="9" stroke-linecap="round"/></svg><span>flowt</span></h1><button class="chip" id="routesChip" style="border:0;font:inherit;font-weight:600">Routes</button><button class="chip" id="devChip" aria-label="Developer mode on, tap to turn off">DEV</button><span class="chip" id="tideChip">Tide …</span><button class="chip" id="wxChip" style="border:0;font:inherit;font-weight:600" aria-label="Show wind or swell">Wind/Swell</button><button class="chip" id="cycChip" hidden style="border:0;font:inherit;font-weight:700;background:#c81414;color:#fff" aria-label="Cyclone warning">🌀</button><button class="chip" id="tbChip" style="border:0;font:inherit;font-weight:600" aria-label="Forecast: see the map up to 5 days ahead">🕒 5 days</button><span class="chip" id="gpsChip">GPS off</span></div>
 <div class="banner" id="banner"></div>
 <div id="tbar" hidden><div class="tbtop"><button type="button" id="tbPlay" aria-label="Play the next 5 days">▶</button><div class="tbtx"><b id="tbT">Now</b><span id="tbS"></span></div><button type="button" id="tbNow" hidden>Now</button><button type="button" id="tbX" aria-label="Hide the forecast bar">✕</button></div>
 <div class="tbtrk"><input type="range" id="tbR" min="0" max="120" step="1" value="0" aria-label="Map time: now to 5 days ahead"><div class="tbd" id="tbD"></div></div></div>
@@ -431,7 +432,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v185 · 13 Dec 18:15';
+const KEY='lagon.grandbaie.v14',APPV='v186 · 14 Dec 07:40';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1153,6 +1154,28 @@ function tbShow(on){$('tbar').hidden=!on;document.body.classList.toggle('tbon',o
 $('tbChip').onclick=()=>tbShow($('tbar').hidden);$('tbX').onclick=()=>tbShow(false);
 try{if(localStorage.getItem(KEY+'.tb')==='1')tbShow(true)}catch(e){}tbTrack();setInterval(()=>{tbTrack();tbSync()},6e5);map.on('moveend',()=>{if(!$('tbar').hidden)try{tbSync()}catch(e){}});
 
+// ---- Cyclone watch: active tropical cyclones from GDACS (EU / UN). If one is less than 700 km from the Mauritius coast,
+// the passes show a warning: wind and swell can be stronger than forecast. Checked every 3 h; the last result is kept offline.
+const CYC_KM=700,CYC_COAST=[[-19.98,57.62],[-20.01,57.57],[-20.16,57.49],[-20.33,57.37],[-20.46,57.32],[-20.52,57.45],[-20.45,57.71],[-20.26,57.79],[-20.10,57.75],[-19.98,57.70]];
+let CYC=(()=>{try{return JSON.parse(localStorage.getItem(KEY+'.cyc')||'null')}catch(e){return null}})();
+function hav(a,b){const R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+async function cycCheck(){try{const d=new Date(),f=new Date(d-12*864e5),iso=x=>x.toISOString().slice(0,10);
+    const r=await fetch(`https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC&fromdate=${iso(f)}&todate=${iso(d)}&alertlevel=green;orange;red`,{cache:'no-store'});
+    const j=r.status===204?{features:[]}:await r.json(),near=[];
+    (j.features||[]).forEach(e=>{const P=e.properties||{},c=e.geometry&&e.geometry.coordinates;if(!c||e.geometry.type!=='Point')return;
+      const cur=String(P.iscurrent)==='true'||(P.todate&&Date.now()-Date.parse(P.todate+(/Z|\+/.test(P.todate)?'':'Z'))<36*3600e3);if(!cur)return;
+      const km=Math.min(...CYC_COAST.map(q=>hav(q,[c[1],c[0]])));if(km<CYC_KM)near.push({name:String(P.eventname||P.name||'Cyclone').replace(/-\d+$/,''),km:Math.round(km),sev:P.severitydata&&P.severitydata.severitytext||'',lat:c[1],lng:c[0]})});
+    near.sort((a,b)=>a.km-b.km);CYC={t:Date.now(),ok:true,c:near[0]||null};
+  }catch(e){CYC=Object.assign({},CYC||{},{ok:false,err:String(e.message||e),tf:Date.now()});ERRS.push('Cyclone feed: '+(e.message||e))}
+  try{localStorage.setItem(KEY+'.cyc',JSON.stringify(CYC))}catch(e){}cycShow()}
+function cycNow(){return CYC&&CYC.c&&Date.now()-CYC.t<24*3600e3?CYC.c:null} // a result older than 24 h is not shown
+function cycHtml(small){const c=cycNow();if(!c)return'';
+  return `<div class="cycw${small?' sm':''}">🌀 <b>Cyclone ${esc(c.name)} is less than ${CYC_KM} km from our coast</b> (${c.km} km). Wind and swell can be stronger than forecast.${small?'':` <span class="note">Source GDACS, checked ${hm(CYC.t)}${c.sev?' · '+esc(c.sev):''}. Follow the Mauritius Meteorological Services bulletins.</span>`}</div>`}
+function cycShow(){const c=cycNow(),b=$('cycChip');if(b){b.hidden=!c;if(c){b.textContent='🌀 '+c.km+' km';b.title='Cyclone '+c.name+' '+c.km+' km from the coast'}}try{render()}catch(e){}}
+setTimeout(cycCheck,4000);setInterval(cycCheck,3*3600e3);
+$('cycChip').onclick=()=>modal(`<h2>🌀 Cyclone watch</h2>${cycHtml()}<p class="note">The pass colours use the normal forecast, which can underestimate wind and swell when a cyclone is near.</p><div class="menu"><button class="btn alt" data-a="close">Close</button></div>`);
+setTimeout(cycShow,0);
+
 // ---- Exit alert on passes: is the weather OK to go out to sea through this pass? ----
 function passEnds(p){const a=p.points[0],b=p.points[p.points.length-1];return p.lagoonEnd==='end'?{lag:b,sea:a}:{lag:a,sea:b}}
 // Weather check on passes: each parameter has a yellow (from) and red (from) threshold, set per pass or as default
@@ -1584,7 +1607,7 @@ ACTIONS.delSpot=id=>{D.spots=D.spots.filter(x=>x.id!==id);save();drawMap();rende
 function openPassage(id){
   const p=D.passages.find(x=>x.id===id);if(!p)return;map.fitBounds(p.points,{padding:[40,40],maxZoom:17});
   const s=passStatus(p);
-  modal(`<h2>${esc(p.name)}</h2><p><span class="st ${s.c}">${s.t}</span> ${s.w!=null?`<span class="note">${s.w.toFixed(2)} m of water now</span>`:''}</p>
+  modal(`<h2>${esc(p.name)}</h2>${cycHtml()}<p><span class="st ${s.c}">${s.t}</span> ${s.w!=null?`<span class="note">${s.w.toFixed(2)} m of water now</span>`:''}</p>
   ${p.depths&&p.depths.length?`<div class="note" style="background:#eef8f7;border:1px solid #bfe3df;border-radius:10px;padding:10px;margin:8px 0">📡 <b>Measured depth (Garmin)</b>: shallowest ${depthMin(p).toFixed(2)} m at lowest tide, so ${(depthMin(p)+tideM()).toFixed(2)} m now. ${p.depths.length} points along the pass, coloured on the map (zoom in).${p.depthInfo?` Recorded ${esc(String(p.depthInfo.date).slice(0,10))}, corrected for the tide at the time.`:''}</div>`:''}
   <label class="f" for="pN">Name</label><input id="pN" value="${esc(p.name)}">
   <label class="f" for="pMT">Minimum tide for recommended passage (%)</label><input id="pMT" type="number" step="5" min="0" max="100" inputmode="numeric" placeholder="e.g. 40" value="${esc(p.minTide??'')}">
@@ -1924,7 +1947,7 @@ function render(){
   }else if(tab==='routes'){
     h=(D.routes.length?routeList():'<p class="note">No suggested routes yet. Press + then “Draw a suggested route”.</p>')+'<p class="note">Each route can have several tide options. The map shows the one for the current tide (or the time you set in Plan ahead).</p>';
   }else if(tab==='passages'){
-    h=D.passages.length?passList():'<p class="note">No passages yet. Press + to record or draw one.</p>';
+    h=cycHtml(true)+(D.passages.length?passList():'<p class="note">No passages yet. Press + to record or draw one.</p>');
   }else if(tab==='zones'&&!navPaid()&&!DEV){
     h=`<div style="padding:6px 2px">${navB}<p style="margin:8px 0"><b>${D.zones.length} shallow, coral and slow zones</b> are mapped in the lagoon.</p><p class="note" style="margin:0 0 10px">Unlock them with safe routes and guidance.</p><button class="btn" data-a="navWall">See the Navigation plan</button></div>`;
   }else if(tab==='zones'){
@@ -2534,7 +2557,7 @@ function navDashRender(){const b=$('navBody'),now=nowMs(),pct=tidePct(),r=rising
   <div class="dcard" style="margin-top:10px" id="sugCard">${sugHtml()}</div>
   ${navWeekHtml()}
   <div class="dcard" style="margin-top:10px"><div class="nlbl">Sun</div><div class="note" style="font-size:15px">🌅 ${hm(sun.rise)} · 🌇 ${hm(sun.set)}</div></div>
-  <div class="dcard" style="margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="nlbl">Passes now</div><div class="note">🟢 ${n[0]} · 🟡 ${n[1]} · 🔴 ${n[2]}</div></div>
+  <div class="dcard" style="margin-top:10px">${cycHtml(true)}<div style="display:flex;justify-content:space-between;align-items:baseline"><div class="nlbl">Passes now</div><div class="note">🟢 ${n[0]} · 🟡 ${n[1]} · 🔴 ${n[2]}</div></div>
     ${P.length?P.map(x=>`<div class="prow" data-np="${x.p.id}"><span style="font-size:18px">${x.c?dot(x.c.lvl):'⚪'}</span><b>${esc(x.p.name)}</b><span class="st ${x.s.c}">${x.s.t}</span></div>`).join(''):'<p class="note">No pass with a weather check yet.</p>'}</div>`;
   $('navOpen').onclick=showNav;sugBind();sugRun();
   if($('dPreset'))$('dPreset').onclick=()=>openPlan('','stunning');if($('dPlanNew'))$('dPlanNew').onclick=()=>openPlan('');
@@ -2913,7 +2936,7 @@ function boatTabsHtml(){const o=D.owner,g=asGuest(),P=DASH_P,U=unread('owner');
   else if(SVC_TAB==='nav'){let tide='',wind='',pas='';try{const pct=tidePct(),r=rising(),now=nowMs(),ex=EXT.filter(e=>e.ms>now).slice(0,2),t=tideStrength();
       tide=`<button class="bw" data-gonav="dash"><span class="bwi">🌊</span><small>Tide</small><b>${pct}% ${r==null?'':r?'↑':'↓'}</b><em>${ex.map(e=>(e.hi?'High ':'Low ')+hm(e.ms)).join(' · ')}${t?' · '+t.t:''}</em></button>`}catch(e){}
     try{const wn=wxNear(map.getCenter());if(wn)wind=`<button class="bw" data-gonav="dash"><span class="bwi">💨</span><small>Wind</small><b>${Math.round(wn.w.s)} kn</b><em>from ${compass(wn.w.d)} · gusts ${Math.round(wn.w.g)}${wn.sw?' · swell '+wn.sw.h.toFixed(1)+' m':''}</em></button>`}catch(e){}
-    try{const n=[0,0,0];D.passages.filter(wxOn).forEach(p=>{const c=exitCheck(p);if(c)n[c.lvl]++});if(n[0]+n[1]+n[2])pas=`<button class="bt-row" data-gonav="map">Passes now: 🟢 ${n[0]} · 🟡 ${n[1]} · 🔴 ${n[2]}<span>›</span></button>`}catch(e){}
+    try{const n=[0,0,0];D.passages.filter(wxOn).forEach(p=>{const c=exitCheck(p);if(c)n[c.lvl]++});if(n[0]+n[1]+n[2])pas=`<button class="bt-row" data-gonav="map">Passes now: 🟢 ${n[0]} · 🟡 ${n[1]} · 🔴 ${n[2]}<span>›</span></button>`;pas=cycHtml(true)+pas}catch(e){}
     const np=navPaid()?`<div class="today" style="margin:0">✅ Navigation plan active: routes, guidance and zones.</div>`:`<button class="bt-row" type="button" id="btNavPlan" style="background:#eef4ff">${navB} Unlock safe routes A → B<span>›</span></button>`;
     const dr=D.owner.draft?`<p class="note" style="margin:0">Your draft: ${esc(D.owner.draft)} m${D.owner.model?' · '+esc(D.owner.model):''}</p>`:'';
     let dive='';if(D.owner.diveCenter&&!g){const Z=divesLive().filter(z=>z.mine);
