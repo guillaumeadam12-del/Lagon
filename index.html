@@ -448,7 +448,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v197 · 14 Dec 15:40';
+const KEY='lagon.grandbaie.v14',APPV='v198 · 14 Dec 15:50';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1788,11 +1788,12 @@ function zoneBlocks(z){if(z.points.length<3||z.type==='open'||z.type==='slow')re
 function flood(src,R){R=R||2600;const C=20,N=Math.ceil(2*R/C),lat0=src[0],kx=111320*Math.cos(lat0*Math.PI/180),ky=110540;
   const key=src.map(x=>x.toFixed(5)).join()+'|'+R+'|'+zonesKey()+'|'+tidePct(),c=_FL.get(key);if(c)return c;
   const ox=src[1]*kx-R,oy=src[0]*ky-R,gx=q=>(q[1]*kx-ox)/C,gy=q=>(q[0]*ky-oy)/C,blk=new Uint8Array(N*N);
-  D.zones.concat([{land:1,points:MU}]).forEach(z=>{if(!z.land&&!zoneBlocks(z))return;const P=z.points.map(q=>[gx(q),gy(q)]); /* the island's coastline is a wall too */let y0=Infinity,y1=-Infinity,x0=Infinity,x1=-Infinity;
+  const walls=[];D.zones.concat([{land:1,points:MU}]).forEach(z=>{if(!z.land&&!zoneBlocks(z))return;walls.push(z.points);const P=z.points.map(q=>[gx(q),gy(q)]); /* the island's coastline is a wall too */let y0=Infinity,y1=-Infinity,x0=Infinity,x1=-Infinity;
     P.forEach(([x,y])=>{y0=Math.min(y0,y);y1=Math.max(y1,y);x0=Math.min(x0,x);x1=Math.max(x1,x)});if(x1<0||y1<0||x0>N||y0>N)return;
     for(let r=Math.max(0,Math.floor(y0));r<=Math.min(N-1,Math.ceil(y1));r++){const yc=r+.5,xs=[];
       for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=[P[i],P[j]];if((a[1]>yc)!==(b[1]>yc))xs.push(a[0]+(yc-a[1])*(b[0]-a[0])/(b[1]-a[1]))}
-      xs.sort((u,v)=>u-v);for(let k=0;k+1<xs.length;k+=2)for(let x=Math.max(0,Math.ceil(xs[k]-.5-1));x<=Math.min(N-1,Math.floor(xs[k+1]-.5+1));x++)blk[r*N+x]=1}}); // 1 cell of margin
+      xs.sort((u,v)=>u-v);for(let k=0;k+1<xs.length;k+=2)for(let x=Math.max(0,Math.ceil(xs[k]-.5-2));x<=Math.min(N-1,Math.floor(xs[k+1]-.5+2));x++)blk[r*N+x]=1}});
+  {const b2=blk.slice();for(let r=0;r<N;r++)for(let x=0;x<N;x++)if(b2[r*N+x]){if(r>0)blk[(r-1)*N+x]=1;if(r<N-1)blk[(r+1)*N+x]=1;if(r>1)blk[(r-2)*N+x]=1;if(r<N-2)blk[(r+2)*N+x]=1}} // 2 cells (40 m) of margin all round
   const dist=new Float64Array(N*N).fill(Infinity),prev=new Int32Array(N*N).fill(-1),s0=Math.round(gy(src)-.5)*N+Math.round(gx(src)-.5);
   // binary heap
   const H=[],push=(d,i)=>{H.push([d,i]);let k=H.length-1;while(k){const p=(k-1)>>1;if(H[p][0]<=H[k][0])break;[H[p],H[k]]=[H[k],H[p]];k=p}},
@@ -1802,10 +1803,11 @@ function flood(src,R){R=R||2600;const C=20,N=Math.ceil(2*R/C),lat0=src[0],kx=111
     for(const[dx,dy,w]of nb){const X=x+dx,Y=r+dy;if(X<0||Y<0||X>=N||Y>=N)continue;const j=Y*N+X,nd=d+C*w*(blk[j]?30:1); // inside a zone: allowed only to get out of it, at a heavy cost
       if(nd<dist[j]){dist[j]=nd;prev[j]=i;push(nd,j)}}}
   const cellOf=q=>{const X=Math.floor(gx(q)),Y=Math.floor(gy(q));return X<0||Y<0||X>=N||Y>=N?-1:Y*N+X},ll=i=>{const r=(i/N)|0,x=i-r*N;return[(oy+(r+.5)*C)/ky,(ox+(x+.5)*C)/kx]};
+  const exactFree=(a,b)=>!walls.some(W=>firstHit([a,b],W)>=0);
   const losFree=(a,b)=>{const ax=a%N,ay=(a/N)|0,bx=b%N,by=(b/N)|0,n=Math.max(Math.abs(bx-ax),Math.abs(by-ay))*2;for(let k=0;k<=n;k++){const t=n?k/n:0,x=Math.round(ax+(bx-ax)*t),y=Math.round(ay+(by-ay)*t);if(blk[y*N+x])return false}return true};
   const F={cost:q=>{const i=cellOf(q);return i<0?Infinity:dist[i]},
     path:q=>{let i=cellOf(q);if(i<0||!isFinite(dist[i]))return null;const ck=i+':'+q[0].toFixed(6)+q[1].toFixed(6);if(pc.has(ck))return pc.get(ck);const res=(()=>{const cells=[];while(i>=0&&cells.length<N*N){cells.push(i);i=prev[i]}cells.reverse();
-      const out=[cells[0]];let k=0;while(k<cells.length-1){let m=k+1;while(m+1<cells.length&&losFree(cells[k],cells[m+1]))m++;out.push(cells[m]);k=m} // keep only the turning points
+      const out=[cells[0]];let k=0;while(k<cells.length-1){let m=k+1;while(m+1<cells.length&&losFree(cells[k],cells[m+1])&&(blk[cells[k]]||exactFree(ll(cells[k]),ll(cells[m+1]))))m++;out.push(cells[m]);k=m} // keep only the turning points
       const pts=out.map(ll);pts[0]=src.slice();pts[pts.length-1]=q.slice();return{pts,inZone:cells.some(c=>blk[c])}})();pc.set(ck,res);return res}},pc=new Map();
   _FL.set(key,F);if(_FL.size>6)_FL.delete(_FL.keys().next().value);return F}
 function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
