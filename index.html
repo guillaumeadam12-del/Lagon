@@ -448,7 +448,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v207 · 14 Dec 20:45';
+const KEY='lagon.grandbaie.v14',APPV='v208 · 14 Dec 21:10';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1873,7 +1873,7 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
     const len=routeLen(v.points),kn=+v.speedKn||10,P=v.points;
     const mk=pt=>{const i=nodes.push(pt)-1,o=nodes.push(pt)-1;ends.push({pt,i,o});return{i,o}};
     const s0=mk(P[0]),s1=mk(P[P.length-1]);
-    const mf=r.main?0.3:1,leg={kind:'route',uid:v.id,main:!!r.main,mf,name:r.name+(r.variants.length>1&&v.label?' ('+v.label+')':''),kn,len,w:len/1852/kn*60*mf,req,max:vMax(v),warn:lr.warn};
+    const mf=r.main?0.8:1,leg={kind:'route',uid:v.id,main:!!r.main,mf,name:r.name+(r.variants.length>1&&v.label?' ('+v.label+')':''),kn,len,w:len/1852/kn*60*mf,req,max:vMax(v),warn:lr.warn};
     add(s0.i,s1.o,{...leg,pts:P});add(s1.i,s0.o,{...leg,pts:P.slice().reverse()});lines.push({P,leg,s0,s1,key:'r:'+r.id,v});
   }));
   // Your passes are part of the network too (e.g. reef -> pass -> lagoon)
@@ -1934,7 +1934,7 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
       [true,false].forEach(fwd=>{ // one join per direction of travel on the route
         const W=xs.pts,A=W[W.length-2],ah=alongP(P,xs.j,xs.pt,Math.min(90,Math.max(30,xs.d*.4)),fwd);let hop=W,rest=fwd?[xs.pt].concat(P.slice(xs.j+1)):[xs.pt].concat(P.slice(0,xs.j+1).reverse());
         if(A&&ah.rest.length>1){const cv=W.slice(0,-1).concat(bez(A,xs.pt,ah.pt));if(okCurve(FA,cv.slice(W.length-2))){hop=cv;rest=ah.rest}}
-        const ang=A?angDiff(brg(A,xs.pt),brg(rest[0],rest[1]||rest[0])):0,pen=ang>60?(ang-60)/120*6:0; // joining against the route direction costs more
+        const ang=A?angDiff(brg(A,xs.pt),brg(rest[0],rest[1]||rest[0])):0,pen=ang/90+(ang>60?(ang-60)/120*6:0); // joining against the route direction costs more
         const inn=nodes.push(rest[0])-1,h=farHop({...xs,d:routeLen(hop),pts:hop},'Join',nodes[0],rest[0],'To the route '+L.leg.name,L.leg.kn);h.w+=pen;add(0,inn,h);
         add(inn,fwd?L.s1.o:L.s0.o,part(rest));
         (TRA.get(L)||[]).forEach(t=>{if(t.fa!==fwd)return;const k=rest.indexOf(t.pt);if(k>0)add(inn,t.x,part(rest.slice(0,k+1)))})})});
@@ -1942,7 +1942,7 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
       [true,false].forEach(fwd=>{ // fwd: travelling along increasing points, leaving at xe
         const W=xe.pts,C1=W[1],bk=alongP(P,xe.j,xe.pt,Math.min(90,Math.max(30,xe.d*.4)),!fwd);let hop=W,head=fwd?P.slice(0,xe.j+1).concat([xe.pt]):P.slice(xe.j+1).reverse().concat([xe.pt]);
         if(C1&&bk.rest.length>1){const cv=[bk.pt].concat(bez(bk.pt,xe.pt,C1)).concat(W.slice(2));if(okCurve(FB,cv.slice(0,12))){hop=cv;head=bk.rest.slice().reverse()}}
-        const out=nodes.push(head[head.length-1])-1,ang=C1?angDiff(brg(head[head.length-2]||head[0],head[head.length-1]),brg(xe.pt,C1)):0,pen=ang>60?(ang-60)/120*6:0;
+        const out=nodes.push(head[head.length-1])-1,ang=C1?angDiff(brg(head[head.length-2]||head[0],head[head.length-1]),brg(xe.pt,C1)):0,pen=ang/90+(ang>60?(ang-60)/120*6:0);
         const h=farHop({...xe,d:routeLen(hop),pts:hop},'Leave',head[head.length-1],nodes[1],'From the route '+L.leg.name,L.leg.kn);h.w+=pen;add(out,1,h);
         add(fwd?L.s0.i:L.s1.i,out,part(head));
         (TRB.get(L)||[]).forEach(t=>{if(t.fb!==fwd)return;const k=head.indexOf(t.pt);if(k>=0&&k<head.length-1)add(t.x,out,part([t.from].concat(head.slice(k))))})})});
