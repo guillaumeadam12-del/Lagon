@@ -448,7 +448,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v200 · 14 Dec 16:25';
+const KEY='lagon.grandbaie.v14',APPV='v201 · 14 Dec 17:30';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -465,7 +465,7 @@ const SAMPLE={"settings":{"tideMode":"live","pct":50,"range":0.6,"tide":0.3,"dow
 let D;
 try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!D||!D.spots)D=JSON.parse(JSON.stringify(SAMPLE));
-D.zones=D.zones||[];D.routes=D.routes||[];
+D.zones=D.zones||[];D.routes=D.routes||[];D.coast=D.coast||[];
 D.settings=Object.assign({tideMode:'live',pct:50,range:0.6,routesOn:true},D.settings);
 // Bring in built-in items this phone has never had (new routes, passes, spots, zones), once each.
 const BI_PREV={"prev":{"otepgqp":["e7octk"],"hknjeq3":["15c1xoa"],"h30wjs0":["13gwegm","1j5v0xt"],"aenahg6":["1pfdde1"],"8xuxmjc":["1kbjjl5"],"9e6atg8":["1nu8xfs","12n6ob5"],"r4c58z3":["16ml350"],"1rmnhoe":["tsmkyv"],"wzqp6tw":["y9qfn7","8e3k87"],"xxszz47":["t4pxel"],"6svysik":["1rp7rcz"],"1apoj3e":["1wxz2fu"],"ewq3gfa":["186n4l0"],"ups8b0c":["1gpi1xd"],"0l0ylbn":["1fhmhhj"],"v70ec3l":["bkohel"],"kmury03":["1iglcnn"],"b1g2tnh":["fo8y7u","akbd52","g5j7j3"],"0syj2iw":["sstr4a"],"op9w3v2":["1rujf61"],"uc432kd":["18kpn7d","1si2lhm"],"ycm0euk":["1050q4c"],"r8tccgs":["1y51rie"],"4n0vb1p":["izixfg"],"dfnadk0":["aex0qe"],"4s5hny3":["j77la0"],"b8jbscg":["u1w4bv"],"b5v05lu":["1msdq1x","1m9mz42"],"nv53tvr":["1ve0wha"],"1dougdv":["1hysvhy"],"c1ce9mt":["15zihe1"],"lflvg80":["1amwpis"],"c4km5eh":["1wuy6a7"],"8ujfjz4":["bfcy77"],"wp94j92":["cuzf7s"],"d6asffq":["aseiv2"],"dmnul5s":["1yo420e"],"4w3nwih":["a1g1du"],"zij0j8t":["8jnq4y","c34j35"]},"drop":["0l0ylbn","0syj2iw"]}; // built-in items as they were before the last update
@@ -475,10 +475,10 @@ const BI_PREV={"prev":{"otepgqp":["e7octk"],"hknjeq3":["15c1xoa"],"h30wjs0":["13
   // Built-in items improved since (redrawn routes, wider passes, depths): update them on this phone too, unless the user changed them
   const H=x=>{const t=JSON.stringify(x);let a=5381;for(let k=0;k<t.length;k++)a=(a*33+t.charCodeAt(k))|0;return(a>>>0).toString(36)};
   const PREV=BI_PREV.prev,bv=D.biv=D.biv||{},known=(id,h)=>bv[id]===h||(PREV[id]||[]).includes(h);
-  ['spots','passages','zones','routes'].forEach(k=>{D[k]=D[k]||[];(SAMPLE[k]||[]).forEach(x=>{const i=D[k].findIndex(y=>y.id===x.id);if(i<0)return;const cur=H(D[k][i]),nh=H(x);
+  ['spots','passages','zones','routes','coast'].forEach(k=>{D[k]=D[k]||[];(SAMPLE[k]||[]).forEach(x=>{const i=D[k].findIndex(y=>y.id===x.id);if(i<0)return;const cur=H(D[k][i]),nh=H(x);
       if(cur===nh){bv[x.id]=nh;return}if(known(x.id,cur)){D[k][i]=JSON.parse(JSON.stringify(x));bv[x.id]=nh;added++}});
     BI_PREV.drop.forEach(id=>{const i=D[k].findIndex(y=>y.id===id);if(i>=0&&known(id,H(D[k][i]))){D[k].splice(i,1);added++}})});
-  ['spots','passages','zones','routes'].forEach(k=>{D[k]=D[k]||[];const have=new Set(D[k].map(x=>x.id));
+  ['spots','passages','zones','routes','coast'].forEach(k=>{D[k]=D[k]||[];const have=new Set(D[k].map(x=>x.id));
     (SAMPLE[k]||[]).forEach(x=>{all.push(x.id);if(!have.has(x.id)&&!seen.has(x.id)){D[k].push(JSON.parse(JSON.stringify(x)));added++;return}
       const m=D[k].find(o=>o.id===x.id);if(!m)return;
       const newer=(a,b)=>b.depths&&b.depthInfo&&(!a.depthInfo||a.depthInfo.date<b.depthInfo.date||(a.depthInfo.date===b.depthInfo.date&&(+b.depthInfo.res||99)<(+a.depthInfo.res||99)));
@@ -502,7 +502,7 @@ async function saveBackupFile(){
   try{const f=new File([txt],name,{type:'application/json'});
     if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Lagoon app backup'});return done('Backup shared: '+name)}}catch(e){if(e&&e.name==='AbortError')return flash('Backup not saved')}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);done('Backup file saved in Downloads: '+name)}
-function openBackupFile(file){const r=new FileReader();r.onload=()=>{try{const n=JSON.parse(r.result);if(!n.spots||!n.passages)throw 0;backupData('before opening a file');D=n;D.zones=D.zones||[];D.routes=D.routes||[];D.settings=Object.assign({},SAMPLE.settings,D.settings||{});save();localStorage.setItem(KEY+'.bkfile',JSON.stringify({t:Date.now(),sig:dataSig(),name:file.name}));bkDot();drawMap();render();flash('Backup loaded: '+D.routes.length+' routes')}catch(e){flash('That file is not a backup of this app')}};r.readAsText(file)}
+function openBackupFile(file){const r=new FileReader();r.onload=()=>{try{const n=JSON.parse(r.result);if(!n.spots||!n.passages)throw 0;backupData('before opening a file');D=n;D.zones=D.zones||[];D.routes=D.routes||[];D.coast=D.coast||[];D.settings=Object.assign({},SAMPLE.settings,D.settings||{});save();localStorage.setItem(KEY+'.bkfile',JSON.stringify({t:Date.now(),sig:dataSig(),name:file.name}));bkDot();drawMap();render();flash('Backup loaded: '+D.routes.length+' routes')}catch(e){flash('That file is not a backup of this app')}};r.readAsText(file)}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
 const $=id=>document.getElementById(id);
@@ -823,7 +823,7 @@ function firstHit(line,poly){const{P,b}=pjPoly(poly),{L2,bb}=pjLine(line),[x0,y0
 const _RIC=new WeakMap();
 const ptsKey=pts=>{let h=pts.length;pts.forEach((p,i)=>{h+=p[0]*(13+i%7)+p[1]*(17+i%5)});return h};
 let _ZK=null;function zonesKey(){const t=performance.now();if(_ZK&&t-_ZK.t<400)return _ZK.k; // reused for a moment: many calls in one redraw
-  const k=D.zones.map(z=>z.type+'/'+z.minTide+'/'+z.maxTide+'/'+z.minDepth+'/'+ptsKey(z.points)).join(',')+'#'+D.passages.map(p=>(p.off?'x':'')+p.minTide+'/'+p.minDepth+'/'+(p.alwaysSlow?1:0)+'/'+ptsKey(p.points)+'/'+(p.wl||'')+'/'+(p.wr||'')+'/'+(p.widths||p.width||'')).join(',');_ZK={t,k};return k}
+  const k=D.zones.map(z=>z.type+'/'+z.minTide+'/'+z.maxTide+'/'+z.minDepth+'/'+ptsKey(z.points)).join(',')+'#'+D.passages.map(p=>(p.off?'x':'')+p.minTide+'/'+p.minDepth+'/'+(p.alwaysSlow?1:0)+'/'+ptsKey(p.points)+'/'+(p.wl||'')+'/'+(p.wr||'')+'/'+(p.widths||p.width||'')).join(',')+'#'+(D.coast||[]).map(c=>ptsKey(c.points)).join(',');_ZK={t,k};return k}
 function routeIssues(v){const base=zonesKey()+'|'+ptsKey(v.points)+'|'+D.settings.down+'/'+D.settings.up+'/'+D.settings.margin,pct=tidePct();
   let c=_RIC.get(v.points);if(!c||c.base!==base){c={base,m:new Map()};_RIC.set(v.points,c)} // one answer per tide %, kept until the route, zones, passes or drafts change
   if(c.m.has(pct))return c.m.get(pct);const r=routeIssues0(v,base);c.m.set(pct,r);return r}
@@ -966,6 +966,9 @@ function drawMap(){
     const zs=zoneStyle(z);if(editing&&editing.kind==='zone'&&editing.id===z.id){zs.weight=4;zs.color='#e07a5f'}
     tap(L.polygon(z.points,zs).addTo(layer).bindTooltip(esc(z.name)+' · '+esc(zoneLabel(z)),{className:'lbl',sticky:true}),()=>openZone(z.id));
   });
+  (D.coast||[]).forEach(c=>{if(c.points.length<2)return;const ed=editing&&editing.kind==='coast'&&editing.id===c.id; // drawn coastline: a wall boats are never guided across
+    L.polyline(c.points,{color:'#fff',weight:ed?7:5,opacity:.8,interactive:false}).addTo(layer);
+    tap(L.polyline(c.points,{color:ed?'#e07a5f':'#a0522d',weight:ed?4:3,opacity:.95}).addTo(layer).bindTooltip('🏝 '+esc(c.name||'Coastline'),{className:'lbl',sticky:true}),()=>openCoast(c.id))});
   PA().forEach(p=>{
     if(p.points.length<2)return;
     const s=passStatus(p);
@@ -1375,7 +1378,7 @@ function stopRecording(){
 // The shape being drawn has its own layer, so each tap redraws only it, not the whole map.
 let DRL=null;
 function drawDrawing(){if(!DRL)DRL=L.layerGroup().addTo(map);DRL.clearLayers();
-  if(drawing&&drawing.points.length){(drawing.kind==='zone'&&drawing.points.length>2?L.polygon:L.polyline)(drawing.points,{color:'#e07a5f',weight:4,dashArray:'4 6',fillOpacity:.2,interactive:false}).addTo(DRL);drawing.points.forEach(pt=>L.circleMarker(pt,{radius:5,color:'#fff',weight:2,fillColor:'#e07a5f',fillOpacity:1,interactive:false}).addTo(DRL))}}
+  if(drawing&&drawing.points.length){(drawing.kind==='zone'&&drawing.points.length>2?L.polygon:L.polyline)(drawing.points,{color:drawing.kind==='coast'?'#a0522d':'#e07a5f',weight:4,dashArray:'4 6',fillOpacity:.2,interactive:false}).addTo(DRL);drawing.points.forEach(pt=>L.circleMarker(pt,{radius:5,color:'#fff',weight:2,fillColor:'#e07a5f',fillOpacity:1,interactive:false}).addTo(DRL))}}
 function mapClick(e){
   if(wBrush)return;
   if(vgArm){const p=[e.latlng.lat,e.latlng.lng];if(NAV&&NAV.sim){vgArm=false;$('vgpsBtn').classList.remove('arm');VGPS=p;$('vgpsBtn').classList.add('on');NAV.simJump=p;reroute();return}vgSet(p);flash('🛰 Virtual GPS here. Tap 🛰 again to move it or turn it off');return}
@@ -1408,6 +1411,7 @@ $('addBtn').onclick=()=>{
   <button class="btn" data-a="drawRoute">Draw a suggested route — tap points on the map</button>
   <button class="btn" data-a="draw">Draw a passage — tap points on the map</button>
   <button class="btn" data-a="drawZone">Draw a zone — reef, shallow, slow, open water</button>
+  <button class="btn" data-a="drawCoast">Draw the coastline — tap along the shore</button>
   <button class="btn alt" data-a="close">Cancel</button></div>`);
 };
 function finishDrawing(){
@@ -1415,6 +1419,7 @@ function finishDrawing(){
   if(kind==='zone'){if(pts.length<3){drawMap();flash('Tap at least 3 points for a zone');return}
     const z={id:uid(),name:'New zone',type:'nogo',minDepth:'',notes:'',points:pts};D.zones.push(z);save();drawMap();openZone(z.id);return}
   if(pts.length<2){drawMap();flash('Tap at least 2 points');return}
+  if(kind==='coast'){const c={id:uid(),name:'Coastline',points:pts};D.coast.push(c);save();drawMap();openCoast(c.id);return}
   if(kind==='variant'){let r=D.routes.find(x=>x.id===rid);
     if(!r){r={id:uid(),name:'New route',notes:'',variants:[]};D.routes.push(r)}
     const v={id:uid(),label:r.variants.length?'Option '+(r.variants.length+1):'Any tide',minTide:'',maxTide:'',notes:'',points:pts,speeds:pts.slice(1).map(()=>'plane')};
@@ -1440,7 +1445,7 @@ function vBake(v){const unW=()=>{if(v.ctrlWl||v.ctrlWr){v.wl=v.ctrlWl;v.wr=v.ctr
   if(!(v.smooth>0))return;const C=v.ctrl||v.points,CS=v.ctrlSpeeds||v.speeds||[];const r=splinePts(C,CS,v.smooth);
   const W={wl:v.ctrlWl||v.wl,wr:v.ctrlWr||v.wr};v.ctrl=C.map(x=>x.slice());v.ctrlSpeeds=CS.slice();v.points=r.pts;v.speeds=r.sp;
   if(hasW(W)){v.ctrlWl=W.wl||null;v.ctrlWr=W.wr||null;['wl','wr'].forEach(k=>{const f=wFill(W[k],C.length);v[k]=f?r.src.map(([i,t])=>Math.round(f[i]+((f[Math.min(i+1,f.length-1)])-f[i])*t)):null})}}
-function editItem(){if(!editing)return null;if(editing.kind==='variant')return findVariant(editing.id).v;return(editing.kind==='passage'?D.passages:D.zones).find(x=>x.id===editing.id)}
+function editItem(){if(!editing)return null;if(editing.kind==='variant')return findVariant(editing.id).v;return(editing.kind==='passage'?D.passages:editing.kind==='coast'?D.coast:D.zones).find(x=>x.id===editing.id)}
 function startEdit(kind,id){
   closeModal();editing={kind,id,sel:null};const it=editItem();
   if(kind==='variant'&&it.ctrl){it.points=it.ctrl;it.speeds=it.ctrlSpeeds||[];delete it.ctrl;delete it.ctrlSpeeds;if(it.ctrlWl||it.ctrlWr){it.wl=it.ctrlWl;it.wr=it.ctrlWr}delete it.ctrlWl;delete it.ctrlWr}
@@ -1505,6 +1510,7 @@ function eSplit(i){ // cut a route (or pass) in two at point i: this one keeps t
     it.depths.forEach(q=>(near(q,A)<=near(q,B)?da:db).push(q));it.depths=da;b.depths=db;if(!db.length){delete b.depths;delete b.depthInfo}}
   delete b.ctrl;delete b.ctrlSpeeds;delete b.ctrlWl;delete b.ctrlWr;
   if(editing.kind==='variant'){const{r}=findVariant(it.id);const nr={id:uid(),name:(r.name||'Route')+' (2)',notes:r.notes||'',variants:[b]};D.routes.splice(D.routes.indexOf(r)+1,0,nr);try{vBake(b)}catch(e){}return nr.name}
+  if(editing.kind==='coast'){const nm=(it.name||'Coastline')+' (2)';b.name=nm;D.coast.splice(D.coast.indexOf(it)+1,0,b);return nm}
   const nm=(it.name||'Pass')+' (2)';b.name=nm;D.passages.splice(D.passages.indexOf(it)+1,0,b);return nm}
 function eDone(msg){editing.sel=null;editing.cut=null;editing.note=msg||null;save();drawMap();editBanner()}
 function finishEdit(){wBrushOff();if(editing&&editing.kind==='variant'){const v=editItem();if(v)vBake(v)}editing=null;hideBanner();$('addBtn').textContent='+';save();drawMap();render()}
@@ -1617,6 +1623,7 @@ const ACTIONS={
   draw(){closeModal();drawing={kind:'passage',points:[]};$('addBtn').textContent='✓';sticky('Tap points along the passage, then press ✓')},
   drawRoute(rid){closeModal();drawing={kind:'variant',rid:rid||null,points:[]};$('addBtn').textContent='✓';sticky('Tap points along the route, then press ✓ (routes work both ways)')},
   editVar(id){if($('vL'))ACTIONS.saveVar(id,true);startEdit('variant',id)},
+  drawCoast(){closeModal();drawing={kind:'coast',points:[]};$('addBtn').textContent='✓';if(map.getZoom()<15)map.setZoom(16);sticky('🏝 Tap along the shore, at the water\'s edge, then press ✓. Boats will never be guided across this line.')},
   drawZone(){closeModal();drawing={kind:'zone',points:[]};$('addBtn').textContent='✓';sticky('Tap around the edge of the zone, then press ✓')}
 };
 
@@ -1788,11 +1795,20 @@ function zoneBlocks(z){if(z.points.length<3||z.type==='open'||z.type==='slow')re
 function flood(src,R){R=R||2600;const C=20,N=Math.ceil(2*R/C),lat0=src[0],kx=111320*Math.cos(lat0*Math.PI/180),ky=110540;
   const key=src.map(x=>x.toFixed(5)).join()+'|'+R+'|'+zonesKey()+'|'+tidePct(),c=_FL.get(key);if(c)return c;
   const ox=src[1]*kx-R,oy=src[0]*ky-R,gx=q=>(q[1]*kx-ox)/C,gy=q=>(q[0]*ky-oy)/C,blk=new Uint8Array(N*N);
-  const walls=[];D.zones.concat([{land:1,points:MU}]).forEach(z=>{if(!z.land&&!zoneBlocks(z))return;walls.push(z.points);const P=z.points.map(q=>[gx(q),gy(q)]); /* the island's coastline is a wall too */let y0=Infinity,y1=-Infinity,x0=Infinity,x1=-Infinity;
+  // drawn coastline near this area: a wall, and it replaces the rough island outline within about 600 m of it
+  const CL=(D.coast||[]).filter(c=>c.points.length>=2&&!c.points.every(q=>gx(q)<-40)&&!c.points.every(q=>gy(q)<-40)&&!c.points.every(q=>gx(q)>N+40)&&!c.points.every(q=>gy(q)>N+40)).map(c=>c.points);
+  let near=null;const cblk=[];
+  if(CL.length){const NR=30,dd=new Uint8Array(N*N).fill(255),Q=[];
+    CL.forEach(P=>{for(let k=1;k<P.length;k++){const a=[gx(P[k-1]),gy(P[k-1])],b=[gx(P[k]),gy(P[k])],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])*2)+1;
+      for(let t=0;t<=n;t++){const x=Math.floor(a[0]+(b[0]-a[0])*t/n),y=Math.floor(a[1]+(b[1]-a[1])*t/n);if(x<0||y<0||x>=N||y>=N)continue;const i=y*N+x;if(dd[i]){dd[i]=0;Q.push(i);cblk.push(i)}}}});
+    for(let h=0;h<Q.length;h++){const i=Q[h],d=dd[i];if(d>=NR)continue;const r=(i/N)|0,x=i-r*N;[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const X=x+dx,Y=r+dy;if(X<0||Y<0||X>=N||Y>=N)return;const j=Y*N+X;if(dd[j]>d+1){dd[j]=d+1;Q.push(j)}})}
+    near=dd}
+  const walls=[];D.zones.concat([{land:1,points:MU}]).forEach(z=>{if(!z.land&&!zoneBlocks(z))return;if(!(z.land&&CL.length))walls.push(z.points);const P=z.points.map(q=>[gx(q),gy(q)]); /* the island's coastline is a wall too */let y0=Infinity,y1=-Infinity,x0=Infinity,x1=-Infinity;
     P.forEach(([x,y])=>{y0=Math.min(y0,y);y1=Math.max(y1,y);x0=Math.min(x0,x);x1=Math.max(x1,x)});if(x1<0||y1<0||x0>N||y0>N)return;
     for(let r=Math.max(0,Math.floor(y0));r<=Math.min(N-1,Math.ceil(y1));r++){const yc=r+.5,xs=[];
       for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=[P[i],P[j]];if((a[1]>yc)!==(b[1]>yc))xs.push(a[0]+(yc-a[1])*(b[0]-a[0])/(b[1]-a[1]))}
-      xs.sort((u,v)=>u-v);for(let k=0;k+1<xs.length;k+=2)for(let x=Math.max(0,Math.ceil(xs[k]-.5-2));x<=Math.min(N-1,Math.floor(xs[k+1]-.5+2));x++)blk[r*N+x]=1}});
+      xs.sort((u,v)=>u-v);for(let k=0;k+1<xs.length;k+=2)for(let x=Math.max(0,Math.ceil(xs[k]-.5-2));x<=Math.min(N-1,Math.floor(xs[k+1]-.5+2));x++)if(!(z.land&&near&&near[r*N+x]<255))blk[r*N+x]=1}});
+  cblk.forEach(i=>{const r=(i/N)|0,x=i-r*N;for(let X=Math.max(0,x-2);X<=Math.min(N-1,x+2);X++)blk[r*N+X]=1});
   {const b2=blk.slice();for(let r=0;r<N;r++)for(let x=0;x<N;x++)if(b2[r*N+x]){if(r>0)blk[(r-1)*N+x]=1;if(r<N-1)blk[(r+1)*N+x]=1;if(r>1)blk[(r-2)*N+x]=1;if(r<N-2)blk[(r+2)*N+x]=1}} // 2 cells (40 m) of margin all round
   const dist=new Float64Array(N*N).fill(Infinity),prev=new Int32Array(N*N).fill(-1),s0=Math.round(gy(src)-.5)*N+Math.round(gx(src)-.5);
   // binary heap
@@ -1805,7 +1821,7 @@ function flood(src,R){R=R||2600;const C=20,N=Math.ceil(2*R/C),lat0=src[0],kx=111
   const cellOf=q=>{const X=Math.floor(gx(q)),Y=Math.floor(gy(q));return X<0||Y<0||X>=N||Y>=N?-1:Y*N+X},ll=i=>{const r=(i/N)|0,x=i-r*N;return[(oy+(r+.5)*C)/ky,(ox+(x+.5)*C)/kx]};
   const wb=walls.map(W=>{let a0=Infinity,a1=-Infinity,b0=Infinity,b1=-Infinity;W.forEach(q=>{a0=Math.min(a0,q[0]);a1=Math.max(a1,q[0]);b0=Math.min(b0,q[1]);b1=Math.max(b1,q[1])});return[a0,a1,b0,b1]});
   const exactFree=(a,b)=>{const la=Math.min(a[0],b[0]),lb=Math.max(a[0],b[0]),ga=Math.min(a[1],b[1]),gb=Math.max(a[1],b[1]);
-    return !walls.some((W,i)=>{const B=wb[i];return !(lb<B[0]||la>B[1]||gb<B[2]||ga>B[3])&&firstHit([a,b],W)>=0})}; // only the zones near this piece
+    return !walls.some((W,i)=>{const B=wb[i];return !(lb<B[0]||la>B[1]||gb<B[2]||ga>B[3])&&firstHit([a,b],W)>=0})&&!CL.some(P=>P.some((q,k)=>k&&segX(a,b,P[k-1],q)))}; // only the zones near this piece
   const losFree=(a,b)=>{const ax=a%N,ay=(a/N)|0,bx=b%N,by=(b/N)|0,n=Math.max(Math.abs(bx-ax),Math.abs(by-ay))*2;for(let k=0;k<=n;k++){const t=n?k/n:0,x=Math.round(ax+(bx-ax)*t),y=Math.round(ay+(by-ay)*t);if(blk[y*N+x])return false}return true};
   const F={free:(a,b)=>exactFree(a,b),cost:q=>{const i=cellOf(q);return i<0?Infinity:dist[i]},
     path:q=>{let i=cellOf(q);if(i<0||!isFinite(dist[i]))return null;const ck=i+':'+q[0].toFixed(6)+q[1].toFixed(6);if(pc.has(ck))return pc.get(ck);const res=(()=>{const cells=[];while(i>=0&&cells.length<N*N){cells.push(i);i=prev[i]}cells.reverse();
@@ -2041,6 +2057,21 @@ $('banner').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if
 $('goBtn').onclick=()=>openTrip();
 ACTIONS.delPass=id=>{D.passages=D.passages.filter(x=>x.id!==id);save();drawMap();render();closeModal()};
 
+function openCoast(id){
+  const c=D.coast.find(x=>x.id===id);if(!c)return;map.fitBounds(c.points,{padding:[40,40],maxZoom:17});const km=(routeLen(c.points)/1000).toFixed(2);
+  modal(`<h2>🏝 ${esc(c.name||'Coastline')}</h2><p class="note">${c.points.length} points · ${km} km. Trips and re-routes never cross this line, and it replaces the rough outline of the island within about 600 m of it. Draw it at the water's edge, in one piece where you can.</p>
+  <label class="f" for="cN">Name</label><input id="cN" value="${esc(c.name||'Coastline')}">
+  <div class="btns"><button class="btn" data-a="saveCoast" data-id="${c.id}">Save</button>
+  <button class="btn alt" data-a="editCoast" data-id="${c.id}">Edit shape</button>
+  ${DEV?`<button class="btn alt" data-a="moreCoast" data-id="${c.id}">Continue drawing from its end</button>`:''}
+  <button class="btn danger" data-a="delCoast" data-id="${c.id}">Delete</button>
+  <button class="btn alt" data-a="close">Close</button></div>`);
+}
+ACTIONS.saveCoast=id=>{const c=D.coast.find(x=>x.id===id);c.name=$('cN').value.trim()||'Coastline';save();drawMap();closeModal()};
+ACTIONS.editCoast=id=>{if($('cN'))ACTIONS.saveCoast(id);startEdit('coast',id)};
+ACTIONS.delCoast=id=>{D.coast=D.coast.filter(x=>x.id!==id);save();drawMap();closeModal()};
+ACTIONS.moreCoast=id=>{const c=D.coast.find(x=>x.id===id);if(!c)return;if($('cN'))c.name=$('cN').value.trim()||c.name;closeModal();D.coast=D.coast.filter(x=>x!==c);save();
+  drawing={kind:'coast',points:c.points.map(q=>q.slice())};$('addBtn').textContent='✓';map.setView(c.points[c.points.length-1],Math.max(16,map.getZoom()));drawMap();sticky('🏝 Keep tapping along the shore, then press ✓.')};
 function openZone(id){
   const z=D.zones.find(x=>x.id===id);if(!z)return;map.fitBounds(z.points,{padding:[40,40],maxZoom:17});
   const s=passStatus(z);
@@ -2111,7 +2142,7 @@ function render(){
   }
   if(tab==='data'){
     $('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText($('json').value);flash('Copied')}catch(e){$('json').select();flash('Select the text and copy it')}};
-    $('importBtn').onclick=()=>{try{const n=JSON.parse($('json').value);if(!n.spots||!n.passages)throw 0;backupData('before load');D=n;D.zones=D.zones||[];D.routes=D.routes||[];D.settings=Object.assign({},SAMPLE.settings,D.settings||{});save();drawMap();render();flash('Data loaded')}catch(e){flash('That text is not valid app data')}};
+    $('importBtn').onclick=()=>{try{const n=JSON.parse($('json').value);if(!n.spots||!n.passages)throw 0;backupData('before load');D=n;D.zones=D.zones||[];D.routes=D.routes||[];D.coast=D.coast||[];D.settings=Object.assign({},SAMPLE.settings,D.settings||{});save();drawMap();render();flash('Data loaded')}catch(e){flash('That text is not valid app data')}};
     $('bkSave').onclick=saveBackupFile;$('bkOpen').onclick=()=>$('bkFile').click();$('bkFile').onchange=e=>{const f=e.target.files[0];if(f)openBackupFile(f);e.target.value=''};
     if($('restoreBtn'))$('restoreBtn').onclick=()=>ACTIONS.restoreBackup();
     $('resetBtn').onclick=()=>{modal(`<h2>Reset everything?</h2><p>Your spots and passages will be replaced by the built-in Grand Baie data.</p><div class="btns"><button class="btn danger" data-a="doReset">Reset</button><button class="btn alt" data-a="close">Cancel</button></div>`)};
