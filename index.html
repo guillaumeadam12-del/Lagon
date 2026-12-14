@@ -448,7 +448,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v213 · 14 Dec 23:55';
+const KEY='lagon.grandbaie.v14',APPV='v214 · 15 Dec 00:25';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -465,7 +465,7 @@ const SAMPLE={"settings":{"tideMode":"live","pct":50,"range":0.6,"tide":0.3,"dow
 let D;
 try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!D||!D.spots)D=JSON.parse(JSON.stringify(SAMPLE));
-D.zones=D.zones||[];D.routes=D.routes||[];D.coast=D.coast||[];
+D.zones=D.zones||[];D.routes=D.routes||[];D.coast=D.coast||[];D.magnets=D.magnets||[];
 D.settings=Object.assign({tideMode:'live',pct:50,range:0.6,routesOn:true},D.settings);
 // Bring in built-in items this phone has never had (new routes, passes, spots, zones), once each.
 const BI_PREV={"prev":{"otepgqp":["e7octk"],"hknjeq3":["15c1xoa"],"h30wjs0":["13gwegm","1j5v0xt"],"aenahg6":["1pfdde1"],"8xuxmjc":["1kbjjl5"],"9e6atg8":["1nu8xfs","12n6ob5"],"r4c58z3":["16ml350"],"1rmnhoe":["tsmkyv"],"wzqp6tw":["y9qfn7","8e3k87"],"xxszz47":["t4pxel"],"6svysik":["1rp7rcz"],"1apoj3e":["1wxz2fu"],"ewq3gfa":["186n4l0"],"ups8b0c":["1gpi1xd"],"0l0ylbn":["1fhmhhj"],"v70ec3l":["bkohel"],"kmury03":["1iglcnn"],"b1g2tnh":["fo8y7u","akbd52","g5j7j3"],"0syj2iw":["sstr4a"],"op9w3v2":["1rujf61"],"uc432kd":["18kpn7d","1si2lhm"],"ycm0euk":["1050q4c"],"r8tccgs":["1y51rie"],"4n0vb1p":["izixfg"],"dfnadk0":["aex0qe"],"4s5hny3":["j77la0"],"b8jbscg":["u1w4bv"],"b5v05lu":["1msdq1x","1m9mz42"],"nv53tvr":["1ve0wha"],"1dougdv":["1hysvhy"],"c1ce9mt":["15zihe1"],"lflvg80":["1amwpis"],"c4km5eh":["1wuy6a7"],"8ujfjz4":["bfcy77"],"wp94j92":["cuzf7s"],"d6asffq":["aseiv2"],"dmnul5s":["1yo420e"],"4w3nwih":["a1g1du"],"zij0j8t":["8jnq4y","c34j35"]},"drop":["0l0ylbn","0syj2iw"]}; // built-in items as they were before the last update
@@ -475,10 +475,10 @@ const BI_PREV={"prev":{"otepgqp":["e7octk"],"hknjeq3":["15c1xoa"],"h30wjs0":["13
   // Built-in items improved since (redrawn routes, wider passes, depths): update them on this phone too, unless the user changed them
   const H=x=>{const t=JSON.stringify(x);let a=5381;for(let k=0;k<t.length;k++)a=(a*33+t.charCodeAt(k))|0;return(a>>>0).toString(36)};
   const PREV=BI_PREV.prev,bv=D.biv=D.biv||{},known=(id,h)=>bv[id]===h||(PREV[id]||[]).includes(h);
-  ['spots','passages','zones','routes','coast'].forEach(k=>{D[k]=D[k]||[];(SAMPLE[k]||[]).forEach(x=>{const i=D[k].findIndex(y=>y.id===x.id);if(i<0)return;const cur=H(D[k][i]),nh=H(x);
+  ['spots','passages','zones','routes','coast','magnets'].forEach(k=>{D[k]=D[k]||[];(SAMPLE[k]||[]).forEach(x=>{const i=D[k].findIndex(y=>y.id===x.id);if(i<0)return;const cur=H(D[k][i]),nh=H(x);
       if(cur===nh){bv[x.id]=nh;return}if(known(x.id,cur)){D[k][i]=JSON.parse(JSON.stringify(x));bv[x.id]=nh;added++}});
     BI_PREV.drop.forEach(id=>{const i=D[k].findIndex(y=>y.id===id);if(i>=0&&known(id,H(D[k][i]))){D[k].splice(i,1);added++}})});
-  ['spots','passages','zones','routes','coast'].forEach(k=>{D[k]=D[k]||[];const have=new Set(D[k].map(x=>x.id));
+  ['spots','passages','zones','routes','coast','magnets'].forEach(k=>{D[k]=D[k]||[];const have=new Set(D[k].map(x=>x.id));
     (SAMPLE[k]||[]).forEach(x=>{all.push(x.id);if(!have.has(x.id)&&!seen.has(x.id)){D[k].push(JSON.parse(JSON.stringify(x)));added++;return}
       const m=D[k].find(o=>o.id===x.id);if(!m)return;
       const newer=(a,b)=>b.depths&&b.depthInfo&&(!a.depthInfo||a.depthInfo.date<b.depthInfo.date||(a.depthInfo.date===b.depthInfo.date&&(+b.depthInfo.res||99)<(+a.depthInfo.res||99)));
@@ -502,7 +502,7 @@ async function saveBackupFile(){
   try{const f=new File([txt],name,{type:'application/json'});
     if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Lagoon app backup'});return done('Backup shared: '+name)}}catch(e){if(e&&e.name==='AbortError')return flash('Backup not saved')}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);done('Backup file saved in Downloads: '+name)}
-function openBackupFile(file){const r=new FileReader();r.onload=()=>{try{const n=JSON.parse(r.result);if(!n.spots||!n.passages)throw 0;backupData('before opening a file');D=n;D.zones=D.zones||[];D.routes=D.routes||[];D.coast=D.coast||[];D.settings=Object.assign({},SAMPLE.settings,D.settings||{});save();localStorage.setItem(KEY+'.bkfile',JSON.stringify({t:Date.now(),sig:dataSig(),name:file.name}));bkDot();drawMap();render();flash('Backup loaded: '+D.routes.length+' routes')}catch(e){flash('That file is not a backup of this app')}};r.readAsText(file)}
+function openBackupFile(file){const r=new FileReader();r.onload=()=>{try{const n=JSON.parse(r.result);if(!n.spots||!n.passages)throw 0;backupData('before opening a file');D=n;D.zones=D.zones||[];D.routes=D.routes||[];D.coast=D.coast||[];D.magnets=D.magnets||[];D.settings=Object.assign({},SAMPLE.settings,D.settings||{});save();localStorage.setItem(KEY+'.bkfile',JSON.stringify({t:Date.now(),sig:dataSig(),name:file.name}));bkDot();drawMap();render();flash('Backup loaded: '+D.routes.length+' routes')}catch(e){flash('That file is not a backup of this app')}};r.readAsText(file)}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
 const $=id=>document.getElementById(id);
@@ -970,13 +970,13 @@ function drawMap(){
     const iss=routeIssues(v).filter(x=>x.sev==='no');
     [[v.points[0],'A'],[v.points[v.points.length-1],'B']].forEach(([q,k])=>L.marker(q,{interactive:false,icon:L.divIcon({className:'',html:`<div class="tripmk">${k}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(layer));
     iss.forEach(x=>{const a=v.points[x.i],b=v.points[x.i+1]||a,ll=[(a[0]+b[0])/2,(a[1]+b[1])/2];tapPop(L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="warnmk">!</div>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(layer),()=>popAt(ll,'Blocked here',[x.why||x.txt],'#a61b1b'))});
-    drawCoastLines(layer);$('tideChip').textContent='Tide '+tidePct()+'%';return}}
+    drawCoastLines(layer);drawMagnets(layer);$('tideChip').textContent='Tide '+tidePct()+'%';return}}
   if(navPaid()||DEV||(editing&&editing.kind==='zone'))D.zones.forEach(z=>{
     if(z.points.length<3)return;
     const zs=zoneStyle(z);if(editing&&editing.kind==='zone'&&editing.id===z.id){zs.weight=4;zs.color='#e07a5f'}
     tap(L.polygon(z.points,zs).addTo(layer).bindTooltip(esc(z.name)+' · '+esc(zoneLabel(z)),{className:'lbl',sticky:true}),()=>openZone(z.id));
   });
-  drawCoastLines(layer);
+  drawCoastLines(layer);if(D.settings.routesOn||DEV)drawMagnets(layer);
   PA().forEach(p=>{
     if(p.points.length<2)return;
     const s=passStatus(p);
@@ -1396,6 +1396,10 @@ function mapClick(e){
   if(pickFor){TRIP=TRIP||{};TRIP[pickFor]={lat:e.latlng.lat,lng:e.latlng.lng,label:'Point on map'};pickFor=null;hideBanner();openTrip();return}
   if(editing){editing.sel=null;drawMap();editBanner();return}
   if(drawing){drawing.points.push([e.latlng.lat,e.latlng.lng]);drawDrawing();return}
+  if(placing==='magnet'||(typeof placing==='string'&&placing.startsWith('magnetMove:'))){const pt=[e.latlng.lat,e.latlng.lng],mv=placing!=='magnet'?placing.slice(11):null;placing=false;hideBanner();
+    if(mv){const m=D.magnets.find(x=>x.id===mv);if(m){const n=magnetNearest(pt);m.pt=pt;if(n){m.ref=n.ref;m.end=n.end}save();drawMap();openMagnet(m.id)}return}
+    const n=magnetNearest(pt);if(!n)return flash('No pass or route starts within 2 km of this point, facing it. Tap just outside the pass.');
+    const m={id:uid(),name:'Magnet '+n.name,pt,ref:n.ref,end:n.end};D.magnets.push(m);save();drawMap();openMagnet(m.id);return}
   if(placing){const s={id:uid(),name:'New spot',type:'snorkel',lat:e.latlng.lat,lng:e.latlng.lng,notes:''};placing=false;D.spots.push(s);save();drawMap();hideBanner();openSpot(s.id)}
 }
 map.on('click',mapClick);
@@ -1422,6 +1426,7 @@ $('addBtn').onclick=()=>{
   <button class="btn" data-a="drawCoast">Draw the coastline — tap along the shore</button>
   <button class="btn" data-a="drawReef">Draw the reef edge — outside of the lagoon</button>
   <button class="btn" data-a="drawLagoon">Lagoon area — inside, trips follow the routes only</button>
+  <button class="btn" data-a="magnetTap">Pass magnet point — tap just outside a pass</button>
   <button class="btn alt" data-a="close">Cancel</button></div>`);
 };
 function finishDrawing(){
@@ -1633,6 +1638,7 @@ const ACTIONS={
   draw(){closeModal();drawing={kind:'passage',points:[]};$('addBtn').textContent='✓';sticky('Tap points along the passage, then press ✓')},
   drawRoute(rid){closeModal();drawing={kind:'variant',rid:rid||null,points:[]};$('addBtn').textContent='✓';sticky('Tap points along the route, then press ✓ (routes work both ways)')},
   editVar(id){if($('vL'))ACTIONS.saveVar(id,true);startEdit('variant',id)},
+  magnetTap(){closeModal();placing='magnet';if(map.getZoom()<15)map.setZoom(15);sticky('🧲 Tap just outside the pass, on the open-sea side. Coming from the open sea into the lagoon, trips go straight to it, then into the pass.')},
   drawLagoon(){closeModal();drawing={kind:'zone',points:[],ztype:'lagoon'};$('addBtn').textContent='✓';if(map.getZoom()>15)map.setZoom(15);sticky('🏝 Tap around the lagoon, then press ✓. Inside it, trips follow your routes: no long straight lines.')},
   drawReef(){closeModal();drawing={kind:'reef',points:[]};$('addBtn').textContent='✓';if(map.getZoom()<15)map.setZoom(15);sticky('🪸 Tap along the outer edge of the reef, then press ✓. From the open sea, boats will only cross it through a pass or along a route.')},
   drawCoast(){closeModal();drawing={kind:'coast',points:[]};$('addBtn').textContent='✓';if(map.getZoom()<15)map.setZoom(16);sticky('🏝 Tap along the shore, at the water\'s edge, then press ✓. Boats will never be guided across this line.')},
@@ -1995,6 +2001,18 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
         const e=[M.s0,M.s1].map((s,k)=>({s,pt:k?M.P[M.P.length-1]:M.P[0]})).sort((u,w)=>map.distance(q,u.pt)-map.distance(q,w.pt))[0];
         let h=hop(q,e.pt,'Exit');if(h)add(out,e.s.i,h);h=hop(e.pt,q,'Exit');if(h)add(e.s.o,inn,h)});
     })});
+  // Pass magnet points: from outside the lagoon to a place inside it, if the straight line to a magnet point is clear, go straight to it, then into its pass.
+  // If no magnet point can be reached in a straight line, the trip uses your routes as usual.
+  {const LZ=lagoonZones(),inL=q=>LZ.some(z=>inPoly(q,z.P));
+   if(LZ.length&&(D.magnets||[]).length&&!inL(nodes[0])&&inL(nodes[1])){let any=false;
+    D.magnets.forEach(mg=>{const L0=lines.find(L=>(L.v?'v:'+L.v.id:L.key)===mg.ref);if(!L0)return;const E0=mg.end?L0.P[L0.P.length-1]:L0.P[0],X=mg.pt;
+      if(map.distance(nodes[0],X)>FAR*1.5||!FA.free(nodes[0],X))return;const lr=lineReq([nodes[0],X],false,true);if(lr.req===Infinity)return;
+      const ins=[];lines.forEach(L=>[0,1].forEach(end=>{const Ept=end?L.P[L.P.length-1]:L.P[0],Nx=end?L.P[L.P.length-2]:L.P[1];if(!Nx||map.distance(Ept,E0)>80||angDiff(brg(X,Ept),brg(Ept,Nx))>60)return;
+        const lu=lineReq([X,Ept],false,true);if(lu.req!==Infinity)ins.push({to:end?L.s1.i:L.s0.i,Ept,lu,kn:L.leg.kn||10})}));if(!ins.length)return;
+      const x=nodes.push(X)-1,d=map.distance(nodes[0],X),kn=L0.leg.kn||10;any=true;
+      E.push({id:E.length,u:0,v:x,leg:{kind:'hop',name:'To the pass',magnet:1,kn:12,len:d,w:d/1852/kn*60*1.15,req:lr.req,max:100,pts:[nodes[0],X],warn:['Straight to '+mg.name].concat(lr.warn)}});
+      ins.forEach(i=>{const dl=map.distance(X,i.Ept);E.push({id:E.length,u:x,v:i.to,leg:{kind:'hop',name:'Into the pass',magnet:1,kn:i.kn,len:dl,w:dl/1852/i.kn*60,req:i.lu.req,max:100,pts:[X,i.Ept],warn:i.lu.warn}})})});
+    if(any){const kill=E.filter(e=>e.u===0&&!e.dead&&!e.leg.magnet);kill.forEach(e=>e.dead=1);if(!alternatives(nodes.length,E,()=>true,1).length)kill.forEach(e=>e.dead=0)}}} // (if no trip works through a magnet point, the usual ways are kept)
   // From where you are: if a straight line to a pass or a route is clear, only straight lines are used; a way around the rocks only when there is none
   if(E.some(e=>e.u===0&&(e.leg.straight||e.leg.name==='Link')))E.forEach(e=>{if(e.u===0&&e.leg.name==='Join'&&e.leg.straight===false)e.dead=1});
   return{nodes,E};
@@ -2118,8 +2136,8 @@ ACTIONS.tripShow=(i,all,keep)=>{if(!navPaid()&&!tripFree(TRIP)){TRIP.sel=+i;TRIP
   const n=TRIP.results.length;
   sticky(`<div>${!navPaid()&&tripFree(TRIP)?'<b style="background:#2b9a5f;color:#fff;padding:1px 6px;border-radius:6px">🎁 Free route</b> ':''}${esc(TRIP.a.label)} → ${esc(TRIP.b.label)}: <b>${fmtMin(r.cost)}</b> · ${(r.len/1852).toFixed(2)} NM${r.when==='later'?` <b style="color:#fff;background:#a61b1b;padding:1px 6px;border-radius:6px">⚠ needs ${r.req}% tide</b>`:''}${r.when==='later'?'':sunWarn(nowMs()+r.cost*6e4)}${tripExitWarn(r)}</div>${n>1?`<div class="waybar">${TRIP.results.map((x,k)=>`<button data-t="pick" data-i="${k}" class="${k===TRIP.sel?'on':''}${x.when==='later'?' late':''}">${k===TRIP.sel?'✓ ':''}${fmtMin(x.cost)}${x.when==='later'?' ⚠'+x.req+'%':''}</button>`).join('')}</div>`:''}<div class="bb"><button data-t="nav" style="background:#7b2cbf;color:#fff">Navigate</button><button data-t="sim">Simulate</button><button data-t="open">Other ways</button><button data-t="clear">Clear</button></div>`)};
 function tripNav(r,simIt){startNav(TRIP.a.label+' → '+TRIP.b.label,r.legs.flatMap((l,i)=>i?l.pts.slice(1):l.pts),r.legs.flatMap(l=>{const n=l.pts.length-1;return Array.from({length:n},(_,k)=>l.kind==='pass'?'slow':'plane')}),false,null,simIt);
-  if(NAV){NAV.dest=TRIP.b;const f=r.legs.findIndex(l=>l.kind!=='hop');if(f>0&&TRIP.a.id==='me'){const L=r.legs.slice(f);
-    NAV.appr={R:L.flatMap((l,i)=>i?l.pts.slice(1):l.pts),ok:L.flatMap(l=>Array(l.pts.length-1).fill(l.kind!=='hop')),sp:L.flatMap(l=>Array(l.pts.length-1).fill(l.kind==='pass'?'slow':'plane')),kn:L[0].kn||10,t:Date.now(),p:[TRIP.a.lat,TRIP.a.lng]}}}
+  if(NAV){NAV.dest=TRIP.b;const mi=r.legs.findIndex(l=>l.name==='Into the pass'),f0=r.legs.findIndex(l=>l.kind!=='hop'),f=mi>0?mi:f0;if(f>0&&TRIP.a.id==='me'){const L=r.legs.slice(f);
+    NAV.appr={R:L.flatMap((l,i)=>i?l.pts.slice(1):l.pts),ok:L.flatMap(l=>Array(l.pts.length-1).fill(mi>0?l.name==='Into the pass':l.kind!=='hop')),sp:L.flatMap(l=>Array(l.pts.length-1).fill(l.kind==='pass'?'slow':'plane')),kn:L[0].kn||10,t:Date.now(),p:[TRIP.a.lat,TRIP.a.lng]}}}
   if(simIt&&NAV){NAV.simKn=Math.round(r.len/1852/(r.cost/60))||10;simStart()}}
 // Re-route: from where the boat is now (GPS, virtual GPS or simulated boat) to the same destination, joining the nearest safe route
 function reroute(){const N=NAV;if(!N)return;const P=N.simJump||(N.sim&&N.simP?N.simP.p:(VGPS||me));if(!P){startGPS();return flash('Waiting for GPS…')}
@@ -2140,6 +2158,23 @@ $('banner').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if
 $('goBtn').onclick=()=>openTrip();
 ACTIONS.delPass=id=>{D.passages=D.passages.filter(x=>x.id!==id);save();drawMap();render();closeModal()};
 
+function magnetNearest(pt){let best=null; // the pass or route end that faces this point (you go straight in from it), not just the nearest one
+  const tryIt=(P,end,ref,name)=>{if(P.length<2)return;const E=end?P[P.length-1]:P[0],N=end?P[P.length-2]:P[1],d=map.distance(pt,E);if(d>2000||d<10)return;
+    const ang=angDiff(brg(pt,E),brg(E,N)),sc=d*(1+ang/20);if(ang<75&&(!best||sc<best.sc))best={sc,d,ref,end,name}};
+  RA().forEach(r=>r.variants.forEach(v=>[0,1].forEach(end=>tryIt(v.points,end,'v:'+v.id,r.name+(r.variants.length>1&&v.label?' ('+v.label+')':'')))));
+  PA().forEach(p=>[0,1].forEach(end=>tryIt(p.points,end,'p:'+p.id,p.name)));return best}
+function magnetTarget(m){const[k,id]=m.ref.split(':');let pts=null,name='';if(k==='p'){const p=D.passages.find(x=>x.id===id);if(p){pts=p.points;name=p.name}}else{const f=findVariant(id);if(f&&f.v){pts=f.v.points;name=f.r.name}}
+  return pts&&pts.length>1?{E:m.end?pts[pts.length-1]:pts[0],name}:null}
+function drawMagnets(layer){(D.magnets||[]).forEach(m=>{const t=magnetTarget(m);if(t){L.polyline([m.pt,t.E],{color:'#fff',weight:4,opacity:.7,interactive:false}).addTo(layer);L.polyline([m.pt,t.E],{color:'#c026d3',weight:2,dashArray:'6 6',interactive:false}).addTo(layer)}
+  tap(L.marker(m.pt,{icon:L.divIcon({className:'',html:'<div style="width:28px;height:28px;border-radius:50%;background:#c026d3;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;font-size:15px">🧲</div>',iconSize:[28,28],iconAnchor:[14,14]})}).addTo(layer).bindTooltip(esc(m.name),{className:'lbl'}),()=>openMagnet(m.id))})}
+function openMagnet(id){const m=D.magnets.find(x=>x.id===id);if(!m)return;const t=magnetTarget(m),lz=D.zones.some(z=>z.type==='lagoon');
+  modal(`<h2>🧲 ${esc(m.name)}</h2><p class="note">${t?`Leads into <b>${esc(t.name)}</b> (${Math.round(map.distance(m.pt,t.E))} m to its ${m.end?'end':'start'}). `:'Its pass or route was deleted. '}From outside the lagoon to a place inside it: if the straight line to this point is clear, trips go straight to it, then into the pass. If not, they use your routes.${lz?'':' <b>Draw the lagoon area first (+ → Lagoon area): it tells the app what is inside the lagoon.</b>'}</p>
+  <label class="f" for="mgN">Name</label><input id="mgN" value="${esc(m.name)}">
+  <div class="btns"><button class="btn" data-a="saveMagnet" data-id="${m.id}">Save</button><button class="btn alt" data-a="moveMagnet" data-id="${m.id}">Move it — tap the map</button>
+  <button class="btn danger" data-a="delMagnet" data-id="${m.id}">Delete</button><button class="btn alt" data-a="close">Close</button></div>`)}
+ACTIONS.saveMagnet=id=>{const m=D.magnets.find(x=>x.id===id);m.name=$('mgN').value.trim()||m.name;save();drawMap();closeModal()};
+ACTIONS.moveMagnet=id=>{closeModal();placing='magnetMove:'+id;sticky('🧲 Tap the new place of the magnet point')};
+ACTIONS.delMagnet=id=>{D.magnets=D.magnets.filter(x=>x.id!==id);save();drawMap();closeModal()};
 function drawCoastLines(layer){(D.coast||[]).forEach(c=>{if(c.points.length<2)return;const ed=editing&&editing.kind==='coast'&&editing.id===c.id; // drawn coastline: a wall boats are never guided across
     L.polyline(c.points,{color:'#fff',weight:ed?7:5,opacity:.8,interactive:false}).addTo(layer);
     tap(L.polyline(c.points,{color:ed?'#e07a5f':c.kind==='reef'?'#ff5a5f':'#a0522d',weight:ed?4:3,opacity:.95,dashArray:c.kind==='reef'?'10 6':null}).addTo(layer).bindTooltip((c.kind==='reef'?'🪸 ':'🏝 ')+esc(c.name||'Coastline'),{className:'lbl',sticky:true}),()=>openCoast(c.id))});
@@ -2229,7 +2264,7 @@ function render(){
   }
   if(tab==='data'){
     $('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText($('json').value);flash('Copied')}catch(e){$('json').select();flash('Select the text and copy it')}};
-    $('importBtn').onclick=()=>{try{const n=JSON.parse($('json').value);if(!n.spots||!n.passages)throw 0;backupData('before load');D=n;D.zones=D.zones||[];D.routes=D.routes||[];D.coast=D.coast||[];D.settings=Object.assign({},SAMPLE.settings,D.settings||{});save();drawMap();render();flash('Data loaded')}catch(e){flash('That text is not valid app data')}};
+    $('importBtn').onclick=()=>{try{const n=JSON.parse($('json').value);if(!n.spots||!n.passages)throw 0;backupData('before load');D=n;D.zones=D.zones||[];D.routes=D.routes||[];D.coast=D.coast||[];D.magnets=D.magnets||[];D.settings=Object.assign({},SAMPLE.settings,D.settings||{});save();drawMap();render();flash('Data loaded')}catch(e){flash('That text is not valid app data')}};
     $('bkSave').onclick=saveBackupFile;$('bkOpen').onclick=()=>$('bkFile').click();$('bkFile').onchange=e=>{const f=e.target.files[0];if(f)openBackupFile(f);e.target.value=''};
     if($('restoreBtn'))$('restoreBtn').onclick=()=>ACTIONS.restoreBackup();
     $('resetBtn').onclick=()=>{modal(`<h2>Reset everything?</h2><p>Your spots and passages will be replaced by the built-in Grand Baie data.</p><div class="btns"><button class="btn danger" data-a="doReset">Reset</button><button class="btn alt" data-a="close">Cancel</button></div>`)};
