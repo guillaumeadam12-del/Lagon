@@ -448,7 +448,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v198 · 14 Dec 15:50';
+const KEY='lagon.grandbaie.v14',APPV='v199 · 14 Dec 16:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1803,7 +1803,9 @@ function flood(src,R){R=R||2600;const C=20,N=Math.ceil(2*R/C),lat0=src[0],kx=111
     for(const[dx,dy,w]of nb){const X=x+dx,Y=r+dy;if(X<0||Y<0||X>=N||Y>=N)continue;const j=Y*N+X,nd=d+C*w*(blk[j]?30:1); // inside a zone: allowed only to get out of it, at a heavy cost
       if(nd<dist[j]){dist[j]=nd;prev[j]=i;push(nd,j)}}}
   const cellOf=q=>{const X=Math.floor(gx(q)),Y=Math.floor(gy(q));return X<0||Y<0||X>=N||Y>=N?-1:Y*N+X},ll=i=>{const r=(i/N)|0,x=i-r*N;return[(oy+(r+.5)*C)/ky,(ox+(x+.5)*C)/kx]};
-  const exactFree=(a,b)=>!walls.some(W=>firstHit([a,b],W)>=0);
+  const wb=walls.map(W=>{let a0=Infinity,a1=-Infinity,b0=Infinity,b1=-Infinity;W.forEach(q=>{a0=Math.min(a0,q[0]);a1=Math.max(a1,q[0]);b0=Math.min(b0,q[1]);b1=Math.max(b1,q[1])});return[a0,a1,b0,b1]});
+  const exactFree=(a,b)=>{const la=Math.min(a[0],b[0]),lb=Math.max(a[0],b[0]),ga=Math.min(a[1],b[1]),gb=Math.max(a[1],b[1]);
+    return !walls.some((W,i)=>{const B=wb[i];return !(lb<B[0]||la>B[1]||gb<B[2]||ga>B[3])&&firstHit([a,b],W)>=0})}; // only the zones near this piece
   const losFree=(a,b)=>{const ax=a%N,ay=(a/N)|0,bx=b%N,by=(b/N)|0,n=Math.max(Math.abs(bx-ax),Math.abs(by-ay))*2;for(let k=0;k<=n;k++){const t=n?k/n:0,x=Math.round(ax+(bx-ax)*t),y=Math.round(ay+(by-ay)*t);if(blk[y*N+x])return false}return true};
   const F={cost:q=>{const i=cellOf(q);return i<0?Infinity:dist[i]},
     path:q=>{let i=cellOf(q);if(i<0||!isFinite(dist[i]))return null;const ck=i+':'+q[0].toFixed(6)+q[1].toFixed(6);if(pc.has(ck))return pc.get(ck);const res=(()=>{const cells=[];while(i>=0&&cells.length<N*N){cells.push(i);i=prev[i]}cells.reverse();
