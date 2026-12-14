@@ -448,7 +448,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v196 · 14 Dec 15:55';
+const KEY='lagon.grandbaie.v14',APPV='v197 · 14 Dec 15:40';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1788,7 +1788,7 @@ function zoneBlocks(z){if(z.points.length<3||z.type==='open'||z.type==='slow')re
 function flood(src,R){R=R||2600;const C=20,N=Math.ceil(2*R/C),lat0=src[0],kx=111320*Math.cos(lat0*Math.PI/180),ky=110540;
   const key=src.map(x=>x.toFixed(5)).join()+'|'+R+'|'+zonesKey()+'|'+tidePct(),c=_FL.get(key);if(c)return c;
   const ox=src[1]*kx-R,oy=src[0]*ky-R,gx=q=>(q[1]*kx-ox)/C,gy=q=>(q[0]*ky-oy)/C,blk=new Uint8Array(N*N);
-  D.zones.forEach(z=>{if(!zoneBlocks(z))return;const P=z.points.map(q=>[gx(q),gy(q)]);let y0=Infinity,y1=-Infinity,x0=Infinity,x1=-Infinity;
+  D.zones.concat([{land:1,points:MU}]).forEach(z=>{if(!z.land&&!zoneBlocks(z))return;const P=z.points.map(q=>[gx(q),gy(q)]); /* the island's coastline is a wall too */let y0=Infinity,y1=-Infinity,x0=Infinity,x1=-Infinity;
     P.forEach(([x,y])=>{y0=Math.min(y0,y);y1=Math.max(y1,y);x0=Math.min(x0,x);x1=Math.max(x1,x)});if(x1<0||y1<0||x0>N||y0>N)return;
     for(let r=Math.max(0,Math.floor(y0));r<=Math.min(N-1,Math.ceil(y1));r++){const yc=r+.5,xs=[];
       for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=[P[i],P[j]];if((a[1]>yc)!==(b[1]>yc))xs.push(a[0]+(yc-a[1])*(b[0]-a[0])/(b[1]-a[1]))}
@@ -1858,7 +1858,7 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
     return ok};
   // open water in a straight line: counted at 12 kn with a small penalty because it is not surveyed
   const farHop=(x,name,from,to,w)=>({kind:'hop',name,kn:12,len:x.d,w:x.d/1852/12*60*1.25+(x.d>GAP?1:0),req:x.lr.req,max:100,pts:x.pts||[from,to],warn:(x.d>300?[`${w}: ${(x.d/1852).toFixed(2)} NM ${x.pts&&x.pts.length>2?'around the rocks':'straight'}, not surveyed: watch the water`]:[]).concat(x.lr.warn)});
-  lines.forEach(L=>{if(!L.v)return;const P=L.P,part=pts=>{const len=routeLen(pts);return{...L.leg,len,w:len/1852/L.leg.kn*60*(L.leg.mf||1),pts}};
+  lines.forEach(L=>{const P=L.P,part=pts=>{const len=routeLen(pts);return{...L.leg,len,w:len/1852/L.leg.kn*60*(L.leg.mf||1),pts}};
     reach(nodes[0],cands(P,nodes[0]),false,pr.a?(pt=>okLink(nodes[0],pt)):null).forEach(xs=>{const inn=nodes.push(xs.pt)-1;add(0,inn,farHop(xs,'Join',nodes[0],xs.pt,'To the route '+L.leg.name));
       add(inn,L.s1.o,part([xs.pt].concat(P.slice(xs.j+1))));add(inn,L.s0.o,part([xs.pt].concat(P.slice(0,xs.j+1).reverse())))});
     reach(nodes[1],cands(P,nodes[1]),true,pr.b?(pt=>okLink(nodes[1],pt)):null).forEach(xe=>{const out=nodes.push(xe.pt)-1;add(out,1,farHop(xe,'Leave',xe.pt,nodes[1],'From the route '+L.leg.name));
