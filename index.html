@@ -110,6 +110,15 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--teal);he
 #navp[hidden],#navBanner[hidden]{display:none}
 body.navmode .sheet,body.navmode #addBtn,body.navmode #goBtn,body.navmode .top{display:none}
 body.navmode #locBtn{bottom:calc(var(--navh,170px) + 14px)}
+.cycbtn{display:flex;gap:10px;align-items:center;width:calc(100% - 32px);margin:12px 16px 0;border:0;border-radius:16px;background:#c81414;color:#fff;font:inherit;text-align:left;padding:12px 14px;box-shadow:0 3px 12px rgba(200,20,20,.35)}
+.cycbtn i{font-style:normal;font-size:26px;animation:cycspin 3s linear infinite}.cycbtn b{display:block;font-size:15px}.cycbtn small{opacity:.9;font-size:12.5px}
+@keyframes cycspin{to{transform:rotate(-360deg)}}@media(prefers-reduced-motion:reduce){.cycbtn i,.cyc3 i{animation:none}}
+#homeCyc[hidden],#navCyc[hidden]{display:none}
+#navCyc{position:fixed;z-index:715;left:8px;top:calc(env(safe-area-inset-top) + 112px);border:0;border-radius:20px;background:#c81414;color:#fff;font:inherit;font-weight:700;font-size:13px;padding:6px 11px;box-shadow:0 2px 8px rgba(0,0,0,.35);display:none}
+body.navmode #navCyc:not([hidden]){display:block}
+.tile{position:relative}.tile .cyct{position:absolute;top:8px;right:10px;background:#c81414;color:#fff;border-radius:12px;font-size:12px;font-weight:800;padding:2px 8px}
+.exitmk2{position:relative}.exitmk2 .cyc3{position:absolute;right:-12px;top:-12px;width:20px;height:20px;border-radius:50%;background:#c81414;border:2px solid #fff;font-size:12px;line-height:16px;text-align:center;font-style:normal;transform:none}
+.exitmk2.warn .cyc3{transform:rotate(-45deg);right:-14px;top:-6px}
 .cycw{background:#fdecea;border:1.5px solid #c81414;color:#7a0d0d;border-radius:12px;padding:9px 11px;margin:8px 0;font-size:14px;line-height:1.35}.cycw .note{color:#7a3a3a}.cycw.sm{font-size:13px;padding:7px 9px;margin:6px 0}
 .onc{background:none;border:0}.onc svg{width:30px;height:30px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 #navBanner{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:700;display:flex;align-items:center;gap:12px;background:#1aa35b;color:#fff;border-radius:16px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.35);transition:background .3s}
@@ -344,6 +353,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
   <button class="btn alt" id="pvEdit" hidden style="width:100%;margin-top:8px">✏️ Edit line, width and speeds</button>
 </div>
 <div id="passPill" hidden role="status"><span class="pi"></span><span class="pt"></span></div>
+<button type="button" id="navCyc" hidden aria-label="Cyclone warning"></button>
 <div id="navBanner" hidden>
   <svg id="turnIcon" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 L80 44 L60 44 L60 94 L40 94 L40 44 L20 44Z"/></svg>
   <span id="engIcon" hidden aria-label="Engine shallow"></span>
@@ -386,6 +396,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
     </svg>
     <div class="herotxt"><div class="brand" role="img" aria-label="Flowt"><svg class="wakemk" viewBox="0 0 170 104" aria-hidden="true"><path d="M166 52 L130 30 L138 52 L130 74 Z" fill="#e07a5f"/><path d="M126 38 C 96 32, 56 18, 8 8" fill="none" stroke="#2ab3b8" stroke-width="9" stroke-linecap="round"/><path d="M126 66 C 96 72, 56 86, 8 96" fill="none" stroke="#2ab3b8" stroke-width="9" stroke-linecap="round"/></svg><span>flowt</span></div><div class="sub">Grand Baie · Cap Malheureux · Mont Choisy</div></div>
   </div>
+  <button type="button" id="homeCyc" hidden></button>
   <div class="tiles">
     <button class="tile" id="goNav"><span class="ti" style="background:#1f9aa0"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span><span><b>Navigation</b><small>Map, passes, routes and live tide</small></span><span class="arr">›</span></button>
     <button class="tile" id="goSvc"><span class="ti" style="background:#e07a5f"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 00-5.4 5.1L3 17.7 6.3 21l6.3-6.3a4 4 0 005.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span><span><b>My Boats</b><small>Live boat, trip plan, maintenance, access</small></span><span class="arr">›</span></button>
@@ -432,7 +443,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v187 · 14 Dec 07:35';
+const KEY='lagon.grandbaie.v14',APPV='v188 · 14 Dec 07:55';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -963,8 +974,8 @@ function drawMap(){
     if(s.c==='no'&&!ed)[p.points[0],p.points[p.points.length-1]].forEach(q=>tapPop(L.marker(q,{icon:L.divIcon({className:'',html:'<div class="warnmk">!</div>',iconSize:[26,26],iconAnchor:[13,13]}),title:'Why?'}).addTo(layer),()=>popAt(q,p.name+': too shallow',[tideWhy(p)].concat(p.alwaysSlow?['Slow speed anytime once passable']:[]),'#a61b1b')));
     if(wxOn(p)&&!ed){ // weather check at the lagoon end: green / yellow / red
       const q=passEnds(p).lag,c=exitCheck(p,mapMs()),L0=c?LVL[c.lvl]:null;
-      tapPop(L.marker(q,{zIndexOffset:500,icon:L.divIcon({className:'',html:`<div class="exitmk2 ${c?L0.c:'unk'}"><span>${c?L0.i:'?'}</span></div>`,iconSize:[30,30],iconAnchor:s.c==='no'?[-4,15]:[15,15]}),title:'Weather'}).addTo(layer),
-        ()=>!c?popAt(q,p.name+': weather now',['Wind and swell not loaded yet (needs internet).'],'#555'):popAtHtml(q,p.name+': '+L0.i+' '+L0.t,exitWhy(p,c),L0.col));
+      tapPop(L.marker(q,{zIndexOffset:500,icon:L.divIcon({className:'',html:`<div class="exitmk2 ${c?L0.c:'unk'}"><span>${c?L0.i:'?'}</span>${c&&c.lvl>=1&&cycNow()?'<i class="cyc3">🌀</i>':''}</div>`,iconSize:[30,30],iconAnchor:s.c==='no'?[-4,15]:[15,15]}),title:'Weather'}).addTo(layer),
+        ()=>!c?popAt(q,p.name+': weather now',['Wind and swell not loaded yet (needs internet).'],'#555'):popAtHtml(q,p.name+': '+L0.i+' '+L0.t,(cycNow()?cycHtml(true):'')+exitWhy(p,c),L0.col));
     }
     else if(p.alwaysSlow&&map.getZoom()>=15&&!ed)tapPop(L.marker(pm,{icon:L.divIcon({className:'',html:'<span class="spd">SLOW</span>',iconSize:null,iconAnchor:[18,24]})}).addTo(layer),()=>popAt(pm,p.name+': slow speed',['Slow speed anytime on this pass',hasMinTide(p)?tideWhy(p):''].filter(Boolean),'#8a4b00'));
     for(let i=0;i<p.points.length-1;i++){
@@ -1171,9 +1182,15 @@ async function cycCheck(){try{const d=new Date(),f=new Date(d-12*864e5),iso=x=>x
 function cycNow(){return CYC&&CYC.c&&Date.now()-CYC.t<24*3600e3?CYC.c:null} // a result older than 24 h is not shown
 function cycHtml(small){const c=cycNow();if(!c)return'';
   return `<div class="cycw${small?' sm':''}">🌀 <b>Cyclone ${esc(c.name)} is less than ${CYC_KM} km from our coast</b> (${c.km} km). Wind and swell can be stronger than forecast.${small?'':` <span class="note">Source GDACS, checked ${hm(CYC.t)}${c.sev?' · '+esc(c.sev):''}. Follow the Mauritius Meteorological Services bulletins.</span>`}</div>`}
-function cycShow(){const c=cycNow(),b=$('cycChip');if(b){b.hidden=!c;if(c){b.textContent='🌀 '+c.km+' km';b.title='Cyclone '+c.name+' '+c.km+' km from the coast'}}try{render()}catch(e){}}
+function cycShow(){const c=cycNow(),b=$('cycChip'),H=$('homeCyc'),N=$('navCyc'),T=$('goNav');
+  if(H){H.hidden=!c;H.className='cycbtn';if(c)H.innerHTML=`<i>🌀</i><span><b>Cyclone ${esc(c.name)}: less than ${CYC_KM} km from our coast</b><small>${c.km} km away · wind and swell can be stronger than forecast</small></span>`}
+  if(N){N.hidden=!c;if(c)N.textContent=`🌀 Cyclone ${c.name} ${c.km} km · forecast may be wrong`}
+  if(T){let e=T.querySelector('.cyct');if(c&&!e){e=document.createElement('span');e.className='cyct';T.appendChild(e)}if(e){e.hidden=!c;e.textContent='🌀 '+(c?c.km+' km':'')}}
+  try{drawMap()}catch(e){}
+  if(b){b.hidden=!c;if(c){b.textContent='🌀 '+c.km+' km';b.title='Cyclone '+c.name+' '+c.km+' km from the coast'}}try{render()}catch(e){}}
 setTimeout(cycCheck,4000);setInterval(cycCheck,3*3600e3);
-$('cycChip').onclick=()=>modal(`<h2>🌀 Cyclone watch</h2>${cycHtml()}<p class="note">The pass colours use the normal forecast, which can underestimate wind and swell when a cyclone is near.</p><div class="menu"><button class="btn alt" data-a="close">Close</button></div>`);
+const cycOpen=()=>modal(`<h2>🌀 Cyclone watch</h2>${cycHtml()}<p class="note">The pass colours use the normal forecast, which can underestimate wind and swell when a cyclone is near.</p><div class="menu"><button class="btn alt" data-a="close">Close</button></div>`);
+['cycChip','homeCyc','navCyc'].forEach(id=>$(id).onclick=cycOpen);
 setTimeout(cycShow,0);
 
 // ---- Exit alert on passes: is the weather OK to go out to sea through this pass? ----
