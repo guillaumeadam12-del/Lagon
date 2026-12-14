@@ -448,7 +448,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v201 · 14 Dec 17:30';
+const KEY='lagon.grandbaie.v14',APPV='v202 · 14 Dec 18:05';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -960,15 +960,13 @@ function drawMap(){
     const iss=routeIssues(v).filter(x=>x.sev==='no');
     [[v.points[0],'A'],[v.points[v.points.length-1],'B']].forEach(([q,k])=>L.marker(q,{interactive:false,icon:L.divIcon({className:'',html:`<div class="tripmk">${k}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(layer));
     iss.forEach(x=>{const a=v.points[x.i],b=v.points[x.i+1]||a,ll=[(a[0]+b[0])/2,(a[1]+b[1])/2];tapPop(L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="warnmk">!</div>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(layer),()=>popAt(ll,'Blocked here',[x.why||x.txt],'#a61b1b'))});
-    $('tideChip').textContent='Tide '+tidePct()+'%';return}}
+    drawCoastLines(layer);$('tideChip').textContent='Tide '+tidePct()+'%';return}}
   if(navPaid()||DEV||(editing&&editing.kind==='zone'))D.zones.forEach(z=>{
     if(z.points.length<3)return;
     const zs=zoneStyle(z);if(editing&&editing.kind==='zone'&&editing.id===z.id){zs.weight=4;zs.color='#e07a5f'}
     tap(L.polygon(z.points,zs).addTo(layer).bindTooltip(esc(z.name)+' · '+esc(zoneLabel(z)),{className:'lbl',sticky:true}),()=>openZone(z.id));
   });
-  (D.coast||[]).forEach(c=>{if(c.points.length<2)return;const ed=editing&&editing.kind==='coast'&&editing.id===c.id; // drawn coastline: a wall boats are never guided across
-    L.polyline(c.points,{color:'#fff',weight:ed?7:5,opacity:.8,interactive:false}).addTo(layer);
-    tap(L.polyline(c.points,{color:ed?'#e07a5f':'#a0522d',weight:ed?4:3,opacity:.95}).addTo(layer).bindTooltip('🏝 '+esc(c.name||'Coastline'),{className:'lbl',sticky:true}),()=>openCoast(c.id))});
+  drawCoastLines(layer);
   PA().forEach(p=>{
     if(p.points.length<2)return;
     const s=passStatus(p);
@@ -1797,18 +1795,23 @@ function flood(src,R){R=R||2600;const C=20,N=Math.ceil(2*R/C),lat0=src[0],kx=111
   const ox=src[1]*kx-R,oy=src[0]*ky-R,gx=q=>(q[1]*kx-ox)/C,gy=q=>(q[0]*ky-oy)/C,blk=new Uint8Array(N*N);
   // drawn coastline near this area: a wall, and it replaces the rough island outline within about 600 m of it
   const CL=(D.coast||[]).filter(c=>c.points.length>=2&&!c.points.every(q=>gx(q)<-40)&&!c.points.every(q=>gy(q)<-40)&&!c.points.every(q=>gx(q)>N+40)&&!c.points.every(q=>gy(q)>N+40)).map(c=>c.points);
-  let near=null;const cblk=[];
-  if(CL.length){const NR=30,dd=new Uint8Array(N*N).fill(255),Q=[];
-    CL.forEach(P=>{for(let k=1;k<P.length;k++){const a=[gx(P[k-1]),gy(P[k-1])],b=[gx(P[k]),gy(P[k])],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])*2)+1;
-      for(let t=0;t<=n;t++){const x=Math.floor(a[0]+(b[0]-a[0])*t/n),y=Math.floor(a[1]+(b[1]-a[1])*t/n);if(x<0||y<0||x>=N||y>=N)continue;const i=y*N+x;if(dd[i]){dd[i]=0;Q.push(i);cblk.push(i)}}}});
-    for(let h=0;h<Q.length;h++){const i=Q[h],d=dd[i];if(d>=NR)continue;const r=(i/N)|0,x=i-r*N;[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const X=x+dx,Y=r+dy;if(X<0||Y<0||X>=N||Y>=N)return;const j=Y*N+X;if(dd[j]>d+1){dd[j]=d+1;Q.push(j)}})}
-    near=dd}
+  let near=null,landNear=null;const cblk=[];
+  if(CL.length){const NR=30,dd=new Uint8Array(N*N).fill(255),sg=new Int32Array(N*N).fill(-1),Q=[],SG=[];
+    CL.forEach((P,l)=>{ // which side of this line is land: look 1.5 km to each side against the rough island outline (its error is a few hundred metres)
+      let vote=0;const segs=[];for(let k=1;k<P.length;k++){const a=[gx(P[k-1]),gy(P[k-1])],b=[gx(P[k]),gy(P[k])],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1e-9,nx=-(b[1]-a[1])/L,ny=(b[0]-a[0])/L,m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+        const toLL=(x,y)=>[(oy+y*C)/ky,(ox+x*C)/kx],lf=toLL(m[0]+nx*75,m[1]+ny*75),rt=toLL(m[0]-nx*75,m[1]-ny*75);vote+=(onLand(lf[0],lf[1])?1:0)-(onLand(rt[0],rt[1])?1:0);segs.push([a,b])}
+      const side=Math.sign(vote);
+      segs.forEach(([a,b])=>{const id=SG.push({a,b,side})-1,n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])*2)+1;
+        for(let t=0;t<=n;t++){const x=Math.floor(a[0]+(b[0]-a[0])*t/n),y=Math.floor(a[1]+(b[1]-a[1])*t/n);if(x<0||y<0||x>=N||y>=N)continue;const i=y*N+x;if(dd[i]){dd[i]=0;sg[i]=id;Q.push(i);cblk.push(i)}}})});
+    for(let h=0;h<Q.length;h++){const i=Q[h],d=dd[i];if(d>=NR)continue;const r=(i/N)|0,x=i-r*N;[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const X=x+dx,Y=r+dy;if(X<0||Y<0||X>=N||Y>=N)return;const j=Y*N+X;if(dd[j]>d+1){dd[j]=d+1;sg[j]=sg[i];Q.push(j)}})}
+    near=dd;landNear=i=>{const S=SG[sg[i]];if(!S||!S.side)return false;const r=(i/N)|0,x=i-r*N,c=[x+.5,r+.5],cr=(S.b[0]-S.a[0])*(c[1]-S.a[1])-(S.b[1]-S.a[1])*(c[0]-S.a[0]);return Math.sign(cr)===S.side}}
   const walls=[];D.zones.concat([{land:1,points:MU}]).forEach(z=>{if(!z.land&&!zoneBlocks(z))return;if(!(z.land&&CL.length))walls.push(z.points);const P=z.points.map(q=>[gx(q),gy(q)]); /* the island's coastline is a wall too */let y0=Infinity,y1=-Infinity,x0=Infinity,x1=-Infinity;
     P.forEach(([x,y])=>{y0=Math.min(y0,y);y1=Math.max(y1,y);x0=Math.min(x0,x);x1=Math.max(x1,x)});if(x1<0||y1<0||x0>N||y0>N)return;
     for(let r=Math.max(0,Math.floor(y0));r<=Math.min(N-1,Math.ceil(y1));r++){const yc=r+.5,xs=[];
       for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=[P[i],P[j]];if((a[1]>yc)!==(b[1]>yc))xs.push(a[0]+(yc-a[1])*(b[0]-a[0])/(b[1]-a[1]))}
       xs.sort((u,v)=>u-v);for(let k=0;k+1<xs.length;k+=2)for(let x=Math.max(0,Math.ceil(xs[k]-.5-2));x<=Math.min(N-1,Math.floor(xs[k+1]-.5+2));x++)if(!(z.land&&near&&near[r*N+x]<255))blk[r*N+x]=1}});
   cblk.forEach(i=>{const r=(i/N)|0,x=i-r*N;for(let X=Math.max(0,x-2);X<=Math.min(N-1,x+2);X++)blk[r*N+X]=1});
+  if(landNear)for(let i=0;i<N*N;i++)if(near[i]<255&&!blk[i]&&landNear(i))blk[i]=1; // the land behind your coastline is land, even where the rough outline is wrong
   {const b2=blk.slice();for(let r=0;r<N;r++)for(let x=0;x<N;x++)if(b2[r*N+x]){if(r>0)blk[(r-1)*N+x]=1;if(r<N-1)blk[(r+1)*N+x]=1;if(r>1)blk[(r-2)*N+x]=1;if(r<N-2)blk[(r+2)*N+x]=1}} // 2 cells (40 m) of margin all round
   const dist=new Float64Array(N*N).fill(Infinity),prev=new Int32Array(N*N).fill(-1),s0=Math.round(gy(src)-.5)*N+Math.round(gx(src)-.5);
   // binary heap
@@ -1823,12 +1826,13 @@ function flood(src,R){R=R||2600;const C=20,N=Math.ceil(2*R/C),lat0=src[0],kx=111
   const exactFree=(a,b)=>{const la=Math.min(a[0],b[0]),lb=Math.max(a[0],b[0]),ga=Math.min(a[1],b[1]),gb=Math.max(a[1],b[1]);
     return !walls.some((W,i)=>{const B=wb[i];return !(lb<B[0]||la>B[1]||gb<B[2]||ga>B[3])&&firstHit([a,b],W)>=0})&&!CL.some(P=>P.some((q,k)=>k&&segX(a,b,P[k-1],q)))}; // only the zones near this piece
   const losFree=(a,b)=>{const ax=a%N,ay=(a/N)|0,bx=b%N,by=(b/N)|0,n=Math.max(Math.abs(bx-ax),Math.abs(by-ay))*2;for(let k=0;k<=n;k++){const t=n?k/n:0,x=Math.round(ax+(bx-ax)*t),y=Math.round(ay+(by-ay)*t);if(blk[y*N+x])return false}return true};
-  const F={free:(a,b)=>exactFree(a,b),cost:q=>{const i=cellOf(q);return i<0?Infinity:dist[i]},
+  const F={inside:!!blk[s0],free:(a,b)=>exactFree(a,b),cost:q=>{const i=cellOf(q);return i<0?Infinity:dist[i]},
     path:q=>{let i=cellOf(q);if(i<0||!isFinite(dist[i]))return null;const ck=i+':'+q[0].toFixed(6)+q[1].toFixed(6);if(pc.has(ck))return pc.get(ck);const res=(()=>{const cells=[];while(i>=0&&cells.length<N*N){cells.push(i);i=prev[i]}cells.reverse();
       const out=[cells[0]];let k=0;while(k<cells.length-1){let m=k+1;while(m+1<cells.length&&losFree(cells[k],cells[m+1])&&(blk[cells[k]]||exactFree(ll(cells[k]),ll(cells[m+1]))))m++;out.push(cells[m]);k=m} // keep only the turning points
       const pts=out.map(ll);pts[0]=src.slice();pts[pts.length-1]=q.slice();return{pts,inZone:cells.some(c=>blk[c])}})();pc.set(ck,res);return res}},pc=new Map();
   _FL.set(key,F);if(_FL.size>6)_FL.delete(_FL.keys().next().value);return F}
 // Tangent join: the last part of the way bends to meet the route a little further along, in its direction (like a slip road)
+function coastX(a,b){return(D.coast||[]).some(c=>c.points.some((q,k)=>k&&segX(a,b,c.points[k-1],q)))}
 function bez(A,C,B,n){n=n||10;const o=[];for(let k=1;k<=n;k++){const t=k/n,u=1-t;o.push([u*u*A[0]+2*u*t*C[0]+t*t*B[0],u*u*A[1]+2*u*t*C[1]+t*t*B[1]])}return o}
 function alongP(P,j,q,d,fwd){let cur=q,i=fwd?j+1:j;while(fwd?i<P.length:i>=0){const sd=map.distance(cur,P[i]);if(sd>=d){const t=d/sd,pt=[cur[0]+(P[i][0]-cur[0])*t,cur[1]+(P[i][1]-cur[1])*t];
     return{pt,rest:[pt].concat(fwd?P.slice(i):P.slice(0,i+1).reverse())}}d-=sd;cur=P[i];i+=fwd?1:-1}
@@ -1856,7 +1860,7 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
     add(s0.i,s1.o,{...leg,pts:P});add(s1.i,s0.o,{...leg,pts:P.slice().reverse()});lines.push({P,leg,s0,s1,key:'p:'+p.id});
   });
   // Straight gaps are only allowed up to GAP (200 m): start/destination to a route, and route end to route end. No reef or no-go crossing.
-  const link=(from,to,ab)=>{const d=map.distance(from,to);if(d>GAP)return null;const st=ab?strict:false;
+  const link=(from,to,ab)=>{const d=map.distance(from,to);if(d>GAP||coastX(from,to))return null;const st=ab?strict:false;
     const lr=d<1?{req:0,warn:[]}:lineReq([from,to],st,true);if(lr.req===Infinity)return null;return{d,lr}};
   // If one of your passes ends near the start/destination, the trip must arrive/leave through it (or be very close)
   const passEnds=PA().flatMap(p=>p.points.length>1?[p.points[0],p.points[p.points.length-1]]:[]);
@@ -1876,10 +1880,11 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
   // the whole trip shortest, so you join the route heading towards your destination instead of at a right angle.
   // the way to each join point goes around rock and no-go zones (curved if needed); up to 4 join points per route, spread along it
   const FA=flood(nodes[0]),FB=flood(nodes[1]);
-  const reach=(q,c,toQ,okp)=>{const F=toQ?FB:FA,ok=[];c.forEach(x=>{x.w=F.cost(x.pt)});c=c.filter(x=>isFinite(x.w)&&x.w<FAR*1.6).sort((u,w)=>u.w-w.w);
+  const reach=(q,c,toQ,okp)=>{const F=toQ?FB:FA,ok=[];c.forEach(x=>{x.w=F.cost(x.pt)});const m0=Math.min(Infinity,...c.map(x=>x.w)),lim=FAR*1.6+(F.inside&&isFinite(m0)?m0:0); // starting on land or in a zone: getting out costs a lot, so count from the nearest way out
+    c=c.filter(x=>isFinite(x.w)&&x.w<lim).sort((u,w)=>u.w-w.w);
     for(const x of c){if(ok.length>=4)break;if(ok.some(t=>map.distance(t.pt,x.pt)<250))continue;if(okp&&!okp(x.pt))continue;
       const P=F.path(x.pt);if(!P)continue;const pts=toQ?P.pts.slice().reverse():P.pts,len=routeLen(pts),lr=lineReq(pts,false,true);if(lr.req===Infinity&&!P.inZone)continue;
-      ok.push({...x,d:len,pts,inZone:P.inZone,lr:{req:lr.req===Infinity?0:lr.req,warn:(P.inZone?['Starts or ends inside a rock zone: go slowly until out of it']:[]).concat(lr.warn)}})}
+      ok.push({...x,d:len,pts,inZone:P.inZone,lr:{req:lr.req===Infinity?0:lr.req,warn:(P.inZone?[F.inside&&!D.zones.some(z=>zoneBlocks(z)&&inPoly(q,z.points))?'Starts or ends on land: the first part is only the way to the water':'Starts or ends inside a rock zone: go slowly until out of it']:[]).concat(lr.warn)}})}
     return ok};
   // open water in a straight line: counted at 12 kn with a small penalty because it is not surveyed
   const farHop=(x,name,from,to,w)=>({kind:'hop',name,kn:12,len:x.d,w:x.d/1852/12*60*1.25+(x.d>GAP?1:0),req:x.lr.req,max:100,pts:x.pts||[from,to],warn:(x.d>300?[`${w}: ${(x.d/1852).toFixed(2)} NM ${x.pts&&x.pts.length>2?'around the rocks':'straight'}, not surveyed: watch the water`]:[]).concat(x.lr.warn)});
@@ -2057,6 +2062,10 @@ $('banner').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if
 $('goBtn').onclick=()=>openTrip();
 ACTIONS.delPass=id=>{D.passages=D.passages.filter(x=>x.id!==id);save();drawMap();render();closeModal()};
 
+function drawCoastLines(layer){(D.coast||[]).forEach(c=>{if(c.points.length<2)return;const ed=editing&&editing.kind==='coast'&&editing.id===c.id; // drawn coastline: a wall boats are never guided across
+    L.polyline(c.points,{color:'#fff',weight:ed?7:5,opacity:.8,interactive:false}).addTo(layer);
+    tap(L.polyline(c.points,{color:ed?'#e07a5f':'#a0522d',weight:ed?4:3,opacity:.95}).addTo(layer).bindTooltip('🏝 '+esc(c.name||'Coastline'),{className:'lbl',sticky:true}),()=>openCoast(c.id))});
+}
 function openCoast(id){
   const c=D.coast.find(x=>x.id===id);if(!c)return;map.fitBounds(c.points,{padding:[40,40],maxZoom:17});const km=(routeLen(c.points)/1000).toFixed(2);
   modal(`<h2>🏝 ${esc(c.name||'Coastline')}</h2><p class="note">${c.points.length} points · ${km} km. Trips and re-routes never cross this line, and it replaces the rough outline of the island within about 600 m of it. Draw it at the water's edge, in one piece where you can.</p>
