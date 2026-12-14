@@ -448,7 +448,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v204 · 14 Dec 19:30';
+const KEY='lagon.grandbaie.v14',APPV='v205 · 14 Dec 19:50';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2075,7 +2075,9 @@ ACTIONS.tripShow=(i,all,keep)=>{if(!navPaid()&&!tripFree(TRIP)){TRIP.sel=+i;TRIP
   const n=TRIP.results.length;
   sticky(`<div>${!navPaid()&&tripFree(TRIP)?'<b style="background:#2b9a5f;color:#fff;padding:1px 6px;border-radius:6px">🎁 Free route</b> ':''}${esc(TRIP.a.label)} → ${esc(TRIP.b.label)}: <b>${fmtMin(r.cost)}</b> · ${(r.len/1852).toFixed(2)} NM${r.when==='later'?` <b style="color:#fff;background:#a61b1b;padding:1px 6px;border-radius:6px">⚠ needs ${r.req}% tide</b>`:''}${r.when==='later'?'':sunWarn(nowMs()+r.cost*6e4)}${tripExitWarn(r)}</div>${n>1?`<div class="waybar">${TRIP.results.map((x,k)=>`<button data-t="pick" data-i="${k}" class="${k===TRIP.sel?'on':''}${x.when==='later'?' late':''}">${k===TRIP.sel?'✓ ':''}${fmtMin(x.cost)}${x.when==='later'?' ⚠'+x.req+'%':''}</button>`).join('')}</div>`:''}<div class="bb"><button data-t="nav" style="background:#7b2cbf;color:#fff">Navigate</button><button data-t="sim">Simulate</button><button data-t="open">Other ways</button><button data-t="clear">Clear</button></div>`)};
 function tripNav(r,simIt){startNav(TRIP.a.label+' → '+TRIP.b.label,r.legs.flatMap((l,i)=>i?l.pts.slice(1):l.pts),r.legs.flatMap(l=>{const n=l.pts.length-1;return Array.from({length:n},(_,k)=>l.kind==='pass'?'slow':'plane')}),false,null,simIt);
-  if(NAV)NAV.dest=TRIP.b;if(simIt&&NAV){NAV.simKn=Math.round(r.len/1852/(r.cost/60))||10;simStart()}}
+  if(NAV){NAV.dest=TRIP.b;const f=r.legs.findIndex(l=>l.kind!=='hop');if(f>0&&TRIP.a.id==='me'){const L=r.legs.slice(f);
+    NAV.appr={R:L.flatMap((l,i)=>i?l.pts.slice(1):l.pts),ok:L.flatMap(l=>Array(l.pts.length-1).fill(l.kind!=='hop')),sp:L.flatMap(l=>Array(l.pts.length-1).fill(l.kind==='pass'?'slow':'plane')),kn:L[0].kn||10,t:Date.now(),p:[TRIP.a.lat,TRIP.a.lng]}}}
+  if(simIt&&NAV){NAV.simKn=Math.round(r.len/1852/(r.cost/60))||10;simStart()}}
 // Re-route: from where the boat is now (GPS, virtual GPS or simulated boat) to the same destination, joining the nearest safe route
 function reroute(){const N=NAV;if(!N)return;const P=N.simJump||(N.sim&&N.simP?N.simP.p:(VGPS||me));if(!P){startGPS();return flash('Waiting for GPS…')}
   const last=N.pts[N.pts.length-1],b=N.dest||{lat:last[0],lng:last[1],label:N.name.split(' → ').pop().replace(' (from here)','')},sim=!!N.sim;
@@ -2378,6 +2380,7 @@ function meetShow(N,m){const B=$('navBanner');
   return m.narrow?`⛴ ${who}: you go first through the narrow part, the other boat waits. Keep right, pass port to port`:`⛴ ${who} oncoming in ${d} m${m.mins>=1?' (~'+Math.round(m.mins)+' min)':''}. Keep to your starboard side, pass port to port`}
 function navUpdate(pos){
   const N=NAV,P=[pos.coords.latitude,pos.coords.longitude],pts=N.pts,lat0=P[0],XY=toXY(P,lat0);
+  if(N.appr&&!N.appr.done&&!N.sim&&apprTick(P))return navUpdate(pos); // still joining the route: the way to it follows the boat
   // course & speed over ground
   if(pos.coords.heading!=null&&!isNaN(pos.coords.heading)&&(pos.coords.speed||0)>0.7)N.cog=pos.coords.heading;
   if(pos.coords.speed!=null&&!isNaN(pos.coords.speed))N.sog=pos.coords.speed*1.94384;
@@ -2632,15 +2635,31 @@ ACTIONS.navVar=id=>{const{r,v}=findVariant(id),P=VGPS||me;
 ACTIONS.navVarHereSim=id=>ACTIONS.navVarHere(id,true);
 ACTIONS.navVarStart=id=>{closeModal();const{r,v}=findVariant(id);startNav(r.name+(r.variants.length>1&&v.label?' ('+v.label+')':''),v.points,v.speeds||[],true,vW(v))};
 // From where the boat is: a straight safe line to the point of this route that makes the rest of the trip shortest, then the route to its end
-ACTIONS.navVarHere=(id,sim)=>{closeModal();const{r,v}=findVariant(id),P=VGPS||me;if(!P)return flash('Waiting for GPS…');const Q=v.points,kn=+v.speedKn||10,F=flood(P,3000);
+// Joining a route from where the boat is: the way to it is worked out again as the boat moves, until it is on the route.
+// A = {R: the line to join (a route, or the rest of a trip), ok: per piece, can it be joined there, sp: speeds, kn}
+function joinTo(A,P){const Q=A.R,kn=A.kn||10,F=flood(P,3000);
   const rest=[0];for(let i=Q.length-2;i>=0;i--)rest.unshift(rest[0]+map.distance(Q[i],Q[i+1])); // distance from each point to the end
-  let best=null;for(let j=0;j<Q.length-1;j++){const n=Math.max(1,Math.ceil(map.distance(Q[j],Q[j+1])/60));for(let k=0;k<n;k++){const t=k/n,q=[Q[j][0]+(Q[j+1][0]-Q[j][0])*t,Q[j][1]+(Q[j+1][1]-Q[j][1])*t],d=map.distance(P,q),
-      left=rest[j+1]+map.distance(q,Q[j+1]),w=F.cost(q);if(!isFinite(w))continue;const ang=angDiff(brg(P,q),brg(Q[j],Q[j+1])),cost=w/1852/12*60*1.25+left/1852/kn*60+(ang>60?(ang-60)/120*3:0);if(best&&cost>=best.cost)continue;best={j,q,d:w,cost}}}
-  if(!best)return flash('No safe way from here to this route. Start from the beginning or use A → B.');
-  let way=F.path(best.q).pts,tail=Q.slice(best.j+1),j0=best.j;{const A=way[way.length-2],ah=alongP(Q,best.j,best.q,Math.min(90,Math.max(30,best.d*.4)),true);
-    if(A&&ah.rest.length>1){const cv=bez(A,best.q,ah.pt),seg=[A].concat(cv);if(seg.slice(1).every((q,i)=>F.free(seg[i],q))){way=way.slice(0,-1).concat(cv);tail=ah.rest.slice(1);j0=Q.length-1-tail.length}}} // bend in to meet the route in its direction
-  const pts=way.concat(tail),sp=Array(way.length-1).fill('plane').concat((v.speeds||[]).slice(j0));
-  startNav(r.name+' (from here)',pts,sp,!sim,null,!!sim);if(sim&&NAV){NAV.simKn=kn;simStart()}flash(`📍 ${Math.round(best.d)} m ${way.length>2?'around the rocks':'straight'} to join ${r.name}, then follow it`)};
+  let best=null;for(let j=0;j<Q.length-1;j++){if(A.ok&&!A.ok[j])continue;const n=Math.max(1,Math.ceil(map.distance(Q[j],Q[j+1])/60));for(let k=0;k<n;k++){const t=k/n,q=[Q[j][0]+(Q[j+1][0]-Q[j][0])*t,Q[j][1]+(Q[j+1][1]-Q[j][1])*t],
+      left=rest[j+1]+map.distance(q,Q[j+1]),w=F.cost(q);if(!isFinite(w))continue;const ang=angDiff(brg(P,q),brg(Q[j],Q[j+1])),cost=w/1852/12*60*2.5+left/1852/kn*60+(ang>60?(ang-60)/120*6:0);if(best&&cost>=best.cost)continue;best={j,q,d:w,cost}}}
+  if(!best)return null;
+  let way=F.path(best.q).pts,tail=Q.slice(best.j+1),j0=best.j;{const A2=way[way.length-2],ah=alongP(Q,best.j,best.q,Math.min(90,Math.max(30,best.d*.4)),true);
+    if(A2&&ah.rest.length>1){const cv=bez(A2,best.q,ah.pt),seg=[A2].concat(cv);if(seg.slice(1).every((q,i)=>F.free(seg[i],q))){way=way.slice(0,-1).concat(cv);tail=ah.rest.slice(1);j0=Q.length-1-tail.length}}} // bend in to meet the route in its direction
+  return{pts:way.concat(tail),sp:Array(way.length-1).fill('plane').concat((A.sp||[]).slice(j0)),join:way[way.length-1],way,d:best.d}}
+// Swap the line being navigated, keeping the rest of the navigation as it is
+function navSwap(pts,sp){const N=NAV;if(!N)return;N.pts=pts;N.speeds=sp;const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+map.distance(pts[i-1],pts[i]));N.cum=cum;
+  N.man=maneuvers(pts,cum,sp);N.idx=0;N.target=null;N.warned={};N.W=null;try{N.W=navWidths(pts)}catch(e){}try{N.arrows=navArrows(N)}catch(e){N.arrows=[]}
+  try{const WW=N.W;N.corr=channel({points:pts,wl:WW?WW.l:pts.map(()=>10),wr:WW?WW.r:pts.map(()=>10)})}catch(e){N.corr=null}drawMap();try{draw3d()}catch(e){}}
+function segDistM(P,Q,ok){let m=Infinity;const c=Math.cos(P[0]*Math.PI/180),X=q=>[(q[1]-P[1])*111320*c,(q[0]-P[0])*110540];
+  for(let i=0;i<Q.length-1;i++){if(ok&&!ok[i])continue;const a=X(Q[i]),b=X(Q[i+1]),dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy,t=L2?Math.max(0,Math.min(1,-(a[0]*dx+a[1]*dy)/L2)):0;m=Math.min(m,Math.hypot(a[0]+dx*t,a[1]+dy*t))}return m}
+// Called on each position while joining: once on the route it stops; until then, every few seconds after moving, the way to the route is redrawn from here
+function apprTick(P){const N=NAV,A=N&&N.appr;if(!A||A.done||N.sim)return false;
+  if(segDistM(P,A.R,A.ok)<30){A.done=true;return false}
+  const now=Date.now();if(now-(A.t||0)<6000||(A.p&&map.distance(A.p,P)<25))return false;A.t=now;A.p=P;
+  let r=null;try{r=joinTo(A,P)}catch(e){}if(!r)return false;navSwap(r.pts,r.sp);return true}
+ACTIONS.navVarHere=(id,sim)=>{closeModal();const{r,v}=findVariant(id),P=VGPS||me;if(!P)return flash('Waiting for GPS…');
+  const A={R:v.points,ok:null,sp:v.speeds||[],kn:+v.speedKn||10},res=joinTo(A,P);
+  if(!res)return flash('No safe way from here to this route. Start from the beginning or use A → B.');
+  startNav(r.name+' (from here)',res.pts,res.sp,!sim,null,!!sim);if(NAV){A.t=Date.now();A.p=P;NAV.appr=A}if(sim&&NAV){NAV.simKn=A.kn;simStart()}flash(`📍 ${Math.round(res.d)} m ${res.way.length>2?'around the rocks':'straight'} to join ${r.name}, then follow it. The way to the route follows you until you are on it.`)};
 
 // ---- Routes on/off ----
 function routesChipUpdate(){const c=$('routesChip');c.classList.toggle('off',!D.settings.routesOn);c.setAttribute('aria-pressed',D.settings.routesOn)}
