@@ -448,7 +448,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v209 · 14 Dec 21:40';
+const KEY='lagon.grandbaie.v14',APPV='v211 · 14 Dec 22:55';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1385,7 +1385,7 @@ function stopRecording(){
 // The shape being drawn has its own layer, so each tap redraws only it, not the whole map.
 let DRL=null;
 function drawDrawing(){if(!DRL)DRL=L.layerGroup().addTo(map);DRL.clearLayers();
-  if(drawing&&drawing.points.length){(drawing.kind==='zone'&&drawing.points.length>2?L.polygon:L.polyline)(drawing.points,{color:drawing.kind==='coast'?'#a0522d':'#e07a5f',weight:4,dashArray:'4 6',fillOpacity:.2,interactive:false}).addTo(DRL);drawing.points.forEach(pt=>L.circleMarker(pt,{radius:5,color:'#fff',weight:2,fillColor:'#e07a5f',fillOpacity:1,interactive:false}).addTo(DRL))}}
+  if(drawing&&drawing.points.length){(drawing.kind==='zone'&&drawing.points.length>2?L.polygon:L.polyline)(drawing.points,{color:drawing.kind==='coast'?'#a0522d':drawing.kind==='reef'?'#ff5a5f':'#e07a5f',weight:4,dashArray:'4 6',fillOpacity:.2,interactive:false}).addTo(DRL);drawing.points.forEach(pt=>L.circleMarker(pt,{radius:5,color:'#fff',weight:2,fillColor:'#e07a5f',fillOpacity:1,interactive:false}).addTo(DRL))}}
 function mapClick(e){
   if(wBrush)return;
   if(vgArm){const p=[e.latlng.lat,e.latlng.lng];if(NAV&&NAV.sim){vgArm=false;$('vgpsBtn').classList.remove('arm');VGPS=p;$('vgpsBtn').classList.add('on');NAV.simJump=p;reroute();return}vgSet(p);flash('🛰 Virtual GPS here. Tap 🛰 again to move it or turn it off');return}
@@ -1419,6 +1419,7 @@ $('addBtn').onclick=()=>{
   <button class="btn" data-a="draw">Draw a passage — tap points on the map</button>
   <button class="btn" data-a="drawZone">Draw a zone — reef, shallow, slow, open water</button>
   <button class="btn" data-a="drawCoast">Draw the coastline — tap along the shore</button>
+  <button class="btn" data-a="drawReef">Draw the reef edge — outside of the lagoon</button>
   <button class="btn alt" data-a="close">Cancel</button></div>`);
 };
 function finishDrawing(){
@@ -1426,7 +1427,7 @@ function finishDrawing(){
   if(kind==='zone'){if(pts.length<3){drawMap();flash('Tap at least 3 points for a zone');return}
     const z={id:uid(),name:'New zone',type:'nogo',minDepth:'',notes:'',points:pts};D.zones.push(z);save();drawMap();openZone(z.id);return}
   if(pts.length<2){drawMap();flash('Tap at least 2 points');return}
-  if(kind==='coast'){const c={id:uid(),name:'Coastline',points:pts};D.coast.push(c);save();drawMap();openCoast(c.id);return}
+  if(kind==='coast'||kind==='reef'){const c={id:uid(),name:kind==='reef'?'Reef edge':'Coastline',points:pts};if(kind==='reef')c.kind='reef';D.coast.push(c);save();drawMap();openCoast(c.id);return}
   if(kind==='variant'){let r=D.routes.find(x=>x.id===rid);
     if(!r){r={id:uid(),name:'New route',notes:'',variants:[]};D.routes.push(r)}
     const v={id:uid(),label:r.variants.length?'Option '+(r.variants.length+1):'Any tide',minTide:'',maxTide:'',notes:'',points:pts,speeds:pts.slice(1).map(()=>'plane')};
@@ -1630,6 +1631,7 @@ const ACTIONS={
   draw(){closeModal();drawing={kind:'passage',points:[]};$('addBtn').textContent='✓';sticky('Tap points along the passage, then press ✓')},
   drawRoute(rid){closeModal();drawing={kind:'variant',rid:rid||null,points:[]};$('addBtn').textContent='✓';sticky('Tap points along the route, then press ✓ (routes work both ways)')},
   editVar(id){if($('vL'))ACTIONS.saveVar(id,true);startEdit('variant',id)},
+  drawReef(){closeModal();drawing={kind:'reef',points:[]};$('addBtn').textContent='✓';if(map.getZoom()<15)map.setZoom(15);sticky('🪸 Tap along the outer edge of the reef, then press ✓. From the open sea, boats will only cross it through a pass or along a route.')},
   drawCoast(){closeModal();drawing={kind:'coast',points:[]};$('addBtn').textContent='✓';if(map.getZoom()<15)map.setZoom(16);sticky('🏝 Tap along the shore, at the water\'s edge, then press ✓. Boats will never be guided across this line.')},
   drawZone(){closeModal();drawing={kind:'zone',points:[]};$('addBtn').textContent='✓';sticky('Tap around the edge of the zone, then press ✓')}
 };
@@ -1803,7 +1805,7 @@ function flood(src,R){R=R||2600;const C=20,N=Math.ceil(2*R/C),lat0=src[0],kx=111
   const key=src.map(x=>x.toFixed(5)).join()+'|'+R+'|'+zonesKey()+'|'+tidePct()+'|'+RA().map(r=>r.variants.map(v=>ptsKey(v.points)).join(';')).join(','),c=_FL.get(key);if(c)return c;
   const ox=src[1]*kx-R,oy=src[0]*ky-R,gx=q=>(q[1]*kx-ox)/C,gy=q=>(q[0]*ky-oy)/C,blk=new Uint8Array(N*N),lm=new Uint8Array(N*N); // lm: land
   // drawn coastline near this area: a wall, and it replaces the rough island outline within about 600 m of it
-  const CL=(D.coast||[]).filter(c=>c.points.length>=2&&!c.points.every(q=>gx(q)<-40)&&!c.points.every(q=>gy(q)<-40)&&!c.points.every(q=>gx(q)>N+40)&&!c.points.every(q=>gy(q)>N+40)).map(c=>c.points);
+  const CL=(D.coast||[]).filter(c=>c.kind!=='reef'&&c.points.length>=2&&!c.points.every(q=>gx(q)<-40)&&!c.points.every(q=>gy(q)<-40)&&!c.points.every(q=>gx(q)>N+40)&&!c.points.every(q=>gy(q)>N+40)).map(c=>c.points);
   let near=null,landNear=null;const cblk=[];
   if(CL.length){const NR=75,dd=new Uint8Array(N*N).fill(255),sg=new Int32Array(N*N).fill(-1),Q=[],SG=[];
     CL.forEach((P,l)=>{ // which side of this line is land: look 1.5 km to each side against the rough island outline (its error is a few hundred metres)
@@ -1822,8 +1824,11 @@ function flood(src,R){R=R||2600;const C=20,N=Math.ceil(2*R/C),lat0=src[0],kx=111
       for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=[P[i],P[j]];if((a[1]>yc)!==(b[1]>yc))xs.push(a[0]+(yc-a[1])*(b[0]-a[0])/(b[1]-a[1]))}
       xs.sort((u,v)=>u-v);for(let k=0;k+1<xs.length;k+=2)for(let x=Math.max(0,Math.ceil(xs[k]-.5-2));x<=Math.min(N-1,Math.floor(xs[k+1]-.5+2));x++)if(!(z.land&&near&&near[r*N+x]<=30&&!landNear(r*N+x))){const v=x>=xs[k]-.5&&x<=xs[k+1]-.5?3:1;if(blk[r*N+x]<v)blk[r*N+x]=v;if(z.land&&v===3)lm[r*N+x]=1}}}); // 3 = inside the zone, 2 = touching it, 1 = its 40 m margin
   cblk.forEach(i=>{const r=(i/N)|0,x=i-r*N;for(let X=Math.max(0,x-2);X<=Math.min(N-1,x+2);X++)if(!blk[r*N+X])blk[r*N+X]=1;blk[i]=3;lm[i]=1});
-  // the sides of your passes are walls too: a pass is entered and left by its ends only
-  const PW=[];PA().forEach(p=>{if(p.points.length<2)return;let ch;try{ch=channel(p)}catch(e){return}[ch.Lf,ch.Rt].forEach(P=>{if(!P||P.length<2)return;if(P.every(q=>gx(q)<-5)||P.every(q=>gy(q)<-5)||P.every(q=>gx(q)>N+5)||P.every(q=>gy(q)>N+5))return;PW.push(P);
+  // the sides of your passes are walls too: a pass is entered and left by its ends only. So is a reef edge you drew: crossed only through a pass or along a route
+  const PW=[];(D.coast||[]).forEach(c=>{if(c.kind!=='reef'||c.points.length<2)return;const P=c.points;if(P.every(q=>gx(q)<-5)||P.every(q=>gy(q)<-5)||P.every(q=>gx(q)>N+5)||P.every(q=>gy(q)>N+5))return;PW.push(P);
+    for(let k=1;k<P.length;k++){const a=[gx(P[k-1]),gy(P[k-1])],b=[gx(P[k]),gy(P[k])],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])*2)+1;
+      for(let t=0;t<=n;t++){const x=Math.floor(a[0]+(b[0]-a[0])*t/n),y=Math.floor(a[1]+(b[1]-a[1])*t/n);if(x<0||y<0||x>=N||y>=N)continue;blk[y*N+x]=3}}});PA().forEach(p=>{if(p.points.length<2)return;let ch;try{ch=channel(p)}catch(e){return}const m15=(A,f)=>{const P2=f?A:A.slice().reverse();return alongP(P2,0,P2[0],15,true).pt},mouths=ch.Lf&&ch.Rt&&ch.Lf.length>1?[[m15(ch.Lf,1),m15(ch.Rt,1)],[m15(ch.Lf,0),m15(ch.Rt,0)]]:[]; // its two mouths, 15 m inside: the way through a pass is the pass itself
+    [ch.Lf,ch.Rt].concat(mouths).forEach(P=>{if(!P||P.length<2)return;if(P.every(q=>gx(q)<-5)||P.every(q=>gy(q)<-5)||P.every(q=>gx(q)>N+5)||P.every(q=>gy(q)>N+5))return;PW.push(P);
     for(let k=1;k<P.length;k++){const a=[gx(P[k-1]),gy(P[k-1])],b=[gx(P[k]),gy(P[k])],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])*2)+1;
       for(let t=0;t<=n;t++){const x=Math.floor(a[0]+(b[0]-a[0])*t/n),y=Math.floor(a[1]+(b[1]-a[1])*t/n);if(x<0||y<0||x>=N||y>=N)continue;blk[y*N+x]=3}}})});
   if(landNear)for(let i=0;i<N*N;i++)if(near[i]<=75&&landNear(i)){blk[i]=3;lm[i]=1} // the land behind your coastline is land, even where the rough outline is wrong
@@ -1906,6 +1911,7 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
   // without crossing rocks, no-go zones or a pass side; and leave a route part-way near the destination the same way.
   const FAR=3500,cands=(P,q)=>{const c=[];for(let j=0;j<P.length-1;j++){const a=P[j],b=P[j+1],n=Math.max(1,Math.ceil(map.distance(a,b)/50)); // hidden entry points every 50 m along each route
       for(let k=0;k<n;k++){const t=k/n,pt=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];c.push({j,pt,d:map.distance(q,pt)})}}
+    if(P.length>1){const e=P[P.length-1];c.push({j:P.length-2,pt:e,d:map.distance(q,e)})} // the far end too (a pass entrance)
     return c.filter(x=>x.d<=FAR&&x.d>2).sort((x,y)=>x.d-y.d)};
   // Several possible join points per route (spread along it), not just the nearest one: the trip planner then keeps the one that makes
   // the whole trip shortest, so you join the route heading towards your destination instead of at a right angle.
@@ -1913,14 +1919,17 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
   const FA=flood(nodes[0],3600),FB=flood(nodes[1],3600); // 3.6 km around the start and the destination
   const reach=(q,c,toQ,okp,LP,kn)=>{const F=toQ?FB:FA,ok=[];c.forEach(x=>{x.w=F.cost(x.pt)});const m0=Math.min(Infinity,...c.map(x=>x.w)),lim=FAR*1.6+(F.inside&&isFinite(m0)?m0:0); // starting on land or in a zone: getting out costs a lot, so count from the nearest way out
     c=c.filter(x=>isFinite(x.w)&&x.w<lim).sort((u,w)=>u.w-w.w);
-    const mk=x=>{const P=F.path(x.pt);if(!P)return null;const pts=toQ?P.pts.slice().reverse():P.pts,len=routeLen(pts),lr=lineReq(pts,false,true);if(lr.req===Infinity&&!P.inZone)return null;
-      return{...x,d:len,pts,inZone:P.inZone,lr:{req:lr.req===Infinity?0:lr.req,warn:(P.inZone?[F.inside&&!D.zones.some(z=>zoneBlocks(z)&&inPoly(q,z.points))?'Starts or ends on land: the first part is only the way to the water':'Starts or ends inside a rock zone: go slowly until out of it']:[]).concat(lr.warn)}}};
+    const mk=x=>{const P=F.path(x.pt);if(!P)return null;const sl=!P.inZone&&F.free(q,x.pt),pts=sl?(toQ?[x.pt,q]:[q,x.pt]):toQ?P.pts.slice().reverse():P.pts, /* clear in a straight line: draw it straight */len=routeLen(pts),lr=lineReq(pts,false,true);if(lr.req===Infinity&&!P.inZone)return null;
+      return{...x,d:len,pts,straight:sl||pts.length===2,inZone:P.inZone,lr:{req:lr.req===Infinity?0:lr.req,warn:(P.inZone?[F.inside&&!D.zones.some(z=>zoneBlocks(z)&&inPoly(q,z.points))?'Starts or ends on land: the first part is only the way to the water':'Starts or ends inside a rock zone: go slowly until out of it']:[]).concat(lr.warn)}}};
     for(const x of c){if(ok.length>=8)break;if(ok.some(t=>map.distance(t.pt,x.pt)<350))continue;if(okp&&!okp(x.pt))continue;const it=mk(x);if(it)ok.push(it)} // up to 8 join points spread along each route
     // Entry points (joining from where you are): for each direction of travel, the one that gets you furthest along the route for the least way to it and the least turn
     if(!toQ&&LP){const cum=[0];for(let i=1;i<LP.length;i++)cum.push(cum[i-1]+map.distance(LP[i-1],LP[i]));const tot=cum[cum.length-1],km=(kn||10)*1852/60; // metres per minute on this route
       [true,false].forEach(fwd=>{let best=null,bs=Infinity;c.forEach(x=>{if(okp&&!okp(x.pt))return;const at=cum[x.j]+map.distance(LP[x.j],x.pt),left=fwd?tot-at:at,
           rb=fwd?brg(LP[x.j],LP[x.j+1]):brg(LP[x.j+1],LP[x.j]),ang=angDiff(brg(q,x.pt),rb),sc=x.w*1.15+left+(ang/90+(ang>60?(ang-60)/120*6:0))*km;if(sc<bs){bs=sc;best=x}});
-        if(!best)return;const dup=ok.find(t=>map.distance(t.pt,best.pt)<60);if(dup){dup.only=null;return}const it=mk(best);if(it){it.only=fwd;ok.push(it)}})}
+        if(!best)return;const add1=x=>{const dup=ok.find(t=>map.distance(t.pt,x.pt)<60);if(dup){dup.only=null;return dup}const it=mk(x);if(it){it.only=fwd;ok.push(it)}return it};const b1=add1(best);
+        if(b1&&!b1.straight){ // and the best one in a straight line, if there is one (a straight way is preferred: see the join cost)
+          const sc=c.filter(x=>!okp||okp(x.pt)).map(x=>{const at=cum[x.j]+map.distance(LP[x.j],x.pt),left=fwd?tot-at:at,rb=fwd?brg(LP[x.j],LP[x.j+1]):brg(LP[x.j+1],LP[x.j]),ang=angDiff(brg(q,x.pt),rb);return{x,s:x.w*1.15+left+(ang/90+(ang>60?(ang-60)/120*6:0))*km}}).sort((u,v)=>u.s-v.s);
+          for(const o of sc.slice(0,60))if(F.free(q,o.x.pt)){add1(o.x);break}}})}
     return ok};
   // open water to or from a route: counted at the speed of that route (+15% because it is not surveyed), so the shortest way wins
   const farHop=(x,name,from,to,w,kn)=>({kind:'hop',name,kn:12,len:x.d,w:x.d/1852/(kn||12)*60*1.15+(x.d>GAP?1:0),req:x.lr.req,max:100,pts:x.pts||[from,to],warn:(x.d>300?[`${w}: ${(x.d/1852).toFixed(2)} NM ${x.pts&&x.pts.length>2?'around the rocks':'straight'}, not surveyed: watch the water`]:[]).concat(x.lr.warn)});
@@ -1945,7 +1954,7 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
         const W=xs.pts,A=W[W.length-2];let hop=W,rest=fwd?[xs.pt].concat(P.slice(xs.j+1)):[xs.pt].concat(P.slice(0,xs.j+1).reverse());
         {const sl=slip(W,rest,FA.free);if(sl){hop=sl.hop;rest=sl.rest}}
         const ang=A?angDiff(brg(A,xs.pt),brg(rest[0],rest[1]||rest[0])):0,pen=ang/90+(ang>60?(ang-60)/120*6:0); // joining against the route direction costs more
-        const inn=nodes.push(rest[0])-1,h=farHop({...xs,d:routeLen(hop),pts:hop},'Join',nodes[0],rest[0],'To the route '+L.leg.name,L.leg.kn);h.w+=pen;add(0,inn,h);
+        const inn=nodes.push(rest[0])-1,h=farHop({...xs,d:routeLen(hop),pts:hop},'Join',nodes[0],rest[0],'To the route '+L.leg.name,L.leg.kn);h.w+=pen;h.straight=!!xs.straight;add(0,inn,h);
         add(inn,fwd?L.s1.o:L.s0.o,part(rest));
         (TRA.get(L)||[]).forEach(t=>{if(t.fa!==fwd)return;const k=rest.indexOf(t.pt);if(k>0)add(inn,t.x,part(rest.slice(0,k+1)))})})});
     reach(nodes[1],cands(P,nodes[1]),true,pr.b?(pt=>okLink(nodes[1],pt)):null).forEach(xe=>{
@@ -1975,6 +1984,8 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
         const e=[M.s0,M.s1].map((s,k)=>({s,pt:k?M.P[M.P.length-1]:M.P[0]})).sort((u,w)=>map.distance(q,u.pt)-map.distance(q,w.pt))[0];
         let h=hop(q,e.pt,'Exit');if(h)add(out,e.s.i,h);h=hop(e.pt,q,'Exit');if(h)add(e.s.o,inn,h)});
     })});
+  // From where you are: if a straight line to a pass or a route is clear, only straight lines are used; a way around the rocks only when there is none
+  if(E.some(e=>e.u===0&&(e.leg.straight||e.leg.name==='Link')))E.forEach(e=>{if(e.u===0&&e.leg.name==='Join'&&e.leg.straight===false)e.dead=1});
   return{nodes,E};
 }
 function dijkstra(n,adj,s,t,banE,banN,wf){
@@ -1986,7 +1997,7 @@ function dijkstra(n,adj,s,t,banE,banN,wf){
   return{cost:dist[t],edges};
 }
 function kShortest(n,E,ok,K){
-  const adj=Array.from({length:n},()=>[]);E.forEach(e=>{if(ok(e.leg))adj[e.u].push(e)});
+  const adj=Array.from({length:n},()=>[]);E.forEach(e=>{if(!e.dead&&ok(e.leg))adj[e.u].push(e)});
   const first=dijkstra(n,adj,0,1,new Set(),new Set());if(!first)return[];
   const A=[first],B=[],key=p=>p.edges.map(e=>e.id).join(',');
   for(let k=1;k<K;k++){
@@ -2003,7 +2014,7 @@ function kShortest(n,E,ok,K){
   return A;
 }
 function alternatives(n,E,ok,count){
-  const adj=Array.from({length:n},()=>[]);E.forEach(e=>{if(ok(e.leg))adj[e.u].push(e)});
+  const adj=Array.from({length:n},()=>[]);E.forEach(e=>{if(!e.dead&&ok(e.leg))adj[e.u].push(e)});
   const mult={},out=[];
   for(let k=0;k<14&&out.length<count;k++){
     const p=dijkstra(n,adj,0,1,new Set(),new Set(),e=>e.leg.w*(mult[e.leg.name]||1));if(!p)break;
@@ -2118,11 +2129,11 @@ ACTIONS.delPass=id=>{D.passages=D.passages.filter(x=>x.id!==id);save();drawMap()
 
 function drawCoastLines(layer){(D.coast||[]).forEach(c=>{if(c.points.length<2)return;const ed=editing&&editing.kind==='coast'&&editing.id===c.id; // drawn coastline: a wall boats are never guided across
     L.polyline(c.points,{color:'#fff',weight:ed?7:5,opacity:.8,interactive:false}).addTo(layer);
-    tap(L.polyline(c.points,{color:ed?'#e07a5f':'#a0522d',weight:ed?4:3,opacity:.95}).addTo(layer).bindTooltip('🏝 '+esc(c.name||'Coastline'),{className:'lbl',sticky:true}),()=>openCoast(c.id))});
+    tap(L.polyline(c.points,{color:ed?'#e07a5f':c.kind==='reef'?'#ff5a5f':'#a0522d',weight:ed?4:3,opacity:.95,dashArray:c.kind==='reef'?'10 6':null}).addTo(layer).bindTooltip((c.kind==='reef'?'🪸 ':'🏝 ')+esc(c.name||'Coastline'),{className:'lbl',sticky:true}),()=>openCoast(c.id))});
 }
 function openCoast(id){
   const c=D.coast.find(x=>x.id===id);if(!c)return;map.fitBounds(c.points,{padding:[40,40],maxZoom:17});const km=(routeLen(c.points)/1000).toFixed(2);
-  modal(`<h2>🏝 ${esc(c.name||'Coastline')}</h2><p class="note">${c.points.length} points · ${km} km. Trips and re-routes never cross this line, and it replaces the rough outline of the island within about 600 m of it. Draw it at the water's edge, in one piece where you can.</p>
+  modal(`<h2>${c.kind==='reef'?'🪸':'🏝'} ${esc(c.name||'Coastline')}</h2><p class="note">${c.points.length} points · ${km} km. ${c.kind==='reef'?'Reef edge: from the open sea, trips only cross this line through a pass or along a route, never in a straight line.':'Trips and re-routes never cross this line, and it replaces the rough outline of the island within about 600 m of it. Draw it at the water\'s edge, in one piece where you can.'}</p>
   <label class="f" for="cN">Name</label><input id="cN" value="${esc(c.name||'Coastline')}">
   <div class="btns"><button class="btn" data-a="saveCoast" data-id="${c.id}">Save</button>
   <button class="btn alt" data-a="editCoast" data-id="${c.id}">Edit shape</button>
@@ -2134,7 +2145,7 @@ ACTIONS.saveCoast=id=>{const c=D.coast.find(x=>x.id===id);c.name=$('cN').value.t
 ACTIONS.editCoast=id=>{if($('cN'))ACTIONS.saveCoast(id);startEdit('coast',id)};
 ACTIONS.delCoast=id=>{D.coast=D.coast.filter(x=>x.id!==id);save();drawMap();closeModal()};
 ACTIONS.moreCoast=id=>{const c=D.coast.find(x=>x.id===id);if(!c)return;if($('cN'))c.name=$('cN').value.trim()||c.name;closeModal();D.coast=D.coast.filter(x=>x!==c);save();
-  drawing={kind:'coast',points:c.points.map(q=>q.slice())};$('addBtn').textContent='✓';map.setView(c.points[c.points.length-1],Math.max(16,map.getZoom()));drawMap();sticky('🏝 Keep tapping along the shore, then press ✓.')};
+  drawing={kind:c.kind==='reef'?'reef':'coast',points:c.points.map(q=>q.slice())};$('addBtn').textContent='✓';map.setView(c.points[c.points.length-1],Math.max(16,map.getZoom()));drawMap();sticky('🏝 Keep tapping along the shore, then press ✓.')};
 function openZone(id){
   const z=D.zones.find(x=>x.id===id);if(!z)return;map.fitBounds(z.points,{padding:[40,40],maxZoom:17});
   const s=passStatus(z);
