@@ -278,7 +278,9 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .csum{font-size:14px;color:#0e4a5a;padding:0 4px}
 .ccat2{padding:2px 0}.ccat2 button{flex-direction:column;justify-content:center;min-height:70px;min-width:76px;border-radius:16px;gap:2px;padding:6px 8px}.ccat2 button span{font-size:26px}.ccat2 button small{font-size:11px;font-weight:700;white-space:nowrap}
 .lwin.lwin2{position:static;display:flex;gap:6px;align-items:center;flex:none}.lwin2 .note{margin:0}.cexp .case,.cexp .dcard{width:100%;flex:none}.cexp .ccat2{flex:none}.lwin.lwin2 button{background:#fff;box-shadow:none;border:2px solid #efe5d6;min-height:38px}.lwin.lwin2 button.on{border-color:#0e4a5a}
-.cmore{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cplan{display:flex;align-items:center;gap:12px;width:100%;flex:none;min-height:64px;border:2px solid #0e4a5a;border-radius:16px;background:#fff;padding:10px 14px;font:inherit;text-align:left;color:var(--ink)}.cplan>span:first-child{font-size:26px}.cplan b{display:block;font-size:16px}.cplan small{opacity:.75}.cplan .arr{margin-left:auto;font-size:22px}
+.csheet.bm .lwin2,.csheet.bm .cplan,.csheet.bm .csearch{display:none}
+.lbase{width:40px;height:40px;border-radius:12px;background:#0e4a5a;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:20px}
 .livemap{position:relative;border-radius:16px;overflow:hidden;box-shadow:0 2px 10px rgba(14,74,90,.15)}#chrMap{height:46vh;min-height:280px}
 .lwin{position:absolute;top:8px;left:8px;right:8px;z-index:500;display:flex;gap:6px}.lwin button{flex:1;min-height:38px;border-radius:999px;border:0;background:rgba(255,255,255,.92);font:inherit;font-weight:700;box-shadow:0 1px 6px rgba(0,0,0,.2)}.lwin button.on{background:#0e4a5a;color:#fff}
 .lboat{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);position:relative;font-size:16px;transition:transform .2s}.lboat.free{background:#2b9a5f}.lboat.soon{background:#d89000}.lboat.sel{transform:scale(1.35);border-color:#e07a5f}
@@ -465,7 +467,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v217 · 15 Dec 21:45';
+const KEY='lagon.grandbaie.v14',APPV='v218 · 15 Dec 22:15';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -3632,24 +3634,25 @@ function chrRender(view){
     $('opForm').onsubmit=e=>{e.preventDefault();const g=id=>$(id).value.trim();if($('pLic').value.startsWith('Yes')&&!g('pLicNo')){flash('Add your licence number');return $('pLicNo').focus()}
       chrSend('New charter operator',['Company: '+(g('pCo')||'-'),'Phone: '+(g('pPhone')||'-'),'Boat: '+(g('pBoat')||'-')+' ('+g('pType')+')',g('pCap')&&'Max guests: '+g('pCap'),g('pBase')&&'Base: '+g('pBase'),g('pTrips')&&'Trips: '+g('pTrips'),'Licence no: '+(g('pLicNo')||'-'),'Licence: '+g('pLic')],'book')};
     return}
+  const pre=view&&view.startsWith('book:')?view.slice(5):null,preB=pre&&chrBases().find(x=>x.name===pre);
   const spots=D.spots.filter(x=>['beach','restaurant','anchorage','other'].includes(x.type)).map(x=>x.name);
   const now=new Date(),pad=n=>String(n).padStart(2,'0'),today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
-  if(view!=='live'&&!(view&&(view.startsWith('lboat:')||view.startsWith('ldive:')||view.startsWith('ltrip:'))))liveStop();
-  if(view==='live'||(view&&(view.startsWith('lboat:')||view.startsWith('ldive:')||view.startsWith('ltrip:'))))return liveRender(b,view);
+  if(view!=='live'&&view!=='bases'&&!(view&&(view.startsWith('lboat:')||view.startsWith('ldive:')||view.startsWith('ltrip:'))))liveStop();
+  if(view==='live'||view==='bases'||(view&&(view.startsWith('lboat:')||view.startsWith('ldive:')||view.startsWith('ltrip:'))))return liveRender(b,view);
   if(view==='hotels'||(view&&view.startsWith('hotel:'))||(view&&view.startsWith('hbook:')))return hotelsRender(b,view);
-  b.innerHTML=chrTabs('book')+`<div class="chrhero"><b>Request a charter</b><small>Send your trip to licensed charter companies. Each one replies with its own offer, and you book and pay directly with the company you choose.</small></div>
+  b.innerHTML=(pre?`<button class="btn alt" type="button" data-chr="bases" style="align-self:flex-start">‹ Back to the map</button>`:chrTabs('book'))+(pre?`<div class="chrhero"><b>Plan a trip with ${esc(pre)}</b><small>${preB?esc(preB.base)+' · ':''}Send your date and trip. The company replies with its offer, and you book and pay directly with it.</small></div>`:`<div class="chrhero"><b>Request a charter</b><small>Send your trip to licensed charter companies. Each one replies with its own offer, and you book and pay directly with the company you choose.</small></div>`)+`
   <form id="chrForm" style="display:flex;flex-direction:column;gap:10px">
     <label class="f">What kind of trip?</label>
     <div class="trips">${TRIPS.map(([k,t,d],i)=>`<label class="trip"><input type="radio" name="trip" value="${k}" ${i?'':'checked'}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}</div>
     <label class="f">When?</label>
-    <div class="seg" id="cWhen"><button type="button" data-w="now" class="on">As soon as possible</button><button type="button" data-w="date">Choose a date</button></div>
-    <div class="grid2" id="cDateRow" hidden>${svcInput('cDate','Date','type="date" min="'+today+'"',today)}${svcInput('cTime','Time','type="time"','09:00')}</div>
+    <div class="seg" id="cWhen"><button type="button" data-w="now" class="${pre?'':'on'}">As soon as possible</button><button type="button" data-w="date" class="${pre?'on':''}">Choose a date</button></div>
+    <div class="grid2" id="cDateRow" ${pre?'':'hidden'}>${svcInput('cDate','Date','type="date" min="'+today+'"',today)}${svcInput('cTime','Time','type="time"','09:00')}</div>
     <div class="grid2">${svcInput('cPax','Guests','type="number" min="1" max="100"','2')}${svcSelect('cBoat','Boat',['Any boat','Speed boat','Catamaran','Pirogue / traditional','Glass bottom'])}</div>
     <div><label class="f" for="cFrom">Pick-up</label><select id="cFrom"><option>Grand Baie</option>${spots.map(n=>`<option>${esc(n)}</option>`).join('')}<option value="gps">Where I am now (GPS)</option><option>Other (say in notes)</option></select></div>
     <div class="note" id="cGpsTxt"></div>
     <div><label class="f" for="cTxt">Notes</label><textarea id="cTxt" rows="3" placeholder="Hotel name, children on board, lunch, budget…"></textarea></div>
     <label class="f">Send to</label>
-    <div class="opsel">${chrOps().map(op=>`<label><input type="checkbox" name="cOps" value="${esc(op.name)}" checked><span><b>${esc(op.name)}</b>${op.verified?' <em>✓ Verified</em>':''}<small>Licence ${esc(op.lic||'—')} · ${esc(op.base)}</small></span></label>`).join('')}</div>
+    <div class="opsel">${chrOps().map(op=>`<label><input type="checkbox" name="cOps" value="${esc(op.name)}" ${!pre||op.name===pre?'checked':''}><span><b>${esc(op.name)}</b>${op.verified?' <em>✓ Verified</em>':''}<small>Licence ${esc(op.lic||'—')} · ${esc(op.base)}</small></span></label>`).join('')}</div>
     <h4 style="margin:6px 0 0">You</h4>
     <div class="grid2">${svcInput('oName','Your name','autocomplete="name"',o.name)}${svcInput('oPhone','Phone','type="tel" autocomplete="tel"',o.phone)}</div>
     <button class="btn coral" type="submit" style="min-height:52px;font-size:17px">Send my request</button>
@@ -3657,7 +3660,7 @@ function chrRender(view){
   </form>
   ${D.charters.length?'<h3 style="margin:10px 0 0;font-size:17px">My charter requests</h3>'+D.charters.slice(-5).reverse().map(q=>`<div class="reqrow"><b>${esc(q.trip)}</b><div class="note" style="margin:2px 0 0">${esc(q.date)} · ${esc(q.when)} · ${q.pax} guests</div></div>`).join(''):''}
   <button class="tile" type="button" data-chr="operator" style="margin-top:8px"><span class="ti" style="background:#0e4a5a"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span><b>You run charters?</b><small>List your boat in the app</small></span><span class="arr">›</span></button>`;
-  let when='now',gps=null;
+  let when=pre?'date':'now',gps=null;if(pre&&preB){const o=[...$('cFrom').options].find(x=>x.value===preB.base);if(o)$('cFrom').value=preB.base}
   $('cWhen').onclick=e=>{const x=e.target.closest('[data-w]');if(!x)return;when=x.dataset.w;$('cWhen').querySelectorAll('button').forEach(y=>y.classList.toggle('on',y===x));$('cDateRow').hidden=when!=='date'};
   $('cFrom').onchange=()=>{if($('cFrom').value!=='gps'){$('cGpsTxt').textContent='';return}if(!me){startGPS();$('cGpsTxt').textContent='Waiting for GPS… choose again in a few seconds';return}gps=me.slice();$('cGpsTxt').textContent='Position added: '+gps[0].toFixed(5)+', '+gps[1].toFixed(5)};
   $('chrForm').onsubmit=e=>{e.preventDefault();
@@ -3794,13 +3797,14 @@ function liveRender(b,view){
     b.innerHTML=`<div class="cfull"><div id="chrMap"></div>
       <div class="ctop"><button type="button" class="cbk" data-home aria-label="Back">‹</button><button type="button" class="creg" id="cReg">📍 ${reg[1]} ▾</button><button type="button" id="dvT" class="cdv ${D.diveOn!==false?'on':''}" title="Dive centres">🤿</button></div>
       <div class="csheet min" id="cSheet"><div class="cgrab" id="cGrab"></div>
-        <label class="csearch"><span>🔍</span><input id="cQ" type="search" autocomplete="off" placeholder="Where to? A boat, an activity…" value="${esc(LIVEQ)}"></label>
+        <div class="ccat ccat2">${CCAT.map(([k,l,e])=>`<button type="button" data-cat="${k}" class="${(D.charterCat||'all')===k?'on':''}"><span>${e}</span><small>${l}</small></button>`).join('')}</div>
         <div class="csum" id="cSum"></div>
         <div class="cexp">
-          <div class="ccat ccat2">${CCAT.map(([k,l,e])=>`<button type="button" data-cat="${k}" class="${(D.charterCat||'all')===k?'on':''}"><span>${e}</span><small>${l}</small></button>`).join('')}</div>
+          <label class="csearch"><span>🔍</span><input id="cQ" type="search" autocomplete="off" placeholder="Search a boat, a company…" value="${esc(LIVEQ)}"></label>
           <div class="lwin lwin2"><span class="note">Free</span>${[[0,'Now'],[60,'1 h'],[120,'2 h'],[180,'3 h'],[240,'4 h']].map(([m,l])=>`<button type="button" data-win="${m}" class="${win===m?'on':''}">${m?'≤ '+l:l}</button>`).join('')}</div>
+          <button type="button" class="cplan" data-chr="bases"><span>📅</span><span><b>Plan for another day</b><small>See every charter company's base and ask for a trip</small></span><span class="arr">›</span></button>
           <div id="liveList"></div>
-          <div class="cmore"><button class="btn alt" type="button" data-chr="book">📅 Book for later</button><button class="btn alt" type="button" data-chr="hotels">🏨 Hotel stays</button></div>
+          <button class="btn alt" type="button" data-chr="hotels">🏨 Hotel stays with your boat</button>
           <p class="note">Demo: boats, dive centres, positions and operators are simulated. Pick-up is ${me?'your GPS position':'your home port ('+esc(homePort().label)+')'}.</p>
         </div></div></div>`;
     const m=L.map('chrMap',{zoomControl:false,attributionControl:false});m.fitBounds(reg[2],{paddingTopLeft:[10,60],paddingBottomRight:[10,150]});
@@ -3812,14 +3816,24 @@ function liveRender(b,view){
     $('cGrab').onclick=()=>sheet(LIVE.st==='half'?'min':'half');
     $('cQ').onfocus=()=>sheet('half');$('cQ').oninput=e=>{LIVEQ=e.target.value;liveRender(b,'live')};
     $('cReg').onclick=()=>{const i=CREG.findIndex(r=>r[0]===chrRegion()[0]),r=CREG[(i+1)%CREG.length];LIVEREG=r[0];$('cReg').textContent='📍 '+r[1]+' ▾';m.fitBounds(r[2],{paddingTopLeft:[10,60],paddingBottomRight:[10,150]})};
-    b.querySelector('.ccat').onclick=e=>{const c=e.target.closest('[data-cat]');if(!c)return;D.charterCat=c.dataset.cat;save();b.querySelectorAll('.ccat button').forEach(y=>y.classList.toggle('on',y===c));liveRender(b,'live')};
+    b.querySelector('.ccat').onclick=e=>{const c=e.target.closest('[data-cat]');if(!c)return;D.charterCat=c.dataset.cat;save();b.querySelectorAll('.ccat button').forEach(y=>y.classList.toggle('on',y===c));sheet('half');liveRender(b,'live')};
     $('dvT').onclick=()=>{D.diveOn=D.diveOn===false;save();$('dvT').classList.toggle('on',D.diveOn!==false);liveRender(b,'live')};
     b.querySelector('.lwin').onclick=e=>{const w=e.target.closest('[data-win]');if(!w)return;D.charterWin=+w.dataset.win;save();b.querySelectorAll('.lwin [data-win]').forEach(y=>y.classList.toggle('on',y===w));liveRender(b,'live')};
     setTimeout(()=>m.invalidateSize(),100)}
-  if(view!=='live'){LIVE.st='half'}$('cSheet').className='csheet '+(LIVE.st||'min');
+  if(view!=='live'){LIVE.st='half'}$('cSheet').className='csheet '+(LIVE.st||'min')+(view==='bases'?' bm':'');if(view==='bases'){LIVE.wasBases=true;$('cReg').textContent='📍 All charter bases'}
   LIVE.sel=sel;
   {const s0=list[0],wl=win?'within '+(win<60?win+' min':win/60+' h'):'now';$('cSum').innerHTML=list.length?`<b>${list.length} boat${list.length>1?'s':''} free ${wl}</b> · first: ${esc(s0.x.name)} ${s0.x.inMin?'in '+(s0.x.inMin<60?s0.x.inMin+' min':Math.round(s0.x.inMin/60)+' h'):'free now'}`:`No boat free ${wl}${q?' for “'+esc(LIVEQ)+'”':''}. Try a longer time or book for later.`}
   Object.values(LIVE.mk).forEach(k=>k.remove());LIVE.mk={};
+  if(view==='bases'){ // Plan for another day: every charter company's base; tap one to ask it for a trip
+    const B=chrBases(),p=pickupPt();B.forEach(x=>{x.d=map.distance(p,[x.lat,x.lng])});B.sort((a,c)=>a.d-c.d);
+    B.forEach(x=>{LIVE.mk[x.name]=L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',iconSize:[40,40],iconAnchor:[20,20],html:`<div class="lbase"><span>⚓</span></div>`}),zIndexOffset:600}).addTo(LIVE.m)
+      .bindTooltip(esc(x.name),{direction:'top',offset:[0,-18]}).on('click',()=>chrRender('book:'+x.name))});
+    LIVE.m.fitBounds(B.map(x=>[x.lat,x.lng]).concat([p]),{paddingTopLeft:[30,80],paddingBottomRight:[30,Math.round(innerHeight*.52)]});
+    $('cSum').innerHTML=`<b>${B.length} charter companies</b> · tap one to ask for a trip`;
+    $('liveList').innerHTML=`<h3 style="margin:2px 0 0;font-size:17px">📅 Plan for another day</h3><p class="note" style="margin:0">Choose a company: you send it your date, time and trip, it replies with its offer.</p>`+
+      B.map(x=>`<button class="case" data-chr="book:${esc(x.name)}"><span class="cst" style="background:#0e4a5a">${x.d<1000?Math.round(x.d)+' m':(x.d/1000).toFixed(1)+' km'}</span><b>⚓ ${esc(x.name)}</b><span>${esc(x.base)} · ${x.acts.map(a=>CICO[a]).join(' ')}</span><small>${esc(x.acts.map(a=>(CCAT.find(c=>c[0]===a)||[])[1]).join(', '))}</small></button>`).join('')+
+      `<button class="btn alt" type="button" data-chr="live">‹ Back to boats free now</button>`;return}
+  if(LIVE.wasBases){LIVE.wasBases=false;LIVE.m.fitBounds(chrRegion()[2],{paddingTopLeft:[10,60],paddingBottomRight:[10,150]});$('cReg').textContent='📍 '+chrRegion()[1]+' ▾'}
   list.forEach(({x})=>{LIVE.mk[x.id]=L.marker(boatAt(x),{icon:boatIcon(x,x.id===sel),zIndexOffset:x.id===sel?1000:0}).addTo(LIVE.m).on('click',()=>liveRender(b,'lboat:'+x.id))});
   const dives=(D.diveOn===false||!['all','dive'].includes(cat))?[]:DIVE.map(c=>({c,sl:diveSlots(c).filter(x=>x.ms-Date.now()<=Math.max(win,60)*6e4+3600e3)})).filter(x=>x.sl.length);
   dives.forEach(({c,sl})=>{LIVE.mk[c.id]=L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="ldive ${view==='ldive:'+c.id?'sel':''}"><span>🤿</span><i>${sl.reduce((a,x)=>a+x.seats,0)}</i></div>`}),zIndexOffset:500}).addTo(LIVE.m).on('click',()=>liveRender(b,'ldive:'+c.id))});
@@ -3854,7 +3868,13 @@ function liveRender(b,view){
 const COMMISSION=0.12;
 // Directory model: Flowt lists licensed charter companies; each one sells, operates, prices and invoices its trips.
 const DEMO_OP_LIC='TA-CH-0001 (demo)';
-function chrOps(){const L=[];if(D.op&&D.op.name)L.push({name:D.op.name,lic:D.op.licence||'',verified:opVerified(),base:'Grand Baie'});L.push({name:DEMO_OP,lic:DEMO_OP_LIC,verified:false,base:'Grand Baie'});return L}
+// Charter companies and their main base (demo companies around the island until operators join)
+const CHR_DEMO_BASES=[[DEMO_OP,'Grand Baie',-20.0085,57.5800,['exc','tow','para','fish','dive']],['Lagoon Tours (demo)','Trou aux Biches',-20.0335,57.5450,['exc','glass','walk']],
+  ['Cap Malheureux Boats (demo)','Cap Malheureux',-19.9845,57.6150,['exc','taxi','fish']],['Ile aux Cerfs Cats (demo)','Trou d\'Eau Douce',-20.2420,57.7880,['exc','taxi']],
+  ['Blue Bay Excursions (demo)','Blue Bay',-20.4440,57.7120,['glass','exc','dive']],['Le Morne Boats (demo)','Le Morne',-20.4560,57.3230,['exc','fish','para']],['Flic en Flac Charters (demo)','Flic en Flac',-20.2750,57.3690,['exc','walk','dive']]];
+function chrBases(){const L=[];if(D.op&&D.op.name){const p=opPick(),sp=D.spots.find(x=>x.id===(D.op.pickups||[])[0]);L.push({name:D.op.name,base:sp?sp.name:'Grand Baie',lat:p[0],lng:p[1],acts:[...new Set((D.op.boats||[]).flatMap(x=>x.acts||[x.cat]))]})}
+  CHR_DEMO_BASES.forEach(([name,base,lat,lng,acts])=>L.push({name,base,lat,lng,acts}));return L}
+function chrOps(){const L=[];if(D.op&&D.op.name)L.push({name:D.op.name,lic:D.op.licence||'',verified:opVerified(),base:'Grand Baie'});CHR_DEMO_BASES.forEach(([name,base])=>L.push({name,lic:name===DEMO_OP?DEMO_OP_LIC:'TA-CH-demo',verified:false,base}));return L}
 const chrLic=n=>{const o=chrOps().find(x=>x.name===n);return o&&o.lic?o.lic:''};
 const chrOpBy=n=>`<span class="opby">Operated by <b>${esc(n)}</b>${chrLic(n)?' · Licence '+esc(chrLic(n)):''}</span>`;
 function opInit(){if(!D.op)D.op={name:'Blue Horizon Charters (demo)',phone:'',licence:'TA-CH-0000',licExp:'',insExp:'',pickups:['xfhwuio'],
