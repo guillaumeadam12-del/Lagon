@@ -224,6 +224,7 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .trips{display:flex;flex-direction:column;gap:8px}.trip{display:flex;gap:10px;align-items:center;background:#fff;border:2px solid #efe5d6;border-radius:14px;padding:10px 12px}.trip:has(input:checked){border-color:#e0a030;background:#fff8ea}.trip input{width:20px;height:20px;accent-color:#e0a030}.trip span{display:flex;flex-direction:column}.trip small{opacity:.7}
 .seg{display:flex;gap:6px}.seg button{flex:1;min-height:44px;border-radius:12px;border:2px solid #efe5d6;background:#fff;font:inherit;font-weight:600}.seg button.on{border-color:#e0a030;background:#fff8ea}
 .dboat{display:flex;flex-direction:column;gap:10px;text-align:left;border:0;border-radius:18px;padding:16px;color:#fff;background:linear-gradient(135deg,#0e4a5a,#1f9aa0);font:inherit;box-shadow:0 2px 10px rgba(14,74,90,.2)}
+.dboat.dsm{flex-direction:row;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;cursor:default}.dboat.dsm>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.dboat.dsm small{font-size:10px}.dboat.dsm b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dboat.dsm span{font-size:12px;opacity:.9}.dboat.dsm .ed{border:0;background:rgba(255,255,255,.18);color:#fff;font:inherit;font-size:13px;border-radius:999px;padding:6px 10px;flex:none}
 .dboat small{opacity:.8;text-transform:uppercase;letter-spacing:.05em;font-size:12px}.dboat b{display:block;font-size:24px}.dboat div>span{opacity:.9}
 .dstats{display:flex;gap:16px;align-items:flex-end}.dstats span{display:flex;flex-direction:column;font-weight:700}.dstats .ed{margin-left:auto;opacity:.85;font-weight:600}
 .wkstrip{display:flex;gap:6px;overflow-x:auto;margin-top:6px;padding-bottom:4px}.wkday{flex:0 0 74px;display:flex;flex-direction:column;align-items:center;gap:3px;background:#fdf8f0;border-radius:12px;padding:8px 4px;cursor:pointer;position:relative;border:2px solid transparent}.wkday.good{border-color:#3ecf6e;background:#eafaf0}.wkday .ic{font-size:24px}.wkday small{font-size:12px;color:var(--muted);font-weight:700}.wkday .chip2{font-size:12px;padding:1px 6px}.wkok{position:absolute;top:2px;right:6px;color:#1b9e4b;font-weight:900}
@@ -470,7 +471,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v219 · 15 Dec 22:45';
+const KEY='lagon.grandbaie.v14',APPV='v220 · 15 Dec 23:10';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -3929,8 +3930,7 @@ function charterPro(b,view){const o=opInit();
   const tabsL=solo?[['today','Today'],['fleet','My boat'],['trips','Shared trips'],['profile','Profile']]:[['today','Today'],['fleet','Boats & prices'],['team','Skippers'],['trips','Shared trips'],['profile','Profile']];
   let tab=D.pro.ctab||'today';if(!tabsL.some(t=>t[0]===tab))tab='today';
   const tabs=`<div class="seg segs">${tabsL.map(([k,l])=>`<button type="button" data-ct="${k}" class="${tab===k?'on':''}">${l}</button>`).join('')}</div>`;
-  const head=`<div class="dboat" style="cursor:default"><div><small>${solo?'Charter · individual':'Charter company · '+o.boats.length+' boat'+(o.boats.length>1?'s':'')}</small><b>${esc(o.name)}</b><span>${opVerified()?'✓ Verified: licence and insurance valid':'⚠ Not verified yet: add licence and insurance in Profile'}</span></div>
-    <div class="dstats"><button class="ed" data-pro="setup" style="border:0;background:none;color:#fff;font:inherit;margin-left:auto">Change ›</button></div></div>`;
+  const head=`<div class="dboat dsm"><div><small>${solo?'Charter · individual':'Charter company · '+o.boats.length+' boat'+(o.boats.length>1?'s':'')}</small><b>${esc(o.name)}</b><span>${opVerified()?'✓ Verified':'⚠ Not verified: see Profile'}</span></div><button class="ed" data-pro="setup">Change ›</button></div>`;
   const reqs=list=>list.length?list.map(c=>proCaseHtml(c,unread('pro',o.name).some(n=>n.case===c.id),`${esc(c.when||'')}${c.price?' · Rs '+(+c.price).toLocaleString('en-GB'):''}`,esc(c.details||''))
       +(!solo&&['new','accepted'].includes(c.status||'new')?`<div class="asg"><span class="note">Boat</span><select data-asg="${c.id}"><option value="">Choose a boat…</option>${o.boats.map(x=>`<option value="${x.id}" ${c.oboat===x.id?'selected':''}>${esc(x.name)}${x.skipper&&opSkip(o,x.skipper)?' · '+esc(opSkip(o,x.skipper).name):''}</option>`).join('')}</select></div>`:'')).join('')
     :'<p class="note">No requests yet. Set a boat free, then open Charter → Boats now as a client to try.</p>';
@@ -4003,7 +4003,7 @@ function opWire(b,o){const re=()=>charterPro(b);
       Object.assign(o,{name:nn,phone:$('opPh').value.trim(),licence:$('opL').value.trim(),licExp:$('opLe').value,insExp:$('opIe').value,lastMin:$('opLm').checked,ahead:$('opAh').checked,pickups:[...b.querySelectorAll('[data-pu]:checked')].map(x=>x.dataset.pu)});D.pro.company=nn;save();re();flash('Profile saved')}}}
 // What a skipper sees on their phone: only their boat(s), last-minute availability, and the trips given to them
 function skipperView(b,o,k,mine){const bs=o.boats.filter(x=>x.skipper===k.id),ids=bs.map(x=>x.id),mineK=mine.filter(c=>ids.includes(c.oboat));
-  b.innerHTML=(bs.length?`<div class="opmap" id="opMap"></div>`:'')+`<div class="dboat" style="cursor:default"><div><small>Skipper · ${esc(o.name)}</small><b>🧑‍✈️ ${esc(k.name)}</b><span>${bs.length?bs.map(x=>esc(x.name)).join(', '):'No boat given yet'}</span></div></div>
+  b.innerHTML=`<div class="dboat dsm"><div><small>Skipper · ${esc(o.name)}</small><b>🧑‍✈️ ${esc(k.name)}</b><span>${bs.length?bs.map(x=>esc(x.name)).join(', '):'No boat given yet'}</span></div></div>`+(bs.length?`<div class="opmap" id="opMap"></div>`:'')+`
     ${bs.map(x=>`<div class="dcard"><div class="dtop"><span style="font-size:26px">${opActs(x)||'⛵'}</span><div class="dname" style="cursor:default"><small>${esc(x.type)} · up to ${x.cap} guests</small><b>${esc(x.name)}</b></div></div>${avChips(x)}</div>`).join('')||'<p class="note">Your manager has not given you a boat yet.</p>'}
     <h3 style="margin:6px 0 0;font-size:17px">My trips</h3>${mineK.length?mineK.map(c=>proCaseHtml(c,false,esc(c.when||''),esc(c.details||''))).join(''):'<p class="note">No trip given to you yet. When the manager gives you a booking, it shows here.</p>'}
     <button class="btn alt" type="button" id="skBack">‹ Back to the manager screen (demo)</button>`;
