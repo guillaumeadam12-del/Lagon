@@ -448,7 +448,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v214 · 15 Dec 00:25';
+const KEY='lagon.grandbaie.v14',APPV='v215 · 15 Dec 06:40';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1194,7 +1194,7 @@ try{if(localStorage.getItem(KEY+'.tb')==='1')tbShow(true)}catch(e){}tbTrack();se
 
 // ---- Cyclone watch: active tropical cyclones from GDACS (EU / UN). If one is less than 1200 km from the Mauritius coast,
 // the passes show a warning: wind and swell can be stronger than forecast. Checked every 3 h; the last result is kept offline.
-const CYC_KM=1200,CYC_COAST=[[-19.98,57.62],[-20.01,57.57],[-20.16,57.49],[-20.33,57.37],[-20.46,57.32],[-20.52,57.45],[-20.45,57.71],[-20.26,57.79],[-20.10,57.75],[-19.98,57.70]];
+const CYC_KM=1200,CYC_RED_KM=1000,CYC_RED_S=9,CYC_COAST=[[-19.98,57.62],[-20.01,57.57],[-20.16,57.49],[-20.33,57.37],[-20.46,57.32],[-20.52,57.45],[-20.45,57.71],[-20.26,57.79],[-20.10,57.75],[-19.98,57.70]];
 let CYC=(()=>{try{return JSON.parse(localStorage.getItem(KEY+'.cyc')||'null')}catch(e){return null}})();
 function hav(a,b){const R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 async function cycCheck(){try{const d=new Date(),f=new Date(d-12*864e5),iso=x=>x.toISOString().slice(0,10);
@@ -1250,8 +1250,10 @@ function exitCheck(p,ms){ // wind, gusts & swell near the sea side of the pass, 
   for(const k in WXP)L[k]=hit[k]?L0[k].map(x=>+(x*DIR_HARD).toFixed(k==='swell'?2:1)):L0[k];
   const pk=sw?swellPeriodK(sw.p):1;if(pk<1)L.swell=L.swell.map(x=>+(x*pk).toFixed(2)); // long period: lower swell limits
   const lv={wind:lvlOf(wv,L.wind),swell:sw?lvlOf(sw.h,L.swell):0};
+  // Cyclone rule: a cyclone less than 1000 km from our coast and a swell period over 9 s = red, whatever the swell height
+  const cy=CYC&&CYC.c&&CYC.c.km<CYC_RED_KM&&sw&&sw.p>CYC_RED_S?CYC.c:null;if(cy)lv.swell=2;
   const lvl=Math.max(lv.wind,lv.swell);
-  return{lvl,ok:lvl===0,w,wv,sw,lv,L,hit,pk,wOk:lv.wind<2,sOk:lv.swell<2}}
+  return{lvl,ok:lvl===0,w,wv,sw,lv,L,hit,pk,cy,wOk:lv.wind<2,sOk:lv.swell<2}}
 function exitLines(p,c){const ic=n=>['🟢','🟡','🔴'][n],f=(k,v,d)=>`${ic(c.lv[k])} ${WXP[k].n} ${v.toFixed(d)} ${WXP[k].u} <span class="note">(🟡 ${c.L[k][0]} · 🔴 ${c.L[k][1]})</span>`;
   const hd=k=>c.hit[k]?` <b style="color:#c81414">· bad direction, limits −${DIR_PCT}%</b>`:'';
   return [f('wind',c.wv,0)+` from ${compass(c.w.d)} <span class="note">(avg of wind ${Math.round(c.w.s)} and gusts ${Math.round(c.w.g)})</span>`+hd('wind'),c.sw?f('swell',c.sw.h,1)+` from ${compass(c.sw.d)}${c.sw.p?' · '+Math.round(c.sw.p)+' s':''}`+hd('swell'):'']}
@@ -1291,7 +1293,7 @@ function exitWhy(p,c){const L0=passLim(p),dr=dirRange,lab=['green','yellow','red
   out.push(f('wind',c.wv,0,c.w.d)+(c.w.g?` <span class="note">Average of wind ${Math.round(c.w.s)} kn and gusts ${Math.round(c.w.g)} kn.</span>`:''));
   if(c.sw)out.push(f('swell',c.sw.h,1,c.sw.d)+(c.sw.p&&c.pk>=1?` <span class="note">Period ${Math.round(c.sw.p)} s (normal).</span>`:''));else out.push('<span class="note">No swell forecast here: wind only.</span>');
   const K=['wind','swell'].filter(k=>c.lv[k]===c.lvl&&(k==='wind'||c.sw)),nm=K.map(k=>'the '+WXP[k].n.toLowerCase()).join(' and ');
-  const why=c.lvl===0?`<b style="color:${col[0]}">Green</b> because the wind${c.sw?' and the swell are':' is'} below the yellow limits.`:
+  const why=c.cy&&c.lvl===2?`<b style="color:${col[2]}">Red</b> because cyclone ${esc(c.cy.name)} is ${c.cy.km} km from our coast (less than ${CYC_RED_KM} km) and the swell period is ${Math.round(c.sw.p)} s (over ${CYC_RED_S} s): cyclone swell, whatever its height.`:c.lvl===0?`<b style="color:${col[0]}">Green</b> because the wind${c.sw?' and the swell are':' is'} below the yellow limits.`:
     `<b style="color:${col[c.lvl]}">${lab[c.lvl][0].toUpperCase()+lab[c.lvl].slice(1)}</b> because ${nm} ${K.length>1?'are':'is'} above the ${lab[c.lvl]} limit${K.length>1?'s':''}${K.some(k=>c.hit[k])?' (lowered for the bad direction)':''}${K.includes('swell')&&c.pk<1?' (lowered for the long swell period)':''}.`;
   return `<div class="why"><div class="whyv">${why}</div>${out.map(x=>`<div>${x}</div>`).join('')}<div class="note">Tide: ${esc(passStatus(p).t)}. The tide does not change this colour: a red ! on the pass means too shallow.</div></div>`}
 function popAtHtml(ll,title,html,col){L.popup({className:'whyp',maxWidth:290}).setLatLng(ll).setContent(`<b style="color:${col||'#173840'}">${esc(title)}</b>${html}`).openOn(map)}
