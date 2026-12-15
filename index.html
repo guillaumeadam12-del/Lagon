@@ -280,6 +280,10 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .crow{display:flex;align-items:center;gap:8px;background:#fffcf7;border:0;border-radius:10px;padding:8px 10px;font:inherit;color:var(--ink);text-align:left}.crow .ck{flex:1;font-weight:600}.crow small{opacity:.6}.crow.closed{opacity:.55}
 .avail{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:16px;padding:14px;background:#ece7dc;font:inherit;text-align:left;color:var(--ink)}.avail .dot{width:22px;height:22px;border-radius:50%;background:#aaa;flex:none;box-shadow:0 0 0 5px rgba(0,0,0,.06)}.avail span{display:flex;flex-direction:column}.avail b{font-size:19px}.avail small{opacity:.75}
 .avail.on{background:#2b9a5f;color:#fff}.avail.on .dot{background:#fff;box-shadow:0 0 0 5px rgba(255,255,255,.35)}
+.avbox{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:10px;border-radius:14px;background:#ece7dc}.avbox.on{background:#dff3e6}.avtxt{display:flex;align-items:center;gap:8px}.avtxt .dot{width:12px;height:12px;border-radius:50%;background:#9aa}.avbox.on .avtxt .dot{background:#2b9a5f}
+.avchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.avchips .note{margin:0;min-width:38px}.avchips button{min-height:36px;padding:0 10px;border-radius:10px;border:2px solid #e2d6c3;background:#fff;font:inherit;font-weight:600}.avchips button.on{border-color:#2b9a5f;background:#2b9a5f;color:#fff}.avchips button.off.on{border-color:#8a8a8a;background:#8a8a8a}
+.actchips{display:flex;flex-wrap:wrap;gap:6px}.actchips button{min-height:34px;padding:0 10px;border-radius:999px;border:2px solid #e2d6c3;background:#fff;font:inherit;font-size:13px}.actchips button.on{border-color:#e0a030;background:#fff4dd;font-weight:700}
+.asg{display:flex;gap:8px;align-items:center;margin:-4px 0 6px 12px}.asg select{flex:1;min-height:38px}.segs{flex-wrap:wrap}.segs button{min-width:30%}.chk{display:flex;gap:10px;align-items:flex-start;background:#fff;border-radius:12px;padding:10px}.chk input{width:22px;height:22px;margin-top:2px}.chk span{display:flex;flex-direction:column}.chk small{opacity:.8}
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kpis div{background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 2px 8px rgba(14,74,90,.08);display:flex;flex-direction:column}.kpis small{opacity:.65;font-size:12px}.kpis b{font-size:19px}
 .ptab{display:grid;grid-template-columns:1fr 1fr;gap:6px}.ptab label{display:flex;flex-direction:column;font-size:12px;font-weight:600;opacity:.9}.ptab input{min-height:40px}
 details.dcard summary{cursor:pointer;list-style:none}
@@ -448,7 +452,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v215 · 15 Dec 06:40';
+const KEY='lagon.grandbaie.v14',APPV='v216 · 15 Dec 21:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -3739,9 +3743,10 @@ function hotelBook(b,arg){const [hid,ms]=arg.split('|'),h=HOTELS.find(x=>x.id===
 
 // ---- Charter "Boats now" (demo): an Uber-like map of charter boats free now and in the next hours ----
 const DEMO_OP='Demo Charters';
-const CCAT=[['all','All','🌊'],['dive','Scuba diving','🤿'],['exc','Excursion','⛵'],['tow','Buoy towing','🛟'],['para','Parasailing','🪂'],['fish','Fishing','🎣']];
+const CCAT=[['all','All','🌊'],['dive','Scuba diving','🤿'],['walk','Undersea walk','🫧'],['exc','Excursion','⛵'],['taxi','Taxi boat','🚤'],['tow','Buoy towing','🛟'],['para','Parasailing','🪂'],['glass','Glass bottom','🔍'],['fish','Fishing','🎣']];
+const PUNIT={dive:'per person',walk:'per person',tow:'per person',para:'per person',glass:'per person',exc:'whole boat',taxi:'whole boat',fish:'whole boat'};
 const CICO=Object.fromEntries(CCAT.map(c=>[c[0],c[2]]));
-const CDUR={exc:['1 hour','2 hours','Half day','Full day','Sunset'],tow:['15 min ride','30 min ride'],para:['Single flight','Tandem flight'],fish:['Half day','Full day','Night fishing'],dive:['1 dive','2 dives']};
+const CDUR={walk:['Undersea walk (about 30 min)'],taxi:['One way','Return'],glass:['1 hour','2 hours'],exc:['1 hour','2 hours','Half day','Full day','Sunset'],tow:['15 min ride','30 min ride'],para:['Single flight','Tandem flight'],fish:['Half day','Full day','Night fishing'],dive:['1 dive','2 dives']};
 const FLEET=[['Lagoon Explorer','Speed boat',8,0,'exc'],['Blue Marlin','Speed boat',6,0,'exc'],['Coco Cat','Catamaran',20,30,'exc'],['Ti Pirog','Pirogue / traditional',6,45,'exc'],['Sunset Dream','Catamaran',30,60,'exc'],['Glass Bottom 1','Glass bottom',12,90,'exc'],['Ile Plate Express','Speed boat',8,0,'exc'],
   ['Banana Rider','Towing boat · banana & tube',6,0,'tow'],['Tube Tornado','Towing boat · ring & tube',3,30,'tow'],['Sky Rider','Parasail boat',2,0,'para'],['High Flyer','Parasail boat',3,60,'para'],
   ['Marlin Hunter','Sport fishing · 31 ft',6,0,'fish'],['Big Game One','Sport fishing · 36 ft',6,120,'fish'],['Lagoon Line','Lagoon fishing · pirogue',4,45,'fish'],['Dive Boat Orca','Dive boat',10,15,'dive']];
@@ -3766,7 +3771,7 @@ function boatIcon(b,sel){const free=b.inMin===0;return L.divIcon({className:'',i
 function liveRender(b,view){
   const F=fleetInit().concat(opFleet()),win=D.charterWin||60,sel=view&&view.startsWith('lboat:')?view.slice(6):null;
   const cat=D.charterCat||'all';
-  const list=F.filter(x=>x.inMin<=win&&(cat==='all'||x.cat===cat)).map(x=>({x,eta:etaMin(x)})).sort((a,c)=>a.eta-c.eta);
+  const list=F.filter(x=>x.inMin<=win&&(cat==='all'?x.primary!==false:x.cat===cat)).map(x=>({x,eta:etaMin(x)})).sort((a,c)=>a.eta-c.eta);
   if(!LIVE||!document.getElementById('chrMap')){liveStop();
     b.innerHTML=chrTabs('live')+`<div class="livemap"><div id="chrMap"></div><div class="lwin">${[[0,'Now'],[60,'1 h'],[120,'2 h'],[240,'4 h']].map(([m,l])=>`<button type="button" data-win="${m}" class="${win===m?'on':''}">${l}</button>`).join('')}<button type="button" id="dvT" class="${D.diveOn!==false?'on':''}" title="Dive centres">🤿</button></div></div>
       <div class="ccat">${CCAT.map(([k,l,e])=>`<button type="button" data-cat="${k}" class="${(D.charterCat||'all')===k?'on':''}"><span>${e}</span>${l}</button>`).join('')}</div>
@@ -3818,31 +3823,72 @@ const DEMO_OP_LIC='TA-CH-0001 (demo)';
 function chrOps(){const L=[];if(D.op&&D.op.name)L.push({name:D.op.name,lic:D.op.licence||'',verified:opVerified(),base:'Grand Baie'});L.push({name:DEMO_OP,lic:DEMO_OP_LIC,verified:false,base:'Grand Baie'});return L}
 const chrLic=n=>{const o=chrOps().find(x=>x.name===n);return o&&o.lic?o.lic:''};
 const chrOpBy=n=>`<span class="opby">Operated by <b>${esc(n)}</b>${chrLic(n)?' · Licence '+esc(chrLic(n)):''}</span>`;
-function opInit(){if(D.op)return D.op;D.op={name:'Blue Horizon Charters (demo)',phone:'',licence:'TA-CH-0000',licExp:'',insExp:'',pickups:['xfhwuio'],available:false,
-  boats:[{id:'ob1',name:'Horizon One',type:'Speed boat',cat:'exc',cap:8,prices:{'1 hour':4500,'2 hours':8000,'Half day':12000,'Full day':20000,'Sunset':9000}}],trips:[]};save();return D.op}
+function opInit(){if(!D.op)D.op={name:'Blue Horizon Charters (demo)',phone:'',licence:'TA-CH-0000',licExp:'',insExp:'',pickups:['xfhwuio'],
+  boats:[{id:'ob1',name:'Horizon One',type:'Speed boat',cat:'exc',cap:8,prices:{'1 hour':4500,'2 hours':8000,'Half day':12000,'Full day':20000,'Sunset':9000}}],trips:[]};
+  const o=D.op;o.skippers=o.skippers||[];if(o.lastMin==null)o.lastMin=true;if(o.ahead==null)o.ahead=true;
+  o.boats.forEach(x=>{if(!x.acts){x.acts=[x.cat||'exc'];const P={};Object.entries(x.prices||{}).forEach(([d,v])=>{P[(x.cat||'exc')+'|'+d]=v});x.prices=P} // older boats: one activity, prices per duration
+    if(x.avail===undefined)x.avail=o.available?{from:Date.now(),until:opDayEnd()}:null});
+  return o}
 const opVerified=()=>{const o=D.op;if(!o)return false;const ok=d=>d&&new Date(d+'T12:00')>Date.now();return !!o.licence&&ok(o.licExp)&&ok(o.insExp)};
 function opPick(){const o=D.op,sp=D.spots.find(x=>x.id===(o.pickups||[])[0])||homePort();return [sp.lat,sp.lng]}
-function opFleet(){const o=D.op;if(!o||!o.available)return [];const p=opPick();return o.boats.map((b,i)=>({id:'op'+b.id,name:b.name,type:b.type,cap:b.cap,inMin:0,cat:b.cat,pts:[p,[p[0]+0.0004*(i+1),p[1]+0.0004*(i+1)]],pos:0,dir:1,kn:b.cat==='exc'?18:10,op:true,prices:b.prices}))}
+function opDayEnd(){const d=new Date();d.setHours(18,30,0,0);return Math.max(d.getTime(),Date.now()+3600e3)} // about sunset
+// Last-minute availability of one boat: {from, until} in ms, or null (not available)
+function avState(x){const a=x.avail,t=Date.now();if(!a||a.until<=t)return{on:false,txt:'Not available'};
+  if(a.from>t){const m=Math.round((a.from-t)/6e4);return{on:true,soon:true,inMin:m,txt:'Free in '+(m<60?m+' min':Math.round(m/60)+' h')+' · until '+hm(a.until)}}
+  return{on:true,inMin:0,txt:'Free now · until '+hm(a.until)}}
+function opFleet(){const o=D.op;if(!o||o.lastMin===false)return [];const p=opPick();const out=[];
+  o.boats.forEach((b,i)=>{const st=avState(b);if(!st.on||st.inMin>240)return;(b.acts||[b.cat]).forEach((act,k)=>{const pr={};(CDUR[act]||CDUR.exc).forEach(d=>{if(b.prices&&b.prices[act+'|'+d])pr[d]=b.prices[act+'|'+d]});
+    out.push({id:'op'+b.id+'_'+act,boat:b.id,name:b.name,type:b.type,cap:b.cap,inMin:st.inMin,cat:act,primary:k===0,pts:[p,[p[0]+0.0004*(i+1),p[1]+0.0004*(i+1)]],pos:0,dir:1,kn:['exc','taxi','fish'].includes(act)?18:10,op:true,prices:pr})})});return out}
 function opTrips(){const o=D.op;if(!o)return [];return (o.trips||[]).filter(t=>t.seats>0&&new Date(t.date+'T'+t.time).getTime()>Date.now()-3600e3).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))}
-function charterPro(b,view){const o=opInit(),tab=D.pro.ctab||'today',mine=D.cases.filter(c=>c.to===o.name).sort((a,c)=>c.created-a.created);
-  if(view&&view.startsWith('case:'))return proCase(b,mine.find(c=>c.id===view.slice(5)));
-  const tabs=`<div class="seg">${[['today','Today'],['fleet','Fleet & prices'],['trips','Shared trips'],['profile','Profile']].map(([k,l])=>`<button type="button" data-ct="${k}" class="${tab===k?'on':''}">${l}</button>`).join('')}</div>`;
-  const head=`<div class="dboat" style="cursor:default"><div><small>Charter operator</small><b>${esc(o.name)}</b><span>${opVerified()?'✓ Verified: licence and insurance valid':'⚠ Not verified yet: add licence and insurance in Profile'}</span></div>
+const opSkip=(o,id)=>(o.skippers||[]).find(k=>k.id===id);
+// quick availability chips for one boat: free now, or in 1 2 3 4 hours, until a chosen time; or off
+function avChips(x){const st=avState(x),hrs=[[0,'Now'],[1,'1 h'],[2,'2 h'],[3,'3 h'],[4,'4 h']],cur=st.on?Math.round(st.inMin/60):-1;
+  return `<div class="avbox ${st.on?'on':''}"><div class="avtxt"><span class="dot"></span><b>${esc(st.txt)}</b></div>
+    <div class="avchips"><span class="note">Free</span>${hrs.map(([h,l])=>`<button type="button" data-av="${x.id}|${h}" class="${st.on&&cur===h?'on':''}">${h?'in '+l:l}</button>`).join('')}<button type="button" data-av="${x.id}|off" class="${st.on?'':'on'} off">Off</button></div>
+    ${st.on?`<div class="avchips"><span class="note">Until</span>${[['2','+2 h'],['4','+4 h'],['dusk','Sunset']].map(([k,l])=>`<button type="button" data-avu="${x.id}|${k}">${l}</button>`).join('')}</div>`:''}</div>`}
+function avSet(o,id,h){const x=o.boats.find(y=>y.id===id);if(!x)return;if(h==='off'){x.avail=null;return}const from=Date.now()+(+h)*3600e3;x.avail={from,until:Math.max(opDayEnd(),from+2*3600e3)}}
+function avUntil(o,id,k){const x=o.boats.find(y=>y.id===id);if(!x||!x.avail)return;x.avail.until=k==='dusk'?opDayEnd():Math.max(x.avail.from,Date.now())+(+k)*3600e3}
+function opActs(x){return (x.acts||[]).map(a=>CICO[a]||'').join(' ')}
+// The operator side. Individual: one boat, the owner is the skipper. Company: several boats, a team of skippers, each boat can be given to a skipper.
+function charterPro(b,view){const o=opInit();
+  if(view&&view.startsWith('case:')){const mine=D.cases.filter(c=>c.to===o.name);return proCase(b,mine.find(c=>c.id===view.slice(5)))}
+  if(!o.kind){ // first time: individual or company
+    b.innerHTML=`<h3 style="margin:4px 0 0;font-size:22px">How do you run your charters?</h3><p class="note">Flowt adapts to you. You can change this later in Profile.</p>
+      <button class="tile" type="button" data-okind="solo"><span class="ti" style="background:#1f9aa0;font-size:22px">🧑‍✈️</span><span><b>Individual</b><small>I run my own boat, I am the skipper</small></span><span class="arr">›</span></button>
+      <button class="tile" type="button" data-okind="company"><span class="ti" style="background:#0e4a5a;font-size:22px">🏢</span><span><b>Company</b><small>Several boats and skippers, I manage them</small></span><span class="arr">›</span></button>`;
+    b.querySelectorAll('[data-okind]').forEach(x=>x.onclick=()=>{o.kind=x.dataset.okind;if(o.kind==='solo')o.boats=o.boats.slice(0,1);save();charterPro(b)});return}
+  const solo=o.kind==='solo',as=D.pro.as&&opSkip(o,D.pro.as);
+  const mine=D.cases.filter(c=>c.to===o.name).sort((a,c)=>c.created-a.created);
+  if(as)return skipperView(b,o,as,mine);
+  const tabsL=solo?[['today','Today'],['fleet','My boat'],['trips','Shared trips'],['profile','Profile']]:[['today','Today'],['fleet','Boats & prices'],['team','Skippers'],['trips','Shared trips'],['profile','Profile']];
+  let tab=D.pro.ctab||'today';if(!tabsL.some(t=>t[0]===tab))tab='today';
+  const tabs=`<div class="seg segs">${tabsL.map(([k,l])=>`<button type="button" data-ct="${k}" class="${tab===k?'on':''}">${l}</button>`).join('')}</div>`;
+  const head=`<div class="dboat" style="cursor:default"><div><small>${solo?'Charter · individual':'Charter company · '+o.boats.length+' boat'+(o.boats.length>1?'s':'')}</small><b>${esc(o.name)}</b><span>${opVerified()?'✓ Verified: licence and insurance valid':'⚠ Not verified yet: add licence and insurance in Profile'}</span></div>
     <div class="dstats"><button class="ed" data-pro="setup" style="border:0;background:none;color:#fff;font:inherit;margin-left:auto">Change ›</button></div></div>`;
+  const reqs=list=>list.length?list.map(c=>proCaseHtml(c,unread('pro',o.name).some(n=>n.case===c.id),`${esc(c.when||'')}${c.price?' · Rs '+(+c.price).toLocaleString('en-GB'):''}`,esc(c.details||''))
+      +(!solo&&['new','accepted'].includes(c.status||'new')?`<div class="asg"><span class="note">Boat</span><select data-asg="${c.id}"><option value="">Choose a boat…</option>${o.boats.map(x=>`<option value="${x.id}" ${c.oboat===x.id?'selected':''}>${esc(x.name)}${x.skipper&&opSkip(o,x.skipper)?' · '+esc(opSkip(o,x.skipper).name):''}</option>`).join('')}</select></div>`:'')).join('')
+    :'<p class="note">No requests yet. Set a boat free, then open Charter → Boats now as a client to try.</p>';
   let h='';
   if(tab==='today'){const acc=mine.filter(c=>['accepted','progress','done'].includes(c.status)),m0=new Date();m0.setDate(1);m0.setHours(0,0,0,0);
-    const rev=acc.filter(c=>c.created>=m0.getTime()).reduce((a,c)=>a+(+c.price||0),0),pend=mine.filter(c=>c.status==='new').length;
-    h=`<button type="button" id="opAv" class="avail ${o.available?'on':''}"><span class="dot"></span><span><b>${o.available?'Available':'Not available'}</b><small>${o.available?'Your boats show on the clients\' map now':'Tap to show your boats on the clients\' map'}</small></span></button>
-    <div class="kpis"><div><small>New requests</small><b>${pend}</b></div><div><small>This month</small><b>Rs ${rev.toLocaleString('en-GB')}</b></div><div><small>You keep</small><b>Rs ${Math.round(rev*(1-COMMISSION)).toLocaleString('en-GB')}</b></div><div><small>Rating</small><b>⭐ 4.8</b></div></div>
-    <h3 style="margin:6px 0 0;font-size:17px">Bookings</h3>
-    ${mine.length?mine.map(c=>proCaseHtml(c,unread('pro',o.name).some(n=>n.case===c.id),`${esc(c.when||'')}${c.price?' · Rs '+(+c.price).toLocaleString('en-GB'):''}`,esc(c.details||''))).join('')
-      :'<p class="note">No bookings yet. Switch to Available, then open Charter → Boats now as a client to try a booking.</p>'}
-    <p class="note">Commission ${Math.round(COMMISSION*100)}% per booking (demo figure).</p>`}
-  if(tab==='fleet'){h=o.boats.map(x=>`<div class="dcard"><div class="dtop"><span style="font-size:28px">${CICO[x.cat]}</span><div class="dname" style="cursor:default"><small>${esc(x.type)} · up to ${x.cap} guests</small><b>${esc(x.name)}</b></div><button class="btn alt" type="button" data-delboat="${x.id}" style="min-height:36px;padding:0 10px">Remove</button></div>
-      <div class="ptab">${(CDUR[x.cat]||CDUR.exc).map(d=>`<label><span>${d}</span><input type="number" inputmode="numeric" data-price="${x.id}|${d}" value="${x.prices&&x.prices[d]||''}" placeholder="Rs"></label>`).join('')}</div></div>`).join('')+
-    `<details class="dcard"><summary><b>+ Add a boat</b></summary><form id="obForm" style="display:flex;flex-direction:column;gap:10px;margin-top:10px">${field('obN','Boat name','text','')}
-      <div class="grid2">${svcSelect('obC','Activity',CCAT.filter(c=>c[0]!=='all').map(c=>c[1]))}${field('obCap','Max guests','number','8')}</div>${field('obT','Boat type','text','','e.g. Speed boat 25 ft')}
-      <button class="btn" type="submit">Add boat</button></form></details><p class="note">Prices are fixed and shown to clients before they book.</p>`}
+    const rev=acc.filter(c=>c.created>=m0.getTime()).reduce((a,c)=>a+(+c.price||0),0),pend=mine.filter(c=>c.status==='new').length,free=o.boats.filter(x=>avState(x).on).length;
+    const modes=`<p class="note" style="margin:0">${o.lastMin!==false?'⚡ Last-minute: clients see your free boats on the map for the next 1 to 4 hours.':'⚡ Last-minute is off (Profile).'} ${o.ahead!==false?'📅 Clients can also send booking requests for later.':''}</p>`;
+    if(solo){const x=o.boats[0];h=x?`<div class="dcard"><div class="dtop"><span style="font-size:28px">${opActs(x)||'⛵'}</span><div class="dname" style="cursor:default"><small>${esc(x.type)} · up to ${x.cap} guests</small><b>${esc(x.name)}</b></div></div>${avChips(x)}</div>`:'<p class="note">Add your boat in My boat.</p>'}
+    else h=`<h3 style="margin:2px 0 0;font-size:17px">Fleet today · ${free} of ${o.boats.length} free</h3>`+o.boats.map(x=>{const sk=x.skipper&&opSkip(o,x.skipper);return `<div class="dcard"><div class="dtop"><span style="font-size:24px">${opActs(x)||'⛵'}</span><div class="dname" style="cursor:default"><small>${esc(x.type)} · up to ${x.cap}${sk?' · 🧑‍✈️ '+esc(sk.name):' · no skipper'}</small><b>${esc(x.name)}</b></div></div>${avChips(x)}</div>`}).join('');
+    h+=modes+`<div class="kpis"><div><small>New requests</small><b>${pend}</b></div><div><small>This month</small><b>Rs ${rev.toLocaleString('en-GB')}</b></div><div><small>You keep</small><b>Rs ${Math.round(rev*(1-COMMISSION)).toLocaleString('en-GB')}</b></div><div><small>Rating</small><b>⭐ 4.8</b></div></div>
+      <h3 style="margin:6px 0 0;font-size:17px">Requests and bookings</h3>${reqs(mine)}<p class="note">Commission ${Math.round(COMMISSION*100)}% per booking (demo figure).</p>`}
+  if(tab==='fleet'){h=o.boats.map(x=>{const acts=x.acts||[];return `<div class="dcard"><div class="dtop"><span style="font-size:26px">${opActs(x)||'⛵'}</span><div class="dname" style="cursor:default"><small>${esc(x.type)} · up to ${x.cap} guests</small><b>${esc(x.name)}</b></div>${solo?'':`<button class="btn alt" type="button" data-delboat="${x.id}" style="min-height:36px;padding:0 10px">Remove</button>`}</div>
+      <label class="f">Activities</label><div class="actchips">${CCAT.filter(c=>c[0]!=='all').map(([k,l,e])=>`<button type="button" data-act="${x.id}|${k}" class="${acts.includes(k)?'on':''}">${e} ${l}</button>`).join('')}</div>
+      ${acts.map(a=>`<label class="f">${CICO[a]} ${(CCAT.find(c=>c[0]===a)||[])[1]} · price ${PUNIT[a]}</label><div class="ptab">${(CDUR[a]||CDUR.exc).map(d=>`<label><span>${d}</span><input type="number" inputmode="numeric" data-price="${x.id}|${a}|${d}" value="${x.prices&&x.prices[a+'|'+d]||''}" placeholder="Rs"></label>`).join('')}</div>`).join('')}
+      ${solo?'':`<div><label class="f">Skipper</label><select data-bsk="${x.id}"><option value="">No skipper</option>${o.skippers.map(k=>`<option value="${k.id}" ${x.skipper===k.id?'selected':''}>${esc(k.name)}</option>`).join('')}</select></div>`}</div>`}).join('')+
+    (solo&&o.boats.length?`<p class="note">More than one boat? Switch to Company in Profile.</p>`:`<details class="dcard" ${o.boats.length?'':'open'}><summary><b>+ Add a boat</b></summary><form id="obForm" style="display:flex;flex-direction:column;gap:10px;margin-top:10px">${field('obN','Boat name','text','')}
+      <div class="grid2">${field('obT','Boat type','text','','e.g. Speed boat 25 ft')}${field('obCap','Max guests','number','8')}</div>
+      <label class="f">Activities</label><div class="actchips" id="obActs">${CCAT.filter(c=>c[0]!=='all').map(([k,l,e])=>`<button type="button" data-nact="${k}">${e} ${l}</button>`).join('')}</div>
+      <button class="btn" type="submit">Add boat</button></form></details>`)+`<p class="note">Prices are fixed and shown to clients before they book.</p>`}
+  if(tab==='team'){h=`<p class="note" style="margin:0">Add your skippers, give each one a boat, and give them the app: on their phone they only see their boat, set it free, and see their trips.</p>`+
+    o.skippers.map(k=>{const bs=o.boats.filter(x=>x.skipper===k.id);return `<div class="dcard"><div class="dtop"><span style="font-size:26px">🧑‍✈️</span><div class="dname" style="cursor:default"><small>${esc(k.phone||'no phone')}</small><b>${esc(k.name)}</b><span>${bs.length?bs.map(x=>esc(x.name)).join(', '):'No boat yet: choose one in Boats & prices'}</span></div><button class="btn alt" type="button" data-delsk="${k.id}" style="min-height:36px;padding:0 10px">Remove</button></div>
+      <div class="grid2"><button class="btn" type="button" data-give="${k.id}">Give the app</button><button class="btn alt" type="button" data-asview="${k.id}">See their screen</button></div></div>`}).join('')+
+    `<details class="dcard" ${o.skippers.length?'':'open'}><summary><b>+ Add a skipper</b></summary><form id="skForm" style="display:flex;flex-direction:column;gap:10px;margin-top:10px">${field('skN','Name','text','')}${field('skP','Phone / WhatsApp','tel','')}
+      <button class="btn" type="submit">Add skipper</button></form></details>`}
   if(tab==='trips'){h=`<div class="dcard"><b>Publish a shared trip</b><small class="note">Sell the empty seats of a trip already planned, per person.</small>
       <form id="tpForm" style="display:flex;flex-direction:column;gap:10px">${svcSelect('tpB','Boat',o.boats.map(x=>x.name))}${field('tpD','Destination','text','','e.g. Ilot Gabriel, Coin de Mire')}
       <div class="grid2">${field('tpDt','Date','date',new Date().toISOString().slice(0,10))}${field('tpTm','Time','time','10:00')}</div>
@@ -3850,22 +3896,51 @@ function charterPro(b,view){const o=opInit(),tab=D.pro.ctab||'today',mine=D.case
       <div><label class="f" for="tpF">Pick-up</label><select id="tpF">${D.spots.map(sp=>`<option>${esc(sp.name)}</option>`).join('')}</select></div>
       <button class="btn coral" type="submit">Publish</button></form></div>
     ${(o.trips||[]).length?(o.trips||[]).slice().reverse().map(t=>`<div class="crow"><span class="cst" style="background:#5b21b6">${t.seats} left</span><span class="ck">${esc(t.dest)}</span><small>${esc(t.date.slice(5))} ${esc(t.time)}</small><button class="btn alt" type="button" data-deltrip="${t.id}" style="min-height:30px;padding:0 8px">✕</button></div>`).join(''):''}`}
-  if(tab==='profile'){h=`<form id="opForm" style="display:flex;flex-direction:column;gap:10px">${field('opN','Company name','text',o.name)}${field('opPh','Phone / WhatsApp','tel',o.phone)}
+  if(tab==='profile'){h=`<form id="opForm" style="display:flex;flex-direction:column;gap:10px">
+      <label class="f">You are</label><div class="seg" id="opKind"><button type="button" data-k="solo" class="${solo?'on':''}">Individual</button><button type="button" data-k="company" class="${solo?'':'on'}">Company</button></div>
+      ${field('opN',solo?'Your name or business name':'Company name','text',o.name)}${field('opPh','Phone / WhatsApp','tel',o.phone)}
       <div class="grid2">${field('opL','Tourism Authority licence no.','text',o.licence)}${field('opLe','Licence expiry','date',o.licExp)}</div>${field('opIe','Insurance expiry','date',o.insExp)}
+      <label class="f">How clients book you</label>
+      <label class="chk"><input type="checkbox" id="opLm" ${o.lastMin!==false?'checked':''}> <span><b>⚡ Last minute</b><small>Your free boats show on the clients' map for the next 1 to 4 hours</small></span></label>
+      <label class="chk"><input type="checkbox" id="opAh" ${o.ahead!==false?'checked':''}> <span><b>📅 Booking requests</b><small>Clients ask for a date; you reply with your offer</small></span></label>
       <div><label class="f">Pick-up points</label><div class="plist">${D.spots.map(sp=>`<label class="pick ${(o.pickups||[]).includes(sp.id)?'on':''}" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-pu="${sp.id}" ${(o.pickups||[]).includes(sp.id)?'checked':''}>${esc(sp.name)}</label>`).join('')}</div></div>
       <button class="btn" type="submit">Save</button></form><p class="note">The ✓ Verified badge shows to clients when the licence and insurance are valid. Later, Imersea checks the documents.</p>`}
-  b.innerHTML=head+tabs+h;
-  b.querySelectorAll('[data-ct]').forEach(x=>x.onclick=()=>{D.pro.ctab=x.dataset.ct;save();charterPro(b)});
-  if($('opAv'))$('opAv').onclick=()=>{o.available=!o.available;save();charterPro(b);flash(o.available?'You are available: your boats show on the map':'You are hidden from the map')};
-  b.querySelectorAll('[data-price]').forEach(x=>x.onchange=()=>{const [id,d]=x.dataset.price.split('|'),bt=o.boats.find(y=>y.id===id);bt.prices=bt.prices||{};bt.prices[d]=+x.value||0;save();flash('Price saved')});
-  b.querySelectorAll('[data-delboat]').forEach(x=>x.onclick=()=>{o.boats=o.boats.filter(y=>y.id!==x.dataset.delboat);save();charterPro(b)});
-  if($('obForm'))$('obForm').onsubmit=e=>{e.preventDefault();const n=$('obN').value.trim();if(!n)return flash('Give the boat a name');const c=CCAT.find(y=>y[1]===$('obC').value)[0];o.boats.push({id:'ob'+Date.now().toString(36),name:n,type:$('obT').value.trim()||$('obC').value,cat:c,cap:+$('obCap').value||6,prices:{}});save();charterPro(b);flash('Boat added: set its prices')};
-  if($('tpForm'))$('tpForm').onsubmit=e=>{e.preventDefault();const d=$('tpD').value.trim();if(!d)return flash('Add a destination');o.trips=o.trips||[];o.trips.push({id:'t'+Date.now().toString(36),boat:$('tpB').value,dest:d,date:$('tpDt').value,time:$('tpTm').value,seats:+$('tpS').value||1,price:+$('tpP').value||0,from:$('tpF').value});save();charterPro(b);flash('Shared trip published')};
-  b.querySelectorAll('[data-deltrip]').forEach(x=>x.onclick=()=>{o.trips=o.trips.filter(y=>y.id!==x.dataset.deltrip);save();charterPro(b)});
+  b.innerHTML=head+tabs+h;opWire(b,o)}
+function opWire(b,o){const re=()=>charterPro(b);
+  b.querySelectorAll('[data-ct]').forEach(x=>x.onclick=()=>{D.pro.ctab=x.dataset.ct;save();re()});
+  b.querySelectorAll('[data-av]').forEach(x=>x.onclick=()=>{const [id,h]=x.dataset.av.split('|');avSet(o,id,h);save();re();flash(h==='off'?'Not available: hidden from the map':h==='0'?'Free now: shows on the clients\' map':'Free in '+h+' h: shows on the map now as coming soon')});
+  b.querySelectorAll('[data-avu]').forEach(x=>x.onclick=()=>{const [id,k]=x.dataset.avu.split('|');avUntil(o,id,k);save();re()});
+  b.querySelectorAll('[data-asg]').forEach(x=>x.onchange=()=>{const c=D.cases.find(y=>y.id===x.dataset.asg);if(!c)return;c.oboat=x.value||null;const bt=o.boats.find(y=>y.id===x.value),sk=bt&&bt.skipper&&opSkip(o,bt.skipper);save();flash(bt?'Given to '+bt.name+(sk?' · '+sk.name+' sees it on their phone':''):'No boat')});
+  b.querySelectorAll('[data-price]').forEach(x=>x.onchange=()=>{const [id,a,d]=x.dataset.price.split('|'),bt=o.boats.find(y=>y.id===id);bt.prices=bt.prices||{};bt.prices[a+'|'+d]=+x.value||0;save();flash('Price saved')});
+  b.querySelectorAll('[data-act]').forEach(x=>x.onclick=()=>{const [id,k]=x.dataset.act.split('|'),bt=o.boats.find(y=>y.id===id);bt.acts=bt.acts||[];bt.acts=bt.acts.includes(k)?bt.acts.filter(a=>a!==k):bt.acts.concat([k]);if(!bt.acts.length){bt.acts=[k];flash('A boat needs at least one activity')}save();re()});
+  b.querySelectorAll('[data-bsk]').forEach(x=>x.onchange=()=>{const bt=o.boats.find(y=>y.id===x.dataset.bsk);bt.skipper=x.value||null;save();flash('Skipper saved')});
+  b.querySelectorAll('[data-delboat]').forEach(x=>x.onclick=()=>{o.boats=o.boats.filter(y=>y.id!==x.dataset.delboat);save();re()});
+  if($('obActs'))$('obActs').onclick=e=>{const t=e.target.closest('[data-nact]');if(t)t.classList.toggle('on')};
+  if($('obForm'))$('obForm').onsubmit=e=>{e.preventDefault();const n=$('obN').value.trim();if(!n)return flash('Give the boat a name');const acts=[...$('obActs').querySelectorAll('.on')].map(y=>y.dataset.nact);if(!acts.length)return flash('Choose at least one activity');
+    o.boats.push({id:'ob'+Date.now().toString(36),name:n,type:$('obT').value.trim()||'Boat',acts,cat:acts[0],cap:+$('obCap').value||6,prices:{},avail:null,skipper:null});save();re();flash('Boat added: set its prices')};
+  if($('skForm'))$('skForm').onsubmit=e=>{e.preventDefault();const n=$('skN').value.trim();if(!n)return flash('Add the skipper\'s name');o.skippers.push({id:'sk'+Date.now().toString(36),name:n,phone:$('skP').value.trim(),code:Math.random().toString(36).slice(2,8).toUpperCase()});save();re();flash('Skipper added: give them a boat in Boats & prices')};
+  b.querySelectorAll('[data-delsk]').forEach(x=>x.onclick=()=>{o.skippers=o.skippers.filter(k=>k.id!==x.dataset.delsk);o.boats.forEach(y=>{if(y.skipper===x.dataset.delsk)y.skipper=null});save();re()});
+  b.querySelectorAll('[data-give]').forEach(x=>x.onclick=()=>{const k=opSkip(o,x.dataset.give),bs=o.boats.filter(y=>y.skipper===k.id).map(y=>y.name).join(', ')||'(no boat yet)';
+    const msg=`Hi ${k.name}, ${o.name} gives you the Flowt app for ${bs}. Open https://guillaumeadam12-del.github.io/Lagon/ then Pro → enter the skipper code ${k.code}. You will see your boat, set it free for last-minute trips and see your bookings.`;
+    modal(`<h2>🧑‍✈️ Give the app to ${esc(k.name)}</h2><p class="note">Send this to ${esc(k.name)}. With the code, their phone opens on the skipper screen: their boat only, no prices and no other boats.</p><div class="dcard" style="text-align:center"><small>Skipper code</small><b style="font-size:28px;letter-spacing:4px">${esc(k.code)}</b></div>
+      <div class="btns">${k.phone?`<a class="btn" href="https://wa.me/${esc(k.phone.replace(/[^0-9]/g,''))}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Send by WhatsApp</a>`:''}<button class="btn alt" type="button" id="skCopy">Copy the message</button><button class="btn alt" data-a="close">Close</button></div>
+      <p class="note">Demo: until the online accounts are ready, the code works on this phone only (use "See their screen").</p>`);
+    $('skCopy').onclick=async()=>{try{await navigator.clipboard.writeText(msg);flash('Copied')}catch(e){flash(msg)}}});
+  b.querySelectorAll('[data-asview]').forEach(x=>x.onclick=()=>{D.pro.as=x.dataset.asview;save();re()});
+  if($('tpForm'))$('tpForm').onsubmit=e=>{e.preventDefault();const d=$('tpD').value.trim();if(!d)return flash('Add a destination');o.trips=o.trips||[];o.trips.push({id:'t'+Date.now().toString(36),boat:$('tpB').value,dest:d,date:$('tpDt').value,time:$('tpTm').value,seats:+$('tpS').value||1,price:+$('tpP').value||0,from:$('tpF').value});save();re();flash('Shared trip published')};
+  b.querySelectorAll('[data-deltrip]').forEach(x=>x.onclick=()=>{o.trips=o.trips.filter(y=>y.id!==x.dataset.deltrip);save();re()});
+  if($('opKind'))$('opKind').onclick=e=>{const k=e.target.closest('[data-k]');if(!k)return;if(k.dataset.k==='solo'&&o.boats.length>1&&!confirm('Individual keeps one boat only. Keep '+o.boats[0].name+' and remove the others?'))return;
+    o.kind=k.dataset.k;if(o.kind==='solo'){o.boats=o.boats.slice(0,1)}save();re()};
   if($('opForm')){b.querySelectorAll('[data-pu]').forEach(x=>x.onchange=()=>x.closest('label').classList.toggle('on',x.checked));
     $('opForm').onsubmit=e=>{e.preventDefault();const old=o.name,nn=$('opN').value.trim()||old;D.cases.forEach(c=>{if(c.to===old)c.to=nn});D.notifs.forEach(n=>{if(n.co===old)n.co=nn});
-      Object.assign(o,{name:nn,phone:$('opPh').value.trim(),licence:$('opL').value.trim(),licExp:$('opLe').value,insExp:$('opIe').value,pickups:[...b.querySelectorAll('[data-pu]:checked')].map(x=>x.dataset.pu)});D.pro.company=nn;save();charterPro(b);flash('Profile saved')}}}
-
+      Object.assign(o,{name:nn,phone:$('opPh').value.trim(),licence:$('opL').value.trim(),licExp:$('opLe').value,insExp:$('opIe').value,lastMin:$('opLm').checked,ahead:$('opAh').checked,pickups:[...b.querySelectorAll('[data-pu]:checked')].map(x=>x.dataset.pu)});D.pro.company=nn;save();re();flash('Profile saved')}}}
+// What a skipper sees on their phone: only their boat(s), last-minute availability, and the trips given to them
+function skipperView(b,o,k,mine){const bs=o.boats.filter(x=>x.skipper===k.id),ids=bs.map(x=>x.id),mineK=mine.filter(c=>ids.includes(c.oboat));
+  b.innerHTML=`<div class="dboat" style="cursor:default"><div><small>Skipper · ${esc(o.name)}</small><b>🧑‍✈️ ${esc(k.name)}</b><span>${bs.length?bs.map(x=>esc(x.name)).join(', '):'No boat given yet'}</span></div></div>
+    ${bs.map(x=>`<div class="dcard"><div class="dtop"><span style="font-size:26px">${opActs(x)||'⛵'}</span><div class="dname" style="cursor:default"><small>${esc(x.type)} · up to ${x.cap} guests</small><b>${esc(x.name)}</b></div></div>${avChips(x)}</div>`).join('')||'<p class="note">Your manager has not given you a boat yet.</p>'}
+    <h3 style="margin:6px 0 0;font-size:17px">My trips</h3>${mineK.length?mineK.map(c=>proCaseHtml(c,false,esc(c.when||''),esc(c.details||''))).join(''):'<p class="note">No trip given to you yet. When the manager gives you a booking, it shows here.</p>'}
+    <button class="btn alt" type="button" id="skBack">‹ Back to the manager screen (demo)</button>`;
+  opWire(b,o);$('skBack').onclick=()=>{D.pro.as=null;save();charterPro(b)}}
 // ---- Professional section: a provider sees the requests (cases) sent to it ----
 // For now cases live on this phone: requests sent from "My boat" are filed here under the provider's name.
 // With the online database, each provider will receive them on their own phone.
@@ -4331,8 +4406,10 @@ function proRender(view){const b=$('proBody'),me=D.pro.company;
   if(D.pro.kind==='charter'&&me&&view!=='setup')return charterPro(b,view);
   if(!me||view==='setup'){
     b.innerHTML=`<div class="chrhero"><b>Professional space</b><small>Choose your company to see the requests boat owners send you.</small></div>
-    <button type="button" class="tile" data-co="__charter" style="margin-bottom:8px"><span class="ti" style="background:#e0a030"><svg viewBox="0 0 24 24"><path d="M12 3v13"/><path d="M12 4l7 10h-7"/><path d="M3 18c3 2 6 2 9 0s6-2 9 0"/></svg></span><span><b>Charter operator account</b><small>Demo: availability, fleet, prices, shared trips</small></span><span class="arr">›</span></button>
-    <div class="plist">${proCompanies().map(([n,r])=>`<button type="button" class="pick ${me===n?'on':''}" data-co="${esc(n)}"><b>${esc(n)}</b><small>${esc(r.join(' · '))}</small></button>`).join('')}</div>`;return}
+    <button type="button" class="tile" data-co="__charter" style="margin-bottom:8px"><span class="ti" style="background:#e0a030"><svg viewBox="0 0 24 24"><path d="M12 3v13"/><path d="M12 4l7 10h-7"/><path d="M3 18c3 2 6 2 9 0s6-2 9 0"/></svg></span><span><b>Charter operator account</b><small>Individual or company: boats free now, prices, skippers</small></span><span class="arr">›</span></button>
+    <form id="skCode" class="dcard" style="display:flex;gap:8px;align-items:flex-end;margin-bottom:8px"><div style="flex:1">${field('skC','Skipper? Enter the code from your manager','text','','e.g. K7Q2XM')}</div><button class="btn" type="submit" style="min-height:44px">Open</button></form>
+    <div class="plist">${proCompanies().map(([n,r])=>`<button type="button" class="pick ${me===n?'on':''}" data-co="${esc(n)}"><b>${esc(n)}</b><small>${esc(r.join(' · '))}</small></button>`).join('')}</div>`;$('skCode').onsubmit=e=>{e.preventDefault();const c=$('skC').value.trim().toUpperCase(),o=D.op&&opInit(),k=o&&o.skippers.find(x=>x.code===c);
+      if(!k)return flash('Unknown code. Ask your manager for the code (demo: codes work on this phone only).');D.pro.company=o.name;D.pro.kind='charter';D.pro.as=k.id;save();proRender()};return}
   const mine=D.cases.filter(c=>c.to===me||c.via===me).sort((a,b)=>b.created-a.created),f=D.pro.filter||'open';
   const cnt=k=>mine.filter(c=>c.status===k).length,open=mine.filter(c=>!['done','declined'].includes(c.status));
   const list=f==='open'?open:f==='all'?mine:mine.filter(c=>c.status===f);
