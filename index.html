@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Sora:ital,wght@1,800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm, practical skipper's tool
    IDEA: a nautical chart card clipped to the helm
@@ -267,7 +267,17 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .dstrip{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}.dchip{display:inline-flex;flex-direction:column;align-items:center;min-width:36px;padding:3px 4px;border-radius:8px;font-weight:800;color:#fff;font-size:14px}.dchip small{font-size:10px;font-weight:600;opacity:.9}
 .dchip.ok{background:#2b9a5f}.dchip.warn{background:#d89000}.dchip.no{background:#c9c3b6}
 .dayrow{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 2px 8px rgba(14,74,90,.08)}.dayrow>div{flex:1}.dayrow .btn{min-height:40px;padding:0 14px}.dayrow.no{opacity:.7}
-.cfull{position:fixed;inset:0;z-index:60;background:#0b2f3a}.cfull #chrMap{position:absolute;inset:0;height:auto;min-height:0}
+.cfull{position:fixed;inset:0;z-index:60;background:#0b2f3a}
+/* charter client look: satellite lagoon with a light veil, one round font (Nunito), two sizes, white + turquoise + one strong green */
+.cfull,.cfull *{font-family:Nunito,system-ui,sans-serif!important}.cfull{--cbig:19px;--csm:14px;--cturq:#14a3a8;--cgreen:#13b25a}
+.cfull .leaflet-tile-pane{filter:saturate(1.15) brightness(1.06) contrast(.94)}.cfull .leaflet-tile-pane::after{content:'';position:absolute;left:-1e5px;top:-1e5px;width:2e5px;height:2e5px;background:rgba(255,255,255,.14);pointer-events:none;z-index:999}
+.cfull .csheet{background:#fff}.cfull .cq{font-size:var(--cbig);font-weight:800;color:#0e4a5a;padding:2px 4px 0}.cfull .csum{font-size:var(--csm)}.cfull .csum b{font-weight:800}
+.cfull .case b,.cfull .dcard b,.cfull h3{font-size:var(--cbig)!important;font-weight:800}.cfull .case span,.cfull .case small,.cfull .note,.cfull .ccat2 button small{font-size:var(--csm)!important}
+.cfull .ccat2 button{background:#fff;border:2px solid #e3f6f5}.cfull .ccat2 button.on{border-color:var(--cturq);background:#e3f6f5;color:#0e4a5a}.cfull .cplan{border-color:var(--cturq)}
+.cfull .lboat.free{background:var(--cgreen);width:40px;height:40px;font-size:19px;box-shadow:0 0 0 5px rgba(19,178,90,.35),0 2px 8px rgba(0,0,0,.35)}
+.lboat.busy{width:24px;height:24px;font-size:11px;border-width:2px;background:#e9eef0;opacity:.85;filter:grayscale(1)}
+.lbase.sm{width:26px;height:26px;border-radius:8px;border-width:2px;font-size:12px;background:#f1f3f4;opacity:.85;filter:grayscale(1)}
+.cleg{display:flex;gap:12px;flex-wrap:wrap;font-size:var(--csm,13px);color:#3d5a61;padding:0 4px}.cleg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:2px solid #fff;box-shadow:0 0 0 1px #c9d3d6}.cfull #chrMap{position:absolute;inset:0;height:auto;min-height:0}
 .ctop{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;z-index:500;display:flex;gap:8px;align-items:center}
 .cbk,.cdv{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:#fff;font-size:26px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.3)}.cdv{font-size:20px;opacity:.55}.cdv.on{opacity:1}
 .creg{flex:1;min-height:46px;border-radius:999px;border:0;background:rgba(255,255,255,.96);font:inherit;font-weight:700;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
@@ -471,7 +481,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v220 · 15 Dec 23:10';
+const KEY='lagon.grandbaie.v14',APPV='v221 · 16 Dec 08:10';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -3641,8 +3651,8 @@ function chrRender(view){
   const pre=view&&view.startsWith('book:')?view.slice(5):null,preB=pre&&chrBases().find(x=>x.name===pre);
   const spots=D.spots.filter(x=>['beach','restaurant','anchorage','other'].includes(x.type)).map(x=>x.name);
   const now=new Date(),pad=n=>String(n).padStart(2,'0'),today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
-  if(view!=='live'&&view!=='bases'&&!(view&&(view.startsWith('lboat:')||view.startsWith('ldive:')||view.startsWith('ltrip:'))))liveStop();
-  if(view==='live'||view==='bases'||(view&&(view.startsWith('lboat:')||view.startsWith('ldive:')||view.startsWith('ltrip:'))))return liveRender(b,view);
+  if(view!=='live'&&view!=='bases'&&!(view&&(view.startsWith('lboat:')||view.startsWith('ldive:')||view.startsWith('ltrip:')||view.startsWith('lbusy:'))))liveStop();
+  if(view==='live'||view==='bases'||(view&&(view.startsWith('lboat:')||view.startsWith('ldive:')||view.startsWith('ltrip:')||view.startsWith('lbusy:'))))return liveRender(b,view);
   if(view==='hotels'||(view&&view.startsWith('hotel:'))||(view&&view.startsWith('hbook:')))return hotelsRender(b,view);
   b.innerHTML=(pre?`<button class="btn alt" type="button" data-chr="bases" style="align-self:flex-start">‹ Back to the map</button>`:chrTabs('book'))+(pre?`<div class="chrhero"><b>Plan a trip with ${esc(pre)}</b><small>${preB?esc(preB.base)+' · ':''}Send your date and trip. The company replies with its offer, and you book and pay directly with it.</small></div>`:`<div class="chrhero"><b>Request a charter</b><small>Send your trip to licensed charter companies. Each one replies with its own offer, and you book and pay directly with the company you choose.</small></div>`)+`
   <form id="chrForm" style="display:flex;flex-direction:column;gap:10px">
@@ -3769,7 +3779,8 @@ const CICO=Object.fromEntries(CCAT.map(c=>[c[0],c[2]]));
 const CDUR={walk:['Undersea walk (about 30 min)'],taxi:['One way','Return'],glass:['1 hour','2 hours'],exc:['1 hour','2 hours','Half day','Full day','Sunset'],tow:['15 min ride','30 min ride'],para:['Single flight','Tandem flight'],fish:['Half day','Full day','Night fishing'],dive:['1 dive','2 dives']};
 const FLEET=[['Lagoon Explorer','Speed boat',8,0,'exc'],['Blue Marlin','Speed boat',6,0,'exc'],['Coco Cat','Catamaran',20,30,'exc'],['Ti Pirog','Pirogue / traditional',6,45,'exc'],['Sunset Dream','Catamaran',30,60,'exc'],['Glass Bottom 1','Glass bottom',12,90,'exc'],['Ile Plate Express','Speed boat',8,0,'exc'],
   ['Banana Rider','Towing boat · banana & tube',6,0,'tow'],['Tube Tornado','Towing boat · ring & tube',3,30,'tow'],['Sky Rider','Parasail boat',2,0,'para'],['High Flyer','Parasail boat',3,60,'para'],
-  ['Marlin Hunter','Sport fishing · 31 ft',6,0,'fish'],['Big Game One','Sport fishing · 36 ft',6,120,'fish'],['Lagoon Line','Lagoon fishing · pirogue',4,45,'fish'],['Dive Boat Orca','Dive boat',10,15,'dive']];
+  ['Marlin Hunter','Sport fishing · 31 ft',6,0,'fish'],['Big Game One','Sport fishing · 36 ft',6,120,'fish'],['Lagoon Line','Lagoon fishing · pirogue',4,45,'fish'],['Dive Boat Orca','Dive boat',10,15,'dive'],
+  ['Ocean Spirit','Catamaran',25,480,'exc'],['Ti Kreol','Pirogue / traditional',6,360,'exc'],['Reef Runner','Speed boat',8,300,'exc'],['Deep Blue','Sport fishing · 33 ft',6,600,'fish'],['Island Hopper','Speed boat',10,420,'taxi'],['Blue Lagoon Glass','Glass bottom',14,300,'glass'],['Sea Walker','Undersea walk boat',12,240,'walk']];
 let LIVE=null,LIVEQ='',LIVEREG=null;
 // Charter map: it opens on the coast where you are
 const CREG=[['N','North coast',[[-20.09,57.50],[-19.96,57.72]]],['E','East coast',[[-20.42,57.66],[-20.06,57.82]]],['S','South coast',[[-20.53,57.38],[-20.38,57.70]]],['W','West coast',[[-20.50,57.31],[-20.07,57.50]]]];
@@ -3793,7 +3804,7 @@ function pickupPt(){return me?me.slice():[ (D.spots.find(x=>x.id===(D.owner.home
 function etaMin(b){const p=pickupPt(),q=boatAt(b),d=map.distance(p,q);return Math.max(b.inMin,Math.round(d/1852/b.kn*60))+5}
 function boatIcon(b,sel){const free=b.inMin===0;return L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="lboat ${free?'free':'soon'} ${sel?'sel':''}"><span>${CICO[b.cat]||'⛵'}</span>${free?'':`<i>${b.inMin<60?b.inMin+'′':Math.round(b.inMin/60)+'h'}</i>`}</div>`})}
 function liveRender(b,view){
-  const F=fleetInit().concat(opFleet()),win=D.charterWin||60,sel=view&&view.startsWith('lboat:')?view.slice(6):null;
+  const F=fleetInit().concat(opFleet()),win=D.charterWin??60,sel=view&&view.startsWith('lboat:')?view.slice(6):null;
   const cat=D.charterCat||'all';
   const q=LIVEQ.trim().toLowerCase(),qok=x=>!q||[x.name,x.type,(CCAT.find(c=>c[0]===x.cat)||[])[1],x.op?D.op.name:DEMO_OP].join(' ').toLowerCase().includes(q);
   const list=F.filter(x=>x.inMin<=win&&(cat==='all'?x.primary!==false:x.cat===cat)&&qok(x)).map(x=>({x,eta:etaMin(x)})).sort((a,c)=>a.x.inMin-c.x.inMin||a.eta-c.eta); // first free first, then nearest
@@ -3801,8 +3812,10 @@ function liveRender(b,view){
     b.innerHTML=`<div class="cfull"><div id="chrMap"></div>
       <div class="ctop"><button type="button" class="cbk" data-home aria-label="Back">‹</button><button type="button" class="creg" id="cReg">📍 ${reg[1]} ▾</button><button type="button" id="dvT" class="cdv ${D.diveOn!==false?'on':''}" title="Dive centres">🤿</button></div>
       <div class="csheet min" id="cSheet"><div class="cgrab" id="cGrab"></div>
+        <div class="cq">What do you want to do today?</div>
         <div class="ccat ccat2">${CCAT.map(([k,l,e])=>`<button type="button" data-cat="${k}" class="${(D.charterCat||'all')===k?'on':''}"><span>${e}</span><small>${l}</small></button>`).join('')}</div>
         <div class="csum" id="cSum"></div>
+        <div class="cleg"><span><i style="background:#13b25a"></i>Free now</span><span><i style="background:#d89000"></i>Free soon</span><span><i style="background:#e9eef0"></i>Busy · ask for a date</span></div>
         <div class="cexp">
           <label class="csearch"><span>🔍</span><input id="cQ" type="search" autocomplete="off" placeholder="Search a boat, a company…" value="${esc(LIVEQ)}"></label>
           <div class="lwin lwin2"><span class="note">Free</span>${[[0,'Now'],[60,'1 h'],[120,'2 h'],[180,'3 h'],[240,'4 h']].map(([m,l])=>`<button type="button" data-win="${m}" class="${win===m?'on':''}">${m?'≤ '+l:l}</button>`).join('')}</div>
@@ -3838,6 +3851,14 @@ function liveRender(b,view){
       B.map(x=>`<button class="case" data-chr="book:${esc(x.name)}"><span class="cst" style="background:#0e4a5a">${x.d<1000?Math.round(x.d)+' m':(x.d/1000).toFixed(1)+' km'}</span><b>⚓ ${esc(x.name)}</b><span>${esc(x.base)} · ${x.acts.map(a=>CICO[a]).join(' ')}</span><small>${esc(x.acts.map(a=>(CCAT.find(c=>c[0]===a)||[])[1]).join(', '))}</small></button>`).join('')+
       `<button class="btn alt" type="button" data-chr="live">‹ Back to boats free now</button>`;return}
   if(LIVE.wasBases){LIVE.wasBases=false;LIVE.m.fitBounds(chrRegion()[2],{paddingTopLeft:[10,60],paddingBottomRight:[10,150]});$('cReg').textContent='📍 '+chrRegion()[1]+' ▾'}
+  /* every other charter stays on the map, small and grey: the island looks alive, and a tap asks that company for a date */
+  const catOk=x=>cat==='all'?x.primary!==false:x.cat===cat,busyL=F.filter(x=>x.inMin>win&&catOk(x)&&qok(x)),bsel=view&&view.startsWith('lbusy:')?view.slice(6):null;
+  chrBases().filter(x=>cat==='all'||x.acts.includes(cat)).forEach(x=>{LIVE.mk['base:'+x.name]=L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,13],html:'<div class="lbase sm"><span>⚓</span></div>'}),zIndexOffset:-200}).addTo(LIVE.m)
+    .bindTooltip(esc(x.name)+' · ask for a date',{direction:'top',offset:[0,-12]}).on('click',()=>chrRender('book:'+x.name))});
+  busyL.forEach(x=>{LIVE.mk[x.id]=L.marker(boatAt(x),{icon:L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:`<div class="lboat busy ${x.id===bsel?'sel':''}"><span>${CICO[x.cat]||'⛵'}</span></div>`}),zIndexOffset:x.id===bsel?900:-100}).addTo(LIVE.m).on('click',()=>liveRender(b,'lbusy:'+x.id))});
+  if(bsel){const x=busyL.find(y=>y.id===bsel)||F.find(y=>y.id===bsel);if(x){const co=x.op?D.op.name:DEMO_OP,fr=x.inMin>=480?'Out on a trip today':'Busy now · free in about '+Math.round(x.inMin/60)+' h';LIVE.m.panTo(boatAt(x));
+    $('liveList').innerHTML=`<div class="dcard"><div class="dtop"><span style="font-size:30px;filter:grayscale(1)">${CICO[x.cat]||'⛵'}</span><div class="dname" style="cursor:default"><small>${esc(x.type)} · up to ${x.cap} guests</small><b>${esc(x.name)}</b><span>${fr}</span>${chrOpBy(co)}</div></div>
+      <button class="btn coral" type="button" data-chr="book:${esc(co)}" style="min-height:52px;font-size:17px">📅 Ask for a date</button><button class="btn alt" type="button" data-chr="live">See boats free now</button></div>`;return}}
   list.forEach(({x})=>{LIVE.mk[x.id]=L.marker(boatAt(x),{icon:boatIcon(x,x.id===sel),zIndexOffset:x.id===sel?1000:0}).addTo(LIVE.m).on('click',()=>liveRender(b,'lboat:'+x.id))});
   const dives=(D.diveOn===false||!['all','dive'].includes(cat))?[]:DIVE.map(c=>({c,sl:diveSlots(c).filter(x=>x.ms-Date.now()<=Math.max(win,60)*6e4+3600e3)})).filter(x=>x.sl.length);
   dives.forEach(({c,sl})=>{LIVE.mk[c.id]=L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="ldive ${view==='ldive:'+c.id?'sel':''}"><span>🤿</span><i>${sl.reduce((a,x)=>a+x.seats,0)}</i></div>`}),zIndexOffset:500}).addTo(LIVE.m).on('click',()=>liveRender(b,'ldive:'+c.id))});
