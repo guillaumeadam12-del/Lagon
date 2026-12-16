@@ -272,7 +272,7 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .cfull,.cfull *{font-family:Nunito,system-ui,sans-serif!important}.cfull{--cbig:19px;--csm:14px;--cturq:#14a3a8;--cgreen:#13b25a}
 .cfull .leaflet-tile-pane{filter:saturate(1.15) brightness(1.06) contrast(.94)}.cfull .leaflet-tile-pane::after{content:'';position:absolute;left:-1e5px;top:-1e5px;width:2e5px;height:2e5px;background:rgba(255,255,255,.14);pointer-events:none;z-index:999}
 .cfull .csheet{background:#fff}.cfull .cq{font-size:var(--cbig);font-weight:800;color:#0e4a5a;padding:2px 4px 0}.cfull .csum{font-size:var(--csm)}.cfull .csum b{font-weight:800}
-.cfull .case b,.cfull .dcard b,.cfull h3{font-size:var(--cbig)!important;font-weight:800}.cfull .case span,.cfull .case small,.cfull .note,.cfull .ccat2 button small{font-size:var(--csm)!important}
+.cfull .case b,.cfull .dcard b,.cfull h3{font-size:var(--cbig)!important;font-weight:800}.cfull .opby b{font-size:inherit!important}.cfull .case span,.cfull .case small,.cfull .note,.cfull .ccat2 button small{font-size:var(--csm)!important}
 .cfull .ccat2 button{background:#fff;border:2px solid #e3f6f5}.cfull .ccat2 button.on{border-color:var(--cturq);background:#e3f6f5;color:#0e4a5a}.cfull .cplan{border-color:var(--cturq)}
 .cfull .lboat.free{background:var(--cgreen);width:40px;height:40px;font-size:19px;box-shadow:0 0 0 5px rgba(19,178,90,.35),0 2px 8px rgba(0,0,0,.35)}
 .lboat.busy{width:24px;height:24px;font-size:11px;border-width:2px;background:#e9eef0;opacity:.85;filter:grayscale(1)}
@@ -282,7 +282,7 @@ body.dev .tabs button{font-size:12.5px;letter-spacing:-.2px;padding:0}body.dev .
 .cbk,.cdv{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:#fff;font-size:26px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.3)}.cdv{font-size:20px;opacity:.55}.cdv.on{opacity:1}
 .creg{flex:1;min-height:46px;border-radius:999px;border:0;background:rgba(255,255,255,.96);font:inherit;font-weight:700;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .csheet{position:absolute;left:0;right:0;bottom:0;z-index:600;background:#fbf7f0;border-radius:22px 22px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.28);padding:4px 14px calc(env(safe-area-inset-bottom) + 12px);display:flex;flex-direction:column;gap:8px;height:auto;transition:height .25s}
-.csheet.half{height:52vh}.csheet.min .cexp{display:none}
+.csheet.half{height:52vh}.csheet.det{height:75vh}.csheet.det .cq,.csheet.det .ccat,.csheet.det .csum,.csheet.det .cleg,.csheet.det .csearch,.csheet.det .lwin2,.csheet.det .cplan,.csheet.det #liveList~*{display:none}.csheet.det .cexp{display:flex}.csheet.min .cexp{display:none}
 .cexp{overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:8px;padding-bottom:6px}
 .cgrab{width:46px;height:6px;border-radius:3px;background:#d8cdbb;margin:6px auto 2px;cursor:pointer}
 .csearch{display:flex;align-items:center;gap:8px;background:#fff;border-radius:16px;padding:0 12px;min-height:52px;box-shadow:0 1px 6px rgba(14,74,90,.14)}.csearch input{flex:1;border:0;background:none;font:inherit;font-size:17px;min-height:48px;outline:0;box-shadow:none;padding:0}
@@ -486,7 +486,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v222 · 16 Dec 16:45';
+const KEY='lagon.grandbaie.v14',APPV='v223 · 16 Dec 17:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -3801,6 +3801,7 @@ const DIVE=[
 function diveSlots(c){const t=new Date();t.setMinutes(0,0,0);const base=t.getTime(),i=+c.id.slice(1);
   return [1,3,5].map((h,k)=>{const lv=(i+k)%3;return {id:c.id+'s'+k,ms:base+(h+i%2)*3600e3,site:c.sites[k],level:lv,depth:[18,30,40][lv],seats:(i*3+k*2)%5}}).filter(x=>x.seats>0)}
 
+function livePan(ll){const m=LIVE&&LIVE.m;if(!m)return;const pt=m.latLngToContainerPoint(ll),sz=m.getSize();m.panBy([pt.x-sz.x/2,pt.y-sz.y*(LIVE.st==='det'?.13:.25)])} /* keeps the tapped boat in the strip of map above the sheet */
 function liveStop(){if(LIVE){clearInterval(LIVE.t);try{LIVE.m.remove()}catch(e){}LIVE=null}}
 function fleetInit(){if(window._fleet&&window._fleet.length===FLEET.length)return window._fleet;const R=RA().filter(r=>r.variants[0]&&r.variants[0].points.length>4);let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
   window._fleet=FLEET.map(([name,type,cap,inMin,cat],i)=>{const r=R[Math.floor(rnd()*R.length)],pts=r.variants[0].points;return {id:'b'+i,name,type,cap,inMin,cat,pts,pos:rnd()*(pts.length-1),dir:rnd()<.5?1:-1,kn:type==='Catamaran'?8:type.startsWith('Pirogue')?6:type==='Glass bottom'?5:18}});return window._fleet}
@@ -3835,14 +3836,15 @@ function liveRender(b,view){
     LIVE={m,mk:{},sel:null,st:'min',t:setInterval(()=>{F.forEach(x=>{x.pos+=x.dir*0.12*(x.kn/10);if(x.pos<=0||x.pos>=x.pts.length-1){x.dir*=-1;x.pos=Math.max(0,Math.min(x.pts.length-1,x.pos))}if(LIVE.mk[x.id])LIVE.mk[x.id].setLatLng(boatAt(x))})},1000)};
     const sheet=st=>{LIVE.st=st;$('cSheet').className='csheet '+st};
     m.on('click',()=>sheet('min'));
-    $('cGrab').onclick=()=>sheet(LIVE.st==='half'?'min':'half');
+    $('cGrab').onclick=()=>sheet(LIVE.st==='min'?'half':'min');
     $('cQ').onfocus=()=>sheet('half');$('cQ').oninput=e=>{LIVEQ=e.target.value;liveRender(b,'live')};
     $('cReg').onclick=()=>{const i=CREG.findIndex(r=>r[0]===chrRegion()[0]),r=CREG[(i+1)%CREG.length];LIVEREG=r[0];$('cReg').textContent='📍 '+r[1]+' ▾';m.fitBounds(r[2],{paddingTopLeft:[10,60],paddingBottomRight:[10,150]})};
     b.querySelector('.ccat').onclick=e=>{const c=e.target.closest('[data-cat]');if(!c)return;D.charterCat=c.dataset.cat;save();b.querySelectorAll('.ccat button').forEach(y=>y.classList.toggle('on',y===c));sheet('half');liveRender(b,'live')};
     $('dvT').onclick=()=>{D.diveOn=D.diveOn===false;save();$('dvT').classList.toggle('on',D.diveOn!==false);liveRender(b,'live')};
     b.querySelector('.lwin').onclick=e=>{const w=e.target.closest('[data-win]');if(!w)return;D.charterWin=+w.dataset.win;save();b.querySelectorAll('.lwin [data-win]').forEach(y=>y.classList.toggle('on',y===w));liveRender(b,'live')};
     setTimeout(()=>m.invalidateSize(),100)}
-  if(view!=='live'){LIVE.st='half'}$('cSheet').className='csheet '+(LIVE.st||'min')+(view==='bases'?' bm':'');if(view==='bases'){LIVE.wasBases=true;$('cReg').textContent='📍 All charter bases'}
+  const isDet=!!(view&&/^(lboat|lbusy|ldive|ltrip):/.test(view)); /* a tapped charter opens its details on 3/4 of the screen */
+  if(isDet){LIVE.st='det'}else if(view!=='live'||LIVE.st==='det'){LIVE.st='half'}$('cSheet').className='csheet '+(LIVE.st||'min')+(view==='bases'?' bm':'');if(isDet){const ex=$('cSheet').querySelector('.cexp');if(ex)ex.scrollTop=0}if(view==='bases'){LIVE.wasBases=true;$('cReg').textContent='📍 All charter bases'}
   LIVE.sel=sel;
   {const s0=list[0],wl=win?'within '+(win<60?win+' min':win/60+' h'):'now';$('cSum').innerHTML=list.length?`<b>${list.length} boat${list.length>1?'s':''} free ${wl}</b> · first: ${esc(s0.x.name)} ${s0.x.inMin?'in '+(s0.x.inMin<60?s0.x.inMin+' min':Math.round(s0.x.inMin/60)+' h'):'free now'}`:`No boat free ${wl}${q?' for “'+esc(LIVEQ)+'”':''}. Try a longer time or book for later.`}
   Object.values(LIVE.mk).forEach(k=>k.remove());LIVE.mk={};
@@ -3861,13 +3863,13 @@ function liveRender(b,view){
   chrBases().filter(x=>cat==='all'||x.acts.includes(cat)).forEach(x=>{LIVE.mk['base:'+x.name]=L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,13],html:'<div class="lbase sm"><span>⚓</span></div>'}),zIndexOffset:-200}).addTo(LIVE.m)
     .bindTooltip(esc(x.name)+' · ask for a date',{direction:'top',offset:[0,-12]}).on('click',()=>chrRender('book:'+x.name))});
   busyL.forEach(x=>{LIVE.mk[x.id]=L.marker(boatAt(x),{icon:L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:`<div class="lboat busy ${x.id===bsel?'sel':''}"><span>${CICO[x.cat]||'⛵'}</span></div>`}),zIndexOffset:x.id===bsel?900:-100}).addTo(LIVE.m).on('click',()=>liveRender(b,'lbusy:'+x.id))});
-  if(bsel){const x=busyL.find(y=>y.id===bsel)||F.find(y=>y.id===bsel);if(x){const co=x.op?D.op.name:DEMO_OP,fr=x.inMin>=480?'Out on a trip today':'Busy now · free in about '+Math.round(x.inMin/60)+' h';LIVE.m.panTo(boatAt(x));
+  if(bsel){const x=busyL.find(y=>y.id===bsel)||F.find(y=>y.id===bsel);if(x){const co=x.op?D.op.name:DEMO_OP,fr=x.inMin>=480?'Out on a trip today':'Busy now · free in about '+Math.round(x.inMin/60)+' h';livePan(boatAt(x));
     $('liveList').innerHTML=`<div class="dcard"><div class="dtop"><span style="font-size:30px;filter:grayscale(1)">${CICO[x.cat]||'⛵'}</span><div class="dname" style="cursor:default"><small>${esc(x.type)} · up to ${x.cap} guests</small><b>${esc(x.name)}</b><span>${fr}</span>${chrOpBy(co)}</div></div>${mediaStrip(x.media)}
       <button class="btn coral" type="button" data-chr="book:${esc(co)}" style="min-height:52px;font-size:17px">📅 Ask for a date</button><button class="btn alt" type="button" data-chr="live">See boats free now</button></div>`;mediaWire($('liveList'));return}}
   list.forEach(({x})=>{LIVE.mk[x.id]=L.marker(boatAt(x),{icon:boatIcon(x,x.id===sel),zIndexOffset:x.id===sel?1000:0}).addTo(LIVE.m).on('click',()=>liveRender(b,'lboat:'+x.id))});
   const dives=(D.diveOn===false||!['all','dive'].includes(cat))?[]:DIVE.map(c=>({c,sl:diveSlots(c).filter(x=>x.ms-Date.now()<=Math.max(win,60)*6e4+3600e3)})).filter(x=>x.sl.length);
   dives.forEach(({c,sl})=>{LIVE.mk[c.id]=L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="ldive ${view==='ldive:'+c.id?'sel':''}"><span>🤿</span><i>${sl.reduce((a,x)=>a+x.seats,0)}</i></div>`}),zIndexOffset:500}).addTo(LIVE.m).on('click',()=>liveRender(b,'ldive:'+c.id))});
-  if(view&&view.startsWith('ldive:')){const c=DIVE.find(x=>x.id===view.slice(6)),sl=diveSlots(c),cert=D.owner.cert;LIVE.m.panTo([c.lat,c.lng]);
+  if(view&&view.startsWith('ldive:')){const c=DIVE.find(x=>x.id===view.slice(6)),sl=diveSlots(c),cert=D.owner.cert;livePan([c.lat,c.lng]);
     $('liveList').innerHTML=`<div class="dcard"><div class="dtop"><span style="font-size:30px">🤿</span><div class="dname" style="cursor:default"><small>Dive centre · last-minute places</small><b>${esc(c.name)}</b><span>For certified divers. Bring your card and logbook.</span></div></div>
       <div><label class="f" for="dvCert">My certification</label><select id="dvCert"><option value="">Choose…</option>${CERTS.map((x,i)=>`<option value="${i}" ${cert===String(i)?'selected':''}>${x}</option>`).join('')}</select></div>
       ${sl.map(x=>{const ok=cert!==undefined&&cert!==''&&+cert>=x.level;return `<div class="dayrow ${ok?'':'no'}"><span class="dchip ${ok?'ok':'warn'}" style="min-width:52px">${hm(x.ms)}</span><div><b>${esc(x.site)}</b><div class="note" style="margin:0">${x.depth} m max · ${CERTS[x.level]}${x.level?'+':''} · ${x.seats} place${x.seats>1?'s':''} left</div></div>${ok?`<button class="btn" type="button" data-dslot="${x.id}">Book</button>`:''}</div>`}).join('')}
@@ -3885,7 +3887,7 @@ function liveRender(b,view){
     $('tsGo').onclick=()=>{const n=Math.max(1,Math.min(t.seats,+$('tsN').value||1));t.seats-=n;addCase({to:D.op.name,price:n*t.price,kind:'Shared trip: '+t.dest+' · '+n+' seat'+(n>1?'s':''),when:t.date+' '+t.time+' from '+t.from,details:n+' guests'});save();
       $('liveList').innerHTML=`<div class="sentok"><div class="big">✓</div><h3>${n} seat${n>1?'s':''} requested</h3><p>${esc(t.dest)}, ${esc(t.time)}. ${esc(D.op.name)} confirms in a moment.</p></div><button class="btn alt" type="button" data-chr="live" style="min-height:48px">Back to the map</button>`};return}}
   const L2=$('liveList'),s2=list.find(y=>y.x.id===sel);
-  if(s2){const x=s2.x;LIVE.m.panTo(boatAt(x));
+  if(s2){const x=s2.x;livePan(boatAt(x));
     L2.innerHTML=`<div class="dcard selboat"><div class="dtop"><span style="font-size:30px">${CICO[x.cat]||'⛵'}</span><div class="dname" style="cursor:default"><small>${esc(x.type)} · up to ${x.cap} guests</small><b>${esc(x.name)}</b><span>${x.inMin?'Free in '+(x.inMin<60?x.inMin+' min':Math.round(x.inMin/60)+' h'):'Free now'} · pick-up in about <b>${s2.eta} min</b></span>${opVerified()&&x.op?'<span><b style="color:#2b9a5f">✓ Verified operator</b></span>':''}${chrOpBy(x.op?D.op.name:DEMO_OP)}</div></div>
       ${mediaStrip(x.media)}<div class="grid2">${field('lbPax','Guests','number','2')}${svcSelect('lbDur','For',CDUR[x.cat]||CDUR.exc)}</div>
       <button class="btn coral" type="button" id="lbGo" style="min-height:52px;font-size:17px">Request ${esc(x.name)}</button><button class="btn alt" type="button" data-chr="live">See all boats</button></div>`;
