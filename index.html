@@ -491,7 +491,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v228 · 17 Dec 07:00';
+const KEY='lagon.grandbaie.v14',APPV='v229 · 17 Dec 07:05';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -3291,7 +3291,7 @@ function boatTabsHtml(){const o=D.owner,g=asGuest(),P=DASH_P,U=unread('owner');
   let body='';
   if(SVC_TAB==='boat'){let st='';if(can('live')&&!isPro())st=`<button class="bt-st lockst" data-svc="upsell">📡 See your boat live ${proB}<span>›</span></button>`;try{if(can('live')&&isPro()){const L=liveSum();st=`<button class="bt-st ${L.lvl}" data-svc="watch">${L.lvl==='ok'?'✅ All good':L.al[0][1]+' '+esc(L.al[0][2])}<span>›</span></button>`;
       }}catch(e){}
-    if(can('contacts')){const bmN=(D.contacts.bm||{}).name,A=(a,cls)=>{const [l,i]=BM_ACT[a],st=bmLast(l);return bmN?`<button class="ba ${cls}${st?' hasst':''}" data-need="bm" data-svc="bm:${a}"><i>${i}</i><b>${l}</b>${st||`<small>Ask ${esc(bmN)}</small>`}</button>`:`<button class="ba ${cls}" data-svc="ct:bm"><i>${i}</i><b>${l}</b><small>Choose your boat carer</small></button>`};
+    if(can('contacts')){const bmN=(D.contacts.bm||{}).name,A=(a,cls)=>{const [l,i]=BM_ACT[a],o2={in:'out',out:'in'}[a],st=o2&&bmLastT(BM_ACT[o2][0])>bmLastT(l)?'':bmLast(l);return bmN?`<button class="ba ${cls}${st?' hasst':''}" data-need="bm" data-svc="bm:${a}"><i>${i}</i><b>${l}</b>${st||`<small>Ask ${esc(bmN)}</small>`}</button>`:`<button class="ba ${cls}" data-svc="ct:bm"><i>${i}</i><b>${l}</b><small>Choose your boat carer</small></button>`};
       body+=`<div class="bacts"><div class="ba2">${A('in','sm in')}${A('out','sm out')}</div><div class="ba2">${A('clean','sm')}${A('fuel','sm')}</div></div>`}
     const W=bwOn();if(W.length)body+=`<div class="bwg">${W.map(bwTile).join('')}</div>`;
     if(can('trip'))body+=tripD().active?`<div id="tripCard">${tripCardHtml()}</div>`:`<button class="bt-go" data-trip="new">🛟 I'm heading out</button>`;
@@ -3553,6 +3553,7 @@ function bmAction(b,a){const c=D.contacts.bm||{},o=D.owner,[l,i]=BM_ACT[a];
     const msg=[`Hello${c.person?' '+c.person:''}, ${l.toLowerCase()} please for *${o.boat||'my boat'}*${o.reg?' ('+o.reg+')':''}.`,`When: ${day} at ${g('mTime')}`,g('mQty')&&(a==='fuel'?'Fuel: ':'Cleaning: ')+g('mQty'),g('mNote')&&'Note: '+g('mNote'),'',`${o.name||''} ${o.phone||''}`.trim()].filter(x=>x!==false&&x!==undefined).join('\n').replace(/\n{2,}/g,'\n\n').trim();
     D.requests.push({type:'out',date:new Date().toLocaleDateString('en-GB'),summary:l+' · '+g('mDate')});addCase({to:c.name,ck:'bm',kind:l,when:g('mDate')+' '+g('mTime'),details:[g('mQty'),g('mNote')].filter(x=>x).join(' · ')});save();sentScreen(b,c.name,c.phone?waNum(c.phone):'',msg)}}
 /* last launch / retrieve / clean / fuel request: a discreet status line on its dashboard button (open requests, or done in the last 12 h) */
+function bmLastT(l){return Math.max(0,...(D.cases||[]).filter(x=>x.ck==='bm'&&x.kind===l).map(x=>x.created||0))}
 function bmLast(l){try{const c=(D.cases||[]).filter(x=>x.ck==='bm'&&x.kind===l&&(isOpen(x)||(x.status==='done'&&Date.now()-Math.max(x.created||0,...(x.log||[]).map(e=>e.t||0))<12*3600e3))).sort((p,q)=>q.created-p.created)[0];if(!c)return'';
   let w='';const m=String(c.when||'').match(/^(\d{4}-\d\d-\d\d)(?:\s+(\d\d:\d\d))?/);if(m){const d=new Date(m[1]+'T12:00'),t0=new Date();t0.setHours(12,0,0,0);const dd=Math.round((d-t0)/864e5);w=(dd===0?'Today':dd===1?'Tmrw':d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric'}))+(m[2]?' '+m[2]:'')}
   return `<small class="bast"><i style="background:${ST[c.status][1]}"></i>${c.status==='new'?'Sent':ST[c.status][0]}${w&&c.status!=='done'?' · '+w:''}</small>`}catch(e){return''}}
