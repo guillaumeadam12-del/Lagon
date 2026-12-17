@@ -493,7 +493,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v236 · 17 Dec 21:40';
+const KEY='lagon.grandbaie.v14',APPV='v237 · 17 Dec 21:45';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1025,7 +1025,7 @@ function drawMap(){
     iss.forEach(x=>{const a=v.points[x.i],b=v.points[x.i+1]||a,ll=[(a[0]+b[0])/2,(a[1]+b[1])/2];tapPop(L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="warnmk">!</div>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(layer),()=>popAt(ll,'Blocked here',[x.why||x.txt],'#a61b1b'))});
     drawCoastLines(layer);drawMagnets(layer);$('tideChip').textContent='Tide '+tidePct()+'%';return}}
   if(navPaid()||DEV||(editing&&editing.kind==='zone'))D.zones.forEach(z=>{
-    if(z.points.length<3)return;
+    if(z.points.length<3)return;if(z.hidden&&!(editing&&editing.kind==='zone'&&editing.id===z.id))return; // hidden on the map, still used for trips
     const zs=zoneStyle(z);if(editing&&editing.kind==='zone'&&editing.id===z.id){zs.weight=4;zs.color='#e07a5f'}
     tap(L.polygon(z.points,zs).addTo(layer).bindTooltip(esc(z.name)+' · '+esc(zoneLabel(z)),{className:'lbl',sticky:true}),()=>openZone(z.id));
   });
@@ -2341,12 +2341,13 @@ function openZone(id){
   <label class="f" for="zMT">Minimum tide to cross it (%) — leave empty if never</label><input id="zMT" type="number" step="5" min="0" max="100" inputmode="numeric" placeholder="e.g. 60" value="${esc(z.minTide??'')}">
   <label class="f" for="zD">Or: shallowest depth at lowest tide (m) — for shallow zones</label><input id="zD" type="number" step="0.1" inputmode="decimal" value="${esc(z.minDepth)}">
   <label class="f" for="zO">Notes</label><textarea id="zO" rows="3">${esc(z.notes)}</textarea>
+  <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="zH"${z.hidden?' checked':''}> Hide it on the map (trips still respect it)</label>
   <div class="btns"><button class="btn" data-a="saveZone" data-id="${z.id}">Save</button>
   <button class="btn alt" data-a="editZone" data-id="${z.id}">Edit shape</button>
   <button class="btn danger" data-a="delZone" data-id="${z.id}">Delete</button>
   <button class="btn alt" data-a="close">Close</button></div>`);
 }
-ACTIONS.saveZone=id=>{const z=D.zones.find(x=>x.id===id);z.name=$('zN').value.trim()||'Zone';z.type=$('zT').value;const v=$('zD').value;z.minDepth=v===''?'':+v;z.notes=$('zO').value;{const t=$('zMT').value;z.minTide=t===''?'':Math.max(0,Math.min(100,+t))}save();drawMap();render();closeModal()};
+ACTIONS.saveZone=id=>{const z=D.zones.find(x=>x.id===id);z.name=$('zN').value.trim()||'Zone';z.type=$('zT').value;const v=$('zD').value;z.minDepth=v===''?'':+v;z.notes=$('zO').value;z.hidden=$('zH').checked;{const t=$('zMT').value;z.minTide=t===''?'':Math.max(0,Math.min(100,+t))}save();drawMap();render();closeModal()};
 ACTIONS.delZone=id=>{D.zones=D.zones.filter(x=>x.id!==id);save();drawMap();render();closeModal()};
 
 // Bottom sheet
@@ -2374,7 +2375,7 @@ function render(){
   }else if(tab==='zones'&&!navPaid()&&!DEV){
     h=`<div style="padding:6px 2px">${navB}<p style="margin:8px 0"><b>${D.zones.length} shallow, coral and slow zones</b> are mapped in the lagoon.</p><p class="note" style="margin:0 0 10px">Unlock them with safe routes and guidance.</p><button class="btn" data-a="navWall">See the Navigation plan</button></div>`;
   }else if(tab==='zones'){
-    h=D.zones.length?D.zones.map(z=>{const s=passStatus(z);return `<div class="row" data-zone="${z.id}"><span class="dot" style="background:${zoneStyle(z).fillColor}"></span><div class="t"><b>${esc(z.name)}</b><small>${esc(ZTYPES[z.type])}${z.type==='shallow'&&z.minDepth!==''?' · min '+z.minDepth+' m':''}</small></div>${z.type==='shallow'||hasMinTide(z)?`<span class="st ${s.c}">${s.t}</span>`:''}</div>`}).join(''):'<p class="note">No zones yet. Press + then “Draw a zone”.</p>';
+    h=D.zones.length?D.zones.map(z=>{const s=passStatus(z);return `<div class="row" data-zone="${z.id}"><span class="dot" style="background:${zoneStyle(z).fillColor}"></span><div class="t"><b>${esc(z.name)}</b><small>${z.hidden?'Hidden on the map · ':''}${esc(ZTYPES[z.type])}${z.type==='shallow'&&z.minDepth!==''?' · min '+z.minDepth+' m':''}</small></div>${z.type==='shallow'||hasMinTide(z)?`<span class="st ${s.c}">${s.t}</span>`:''}</div>`}).join(''):'<p class="note">No zones yet. Press + then “Draw a zone”.</p>';
   }else if(tab==='spots'){
     h=D.spots.length?D.spots.map(s=>`<div class="row" data-spot="${s.id}"><span class="dot" style="background:${(TYPES[s.type]||TYPES.other)[1]}"></span><div class="t"><b>${esc(s.name)}</b><small>${esc((TYPES[s.type]||TYPES.other)[0])}${me?' · '+(map.distance(me,[s.lat,s.lng])/1000).toFixed(1)+' km':''}</small></div>${hasMinTide(s)?`<span class="st ${passStatus(s).c}">${passStatus(s).t}</span>`:'<span aria-hidden="true">›</span>'}</div>`).join(''):'<p class="note">No spots yet. Press + to add one.</p>';
   }else{
