@@ -491,7 +491,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v229 · 17 Dec 07:05';
+const KEY='lagon.grandbaie.v14',APPV='v230 · 17 Dec 07:20';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1933,6 +1933,8 @@ function lagoonLen(pts){const Z=lagoonZones();if(!Z.length)return 0;let s=0;
   for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],d=map.distance(a,b),n=Math.max(1,Math.ceil(d/20));
     for(let k=0;k<n;k++){const t=(k+.5)/n,q=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];if(Z.some(z=>q[0]>=z.bb[0]&&q[0]<=z.bb[1]&&q[1]>=z.bb[2]&&q[1]<=z.bb[3]&&inPoly(q,z.P)))s+=d/n}}return s}
 function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
+  // From your GPS position: the trip is the shortest in distance: the network way to the destination, joined from where you are by the shortest way that gives the least total distance
+  const GPS=!!a&&(a.id==='me'||a.label==='My position'||a.label==='Here');
   // Nodes: 0=start, 1=destination, then each route end twice: "in" (about to take a route) and "out" (just finished one).
   // Paths are always: start -link-> in -route-> out (-join-> in -route-> out)* -link-> destination
   const nodes=[[a.lat,a.lng],[b.lat,b.lng]],E=[],ends=[],lines=[];
@@ -1987,10 +1989,10 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
     // Entry points (joining from where you are): for each direction of travel, the one that gets you furthest along the route for the least way to it and the least turn
     if(!toQ&&LP){const cum=[0];for(let i=1;i<LP.length;i++)cum.push(cum[i-1]+map.distance(LP[i-1],LP[i]));const tot=cum[cum.length-1],km=(kn||10)*1852/60; // metres per minute on this route
       [true,false].forEach(fwd=>{let best=null,bs=Infinity;c.forEach(x=>{if(okp&&!okp(x.pt))return;const at=cum[x.j]+map.distance(LP[x.j],x.pt),left=fwd?tot-at:at,
-          rb=fwd?brg(LP[x.j],LP[x.j+1]):brg(LP[x.j+1],LP[x.j]),ang=angDiff(brg(q,x.pt),rb),sc=x.w*1.15+left+(ang/90+(ang>60?(ang-60)/120*6:0))*km;if(sc<bs){bs=sc;best=x}});
+          rb=fwd?brg(LP[x.j],LP[x.j+1]):brg(LP[x.j+1],LP[x.j]),ang=angDiff(brg(q,x.pt),rb),sc=GPS?x.w+left:x.w*1.15+left+(ang/90+(ang>60?(ang-60)/120*6:0))*km;if(sc<bs){bs=sc;best=x}});
         if(!best)return;const add1=x=>{const dup=ok.find(t=>map.distance(t.pt,x.pt)<60);if(dup){dup.only=null;return dup}const it=mk(x);if(it){it.only=fwd;ok.push(it)}return it};const b1=add1(best);
         if(b1&&!b1.straight){ // and the best one in a straight line, if there is one (a straight way is preferred: see the join cost)
-          const sc=c.filter(x=>!okp||okp(x.pt)).map(x=>{const at=cum[x.j]+map.distance(LP[x.j],x.pt),left=fwd?tot-at:at,rb=fwd?brg(LP[x.j],LP[x.j+1]):brg(LP[x.j+1],LP[x.j]),ang=angDiff(brg(q,x.pt),rb);return{x,s:x.w*1.15+left+(ang/90+(ang>60?(ang-60)/120*6:0))*km}}).sort((u,v)=>u.s-v.s);
+          const sc=c.filter(x=>!okp||okp(x.pt)).map(x=>{const at=cum[x.j]+map.distance(LP[x.j],x.pt),left=fwd?tot-at:at,rb=fwd?brg(LP[x.j],LP[x.j+1]):brg(LP[x.j+1],LP[x.j]),ang=angDiff(brg(q,x.pt),rb);return{x,s:GPS?x.w+left:x.w*1.15+left+(ang/90+(ang>60?(ang-60)/120*6:0))*km}}).sort((u,v)=>u.s-v.s);
           for(const o of sc.slice(0,60))if(F.free(q,o.x.pt)){add1(o.x);break}}})}
     return ok};
   // open water to or from a route: counted at the speed of that route (+15% because it is not surveyed), so the shortest way wins
@@ -2016,7 +2018,7 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
         const W=xs.pts,A=W[W.length-2];let hop=W,rest=fwd?[xs.pt].concat(P.slice(xs.j+1)):[xs.pt].concat(P.slice(0,xs.j+1).reverse());
         {const sl=slip(W,rest,FA.free);if(sl){hop=sl.hop;rest=sl.rest}}
         const ang=A?angDiff(brg(A,xs.pt),brg(rest[0],rest[1]||rest[0])):0,pen=ang/90+(ang>60?(ang-60)/120*6:0); // joining against the route direction costs more
-        const inn=nodes.push(rest[0])-1,h=farHop({...xs,d:routeLen(hop),pts:hop},'Join',nodes[0],rest[0],'To the route '+L.leg.name,L.leg.kn);h.w+=pen;h.straight=!!xs.straight;add(0,inn,h);
+        const inn=nodes.push(rest[0])-1,h=farHop({...xs,d:routeLen(hop),pts:hop},'Join',nodes[0],rest[0],'To the route '+L.leg.name,L.leg.kn);if(!GPS)h.w+=pen;h.straight=!!xs.straight;add(0,inn,h);
         add(inn,fwd?L.s1.o:L.s0.o,part(rest));
         (TRA.get(L)||[]).forEach(t=>{if(t.fa!==fwd)return;const k=rest.indexOf(t.pt);if(k>0)add(inn,t.x,part(rest.slice(0,k+1)))})})});
     reach(nodes[1],cands(P,nodes[1]),true,pr.b?(pt=>okLink(nodes[1],pt)):null).forEach(xe=>{
@@ -2059,7 +2061,8 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
       ins.forEach(i=>{const dl=map.distance(X,i.Ept);E.push({id:E.length,u:x,v:i.to,leg:{kind:'hop',name:'Into the pass',magnet:1,kn:i.kn,len:dl,w:dl/1852/i.kn*60,req:i.lu.req,max:100,pts:[X,i.Ept],warn:i.lu.warn}})})});
     if(any){const kill=E.filter(e=>e.u===0&&!e.dead&&!e.leg.magnet);kill.forEach(e=>e.dead=1);if(!alternatives(nodes.length,E,()=>true,1).length)kill.forEach(e=>e.dead=0)}}} // (if no trip works through a magnet point, the usual ways are kept)
   // From where you are: if a straight line to a pass or a route is clear, only straight lines are used; a way around the rocks only when there is none
-  if(E.some(e=>e.u===0&&(e.leg.straight||e.leg.name==='Link')))E.forEach(e=>{if(e.u===0&&e.leg.name==='Join'&&e.leg.straight===false)e.dead=1});
+  if(!GPS&&E.some(e=>e.u===0&&(e.leg.straight||e.leg.name==='Link')))E.forEach(e=>{if(e.u===0&&e.leg.name==='Join'&&e.leg.straight===false)e.dead=1});
+  if(GPS)E.forEach(e=>{e.leg={...e.leg,w:e.leg.len/1852/10*60}}); // pure distance (minutes at a flat 10 kn)
   return{nodes,E};
 }
 function dijkstra(n,adj,s,t,banE,banN,wf){
