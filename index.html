@@ -493,7 +493,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v237 · 17 Dec 21:45';
+const KEY='lagon.grandbaie.v14',APPV='v238 · 17 Dec 22:40';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -992,7 +992,7 @@ function icptDraw(){if(!DEV||!ICPT_DBG||!TRIP||!TRIP.focus||NAV||!TRIP.results||
     .bindTooltip(`${c.ok?'✓ clear':'✗ '+esc(c.why)}<br>${esc(c.route)}<br>straight ${Math.round(c.d)} m + route ${(c.rem/1000).toFixed(2)} km = ${((c.d+c.rem)/1000).toFixed(2)} km`));
   const P=j.pts[j.pts.length-1];let s=G.sel.find(x=>map.distance(x.pt,P)<1);if(!s){const rem=t.len-j.len;s={d:j.len,rem,tot:t.len,via:j.name}}
   L.circleMarker(P,{radius:8,color:'#7b2cbf',weight:3,fillColor:'#fff',fillOpacity:1}).addTo(layer);
-  L.marker(P,{icon:L.divIcon({className:'',iconAnchor:[-12,10],iconSize:null,html:`<div class="icptlbl"><b>${s.via?esc(s.via)+' (not a route join)':'Join point'}</b><br>straight ${Math.round(s.d)} m${s.ew?` · channel ${Math.round(Math.max(100,s.ew))} → ${Math.round(s.ew)} m`:''}<br>route ${(s.rem/1000).toFixed(2)} km<br>total ${(s.tot/1000).toFixed(2)} km${G.orig?`<br><span>from the route start: ${(G.orig.tot/1000).toFixed(2)} km</span>`:''}<br><span>trip drawn: ${(t.len/1000).toFixed(2)} km</span></div>`})}).addTo(layer)}
+  L.marker(P,{icon:L.divIcon({className:'',iconAnchor:[-12,10],iconSize:null,html:`<div class="icptlbl"><b>${s.via?esc(s.via)+' (not a route join)':'Join point'}</b><br>${G.lagoon?'way around the zones':'straight'} ${Math.round(s.d)} m${G.lagoon?` · clearance ${LAG_CLEAR()} m · turn radius ${LAG_TURN()} m`:''}${s.ew?` · channel ${Math.round(Math.max(100,s.ew))} → ${Math.round(s.ew)} m`:''}<br>route ${(s.rem/1000).toFixed(2)} km<br>total ${(s.tot/1000).toFixed(2)} km${G.orig?`<br><span>from the route start: ${(G.orig.tot/1000).toFixed(2)} km</span>`:''}<br><span>trip drawn: ${(t.len/1000).toFixed(2)} km</span></div>`})}).addTo(layer)}
 function drawMap(){
   layer.clearLayers();setTimeout(icptDraw,0);
   if(TRIP&&TRIP.focus&&!NAV&&TRIP.results&&TRIP.results[TRIP.sel]){
@@ -1971,7 +1971,52 @@ let _LG=null;function lagoonZones(){const k=zonesKey();if(_LG&&_LG.k===k)return 
 function lagoonLen(pts){const Z=lagoonZones();if(!Z.length)return 0;let s=0;
   for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],d=map.distance(a,b),n=Math.max(1,Math.ceil(d/20));
     for(let k=0;k<n;k++){const t=(k+.5)/n,q=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];if(Z.some(z=>q[0]>=z.bb[0]&&q[0]<=z.bb[1]&&q[1]>=z.bb[2]&&q[1]<=z.bb[3]&&inPoly(q,z.P)))s+=d/n}}return s}
-let ICPT_DBG=null; // DEV: the last interception search (candidates, reasons, chosen point)
+let ICPT_DBG=null,LAG_LAST=null;
+// Inside the lagoon, from your GPS position: a grid of the navigable lagoon (15 m squares). Restricted zones (no-go, rocks, shallow, slow),
+// reef lines, the coastline and everything outside the lagoon area are obstacles, with a safety clearance around them (waived only within 40 m
+// of you and of the routes). The shortest way around them to any point of any route is found, straightened where the water is clear, then
+// rounded with a minimum turning radius; every rounded piece is checked again and dropped if it comes too close to an obstacle.
+const LAG_CLEAR=()=>+(D.settings&&D.settings.lagClear)||20,LAG_TURN=()=>+(D.settings&&D.settings.lagTurn)||40;
+let _LGG=null;function lagoonGrid(q,LZ,lines){const key=q.join(',')+'|'+zonesKey()+'|'+(D.coast||[]).length+'|'+lines.length+'|'+LAG_CLEAR();if(_LGG&&_LGG.key===key)return _LGG.g;const g=lagoonGrid0(q,LZ,lines);_LGG={key,g};return g}
+function lagoonGrid0(q,LZ,lines){const C=15,R=3200,N=Math.ceil(2*R/C),kx=111320*Math.cos(q[0]*Math.PI/180),ky=110540,ox=q[1]*kx-R,oy=q[0]*ky-R;
+  const gx=p=>(p[1]*kx-ox)/C,gy=p=>(p[0]*ky-oy)/C,cell=p=>{const x=Math.floor(gx(p)),y=Math.floor(gy(p));return x<0||y<0||x>=N||y>=N?-1:y*N+x},ctr=i=>[((i/N|0)+.5)*C/ky+oy/ky,((i%N)+.5)*C/kx+ox/kx];
+  const ob=new Uint8Array(N*N),why=new Uint8Array(N*N); // 1 restricted zone, 2 outside the lagoon, 3 reef line or coastline
+  const fill=(P,v)=>{let a=Infinity,b=-Infinity,c=Infinity,d=-Infinity;P.forEach(p=>{a=Math.min(a,gx(p));b=Math.max(b,gx(p));c=Math.min(c,gy(p));d=Math.max(d,gy(p))});
+    for(let y=Math.max(0,Math.floor(c));y<=Math.min(N-1,Math.ceil(d));y++)for(let x=Math.max(0,Math.floor(a));x<=Math.min(N-1,Math.ceil(b));x++){const i=y*N+x;if(!ob[i]&&inPoly(ctr(i),P)){ob[i]=1;why[i]=v}}};
+  const inLag=new Uint8Array(N*N);LZ.forEach(z=>{let a=Infinity,b=-Infinity,c=Infinity,d=-Infinity;z.P.forEach(p=>{a=Math.min(a,gx(p));b=Math.max(b,gx(p));c=Math.min(c,gy(p));d=Math.max(d,gy(p))});
+    for(let y=Math.max(0,Math.floor(c));y<=Math.min(N-1,Math.ceil(d));y++)for(let x=Math.max(0,Math.floor(a));x<=Math.min(N-1,Math.ceil(b));x++){const i=y*N+x;if(!inLag[i]&&inPoly(ctr(i),z.P))inLag[i]=1}});
+  for(let i=0;i<N*N;i++)if(!inLag[i]){ob[i]=1;why[i]=2}
+  D.zones.forEach(z=>{if(z.points.length<3||z.type==='lagoon'||z.type==='open')return;if(['nogo','caution','shallow','slow'].includes(z.type)||zoneBlocks(z))fill(z.points,1)});
+  const ras=P=>{for(let k=1;k<P.length;k++){const x0=gx(P[k-1]),y0=gy(P[k-1]),x1=gx(P[k]),y1=gy(P[k]),n=Math.ceil(Math.hypot(x1-x0,y1-y0)*2)+1;for(let t=0;t<=n;t++){const X=Math.floor(x0+(x1-x0)*t/n),Y=Math.floor(y0+(y1-y0)*t/n);if(X>=0&&Y>=0&&X<N&&Y<N){ob[Y*N+X]=1;why[Y*N+X]=3}}}};
+  (D.coast||[]).forEach(c=>c.points&&c.points.length>1&&ras(c.points));
+  // metres to the nearest obstacle
+  const od=new Float32Array(N*N);for(let i=0;i<N*N;i++)od[i]=ob[i]?0:1e9;const s2=Math.SQRT2;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;let v=od[i];if(x)v=Math.min(v,od[i-1]+1);if(y){v=Math.min(v,od[i-N]+1);if(x)v=Math.min(v,od[i-N-1]+s2);if(x<N-1)v=Math.min(v,od[i-N+1]+s2)}od[i]=v}
+  for(let y=N-1;y>=0;y--)for(let x=N-1;x>=0;x--){const i=y*N+x;let v=od[i];if(x<N-1)v=Math.min(v,od[i+1]+1);if(y<N-1){v=Math.min(v,od[i+N]+1);if(x<N-1)v=Math.min(v,od[i+N+1]+s2);if(x)v=Math.min(v,od[i+N-1]+s2)}od[i]=v}
+  for(let i=0;i<N*N;i++)od[i]=od[i]>=1e8?1e9:Math.max(0,od[i]*C-C/2);
+  // squares within 40 m of a route or of you: the clearance is waived there (a route along a reef, a boat moored near the shore)
+  const near=new Uint8Array(N*N),mark=(p,r)=>{const cx=gx(p),cy=gy(p),rr=r/C;for(let y=Math.max(0,Math.floor(cy-rr));y<=Math.min(N-1,Math.ceil(cy+rr));y++)for(let x=Math.max(0,Math.floor(cx-rr));x<=Math.min(N-1,Math.ceil(cx+rr));x++)if(Math.hypot(x+.5-cx,y+.5-cy)<=rr)near[y*N+x]=1};
+  mark(q,40);lines.forEach(L=>{const P=L.P;for(let k=1;k<P.length;k++){const n=Math.ceil(map.distance(P[k-1],P[k])/10)+1;for(let t=0;t<=n;t++)mark([P[k-1][0]+(P[k][0]-P[k-1][0])*t/n,P[k-1][1]+(P[k][1]-P[k-1][1])*t/n],40)}});
+  const CL=LAG_CLEAR(),ok=i=>!ob[i]&&(od[i]>=CL||near[i]);
+  // shortest distances from you (Dijkstra, 8 directions, with a binary heap)
+  const s0=cell(q),dist=new Float64Array(N*N).fill(Infinity),par=new Int32Array(N*N).fill(-1);
+  if(s0<0||ob[s0])return{fail:s0<0?'outside the checked area':['','inside a restricted zone','outside the lagoon area','on a reef line or the coastline'][why[s0]]};
+  const H=[],push=(i,d)=>{H.push([d,i]);let k=H.length-1;while(k){const p=(k-1)>>1;if(H[p][0]<=H[k][0])break;[H[p],H[k]]=[H[k],H[p]];k=p}},
+    pop=()=>{const t=H[0],l=H.pop();if(H.length){H[0]=l;let k=0;for(;;){const a=2*k+1,b=a+1;let m=k;if(a<H.length&&H[a][0]<H[m][0])m=a;if(b<H.length&&H[b][0]<H[m][0])m=b;if(m===k)break;[H[m],H[k]]=[H[k],H[m]];k=m}}return t};
+  dist[s0]=0;push(s0,0);const NB=[[1,0,C],[-1,0,C],[0,1,C],[0,-1,C],[1,1,C*s2],[1,-1,C*s2],[-1,1,C*s2],[-1,-1,C*s2]];
+  while(H.length){const [d,i]=pop();if(d>dist[i])continue;const x=i%N,y=i/N|0;for(const [dx,dy,w] of NB){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=N||Y>=N)continue;const j=Y*N+X;if(!ok(j))continue;
+      if(dx&&dy&&(!ok(y*N+X)||!ok(Y*N+x)))continue;const nd=d+w;if(nd<dist[j]){dist[j]=nd;par[j]=i;push(j,nd)}}}
+  const vis=(a,b)=>{const x0=gx(a),y0=gy(a),x1=gx(b),y1=gy(b),n=Math.ceil(Math.hypot(x1-x0,y1-y0)*3)+1;for(let t=0;t<=n;t++){const X=Math.floor(x0+(x1-x0)*t/n),Y=Math.floor(y0+(y1-y0)*t/n);if(X<0||Y<0||X>=N||Y>=N||!ok(Y*N+X))return false}return true};
+  const pathTo=pt=>{const e=cell(pt);if(e<0||!isFinite(dist[e]))return null;const cs=[];for(let i=e;i>=0;i=par[i])cs.push(i);cs.reverse();
+    const raw=[q].concat(cs.slice(1,-1).map(ctr)).concat([pt]); // string pulling: keep only the corners the clear water needs
+    const P=[raw[0]];let k=0;while(k<raw.length-1){let m=k+1;while(m+1<raw.length&&vis(raw[k],raw[m+1]))m++;P.push(raw[m]);k=m}
+    // rounding (Chaikin), corner cuts no longer than the turning radius, each cut checked again
+    let S=P;for(let it=0;it<3;it++){if(S.length<3)break;const T=[S[0]];for(let i=1;i<S.length-1;i++){const a=S[i-1],b=S[i],c=S[i+1],la=map.distance(a,b),lc=map.distance(b,c),r=Math.min(LAG_TURN(),la/2,lc/2);
+      const p1=[b[0]+(a[0]-b[0])*r/la,b[1]+(a[1]-b[1])*r/la],p2=[b[0]+(c[0]-b[0])*r/lc,b[1]+(c[1]-b[1])*r/lc];if(la>1&&lc>1&&vis(T[T.length-1],p1)&&vis(p1,p2))T.push(p1,p2);else T.push(b)}T.push(S[S.length-1]);S=T}
+    for(let i=1;i<S.length;i++)if(!vis(S[i-1],S[i]))return{pts:P,len:routeLen(P),smooth:false}; // final check: never trade safety for a rounder line
+    return{pts:S,len:routeLen(S),smooth:true}};
+  return{dist,cell,ctr,pathTo,C}}
+ // DEV: the last interception search (candidates, reasons, chosen point)
 function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
   // From your GPS position: the trip is the shortest in distance: the network way to the destination, joined from where you are by the shortest way that gives the least total distance
   const GPS=!!a&&(a.id==='me'||a.label==='My position'||a.label==='Here');if(GPS)ICPT_DBG=null;
@@ -1985,7 +2030,7 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
   const REEF=(D.coast||[]).filter(c=>c.kind==='reef'&&c.points&&c.points.length>1).map(c=>{const P=c.points;return{P,bb:[Math.min(...P.map(p=>p[0])),Math.max(...P.map(p=>p[0])),Math.min(...P.map(p=>p[1])),Math.max(...P.map(p=>p[1]))]}});
   const crossesReef=pts=>{if(!REEF.length||!pts||pts.length<2)return false;for(let k=1;k<pts.length;k++){const a=pts[k-1],b=pts[k],la=Math.min(a[0],b[0]),lb=Math.max(a[0],b[0]),ga=Math.min(a[1],b[1]),gb=Math.max(a[1],b[1]);
     for(const R of REEF){if(lb<R.bb[0]||la>R.bb[1]||gb<R.bb[2]||ga>R.bb[3])continue;for(let i=1;i<R.P.length;i++)if(segX(a,b,R.P[i-1],R.P[i]))return true}}return false};
-  const add=(u,v,leg)=>{if(LGN&&leg.kind==='hop'&&leg.pts&&lagoonLen(leg.pts)>(u===0?LIM0:v===1?LIM1:200))return;if(crossesReef(leg.pts))return;E.push({id:E.length,u,v,leg})};
+  const add=(u,v,leg)=>{if(LGN&&leg.kind==='hop'&&!leg.lagoonOK&&leg.pts&&lagoonLen(leg.pts)>(u===0?LIM0:v===1?LIM1:200))return;if(crossesReef(leg.pts))return;E.push({id:E.length,u,v,leg})};
   RA().forEach(r=>r.variants.forEach(v=>{
     if(v.points.length<2)return;const lr=lineReq(v.points,false);const req=Math.max(vMin(v),lr.req);if(req===Infinity)return;
     const len=routeLen(v.points),kn=+v.speedKn||10,P=v.points;
@@ -2110,6 +2155,17 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
       else for(let j=0;j<P.length-1;j++){const a=P[j],b=P[j+1],n=Math.max(1,Math.ceil(map.distance(a,b)/10));for(let k=0;k<=n;k++){const t=k/n;pts.push({j,pt:[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]})}
         const ft=snapLine([a,b],q);if(ft&&ft.q)pts.push({j,pt:ft.q})} // the exact closest point of the segment too
       pts.forEach(x=>{const d=map.distance(q,x.pt);if(d>FAR||d<1)return;[true,false].forEach(fwd=>{if(L.leg.kind==='pass'&&((fwd&&x.j!==0)||(!fwd&&x.j===0)))return;const r=remain(x.j,x.pt,fwd);if(isFinite(r.best))C.push({L,fwd,...x,d,tot:d+r.best,via:r.via})})})});
+    const LZq=lagoonZones(),inLagQ=LZq.length&&LZq.some(z=>inPoly(q,z.P));let LAGFAIL=null;
+    if(inLagQ){const G=lagoonGrid(q,LZq,lines);const keep=[],per=new Map(),dbg=[];
+      if(G.fail)LAGFAIL='Your position is '+G.fail;
+      else{C.forEach(c=>{const i=G.cell(c.pt);c.gd=i<0?Infinity:G.dist[i]+map.distance(G.ctr(i),c.pt);c.rem=c.tot-c.d;c.tot2=c.gd+c.rem});
+        C.filter(c=>isFinite(c.tot2)).sort((u,w)=>u.tot2-w.tot2).forEach(c=>{if(keep.length>=6)return;const k=(c.L.key||'')+(c.fwd?'>':'<');if(per.get(k))return;
+          const pa=G.pathTo(c.pt);if(!pa)return;const lr=lineReq(pa.pts,strict,true);if(dbg.length<300)dbg.push({pt:c.pt,ok:lr.req!==Infinity,why:lr.req===Infinity?'depth or a no-go rule on the way':null,d:pa.len,rem:c.rem,route:c.L.leg.name});if(lr.req===Infinity)return;
+          per.set(k,1);keep.push({...c,lr,path:pa.pts,d:pa.len,tot:pa.len+c.rem,smooth:pa.smooth})});
+        if(!keep.length)LAGFAIL='No safe navigable route available.'}
+      ICPT_DBG={A:q,cands:dbg,sel:keep.map(c=>({pt:c.pt,d:c.d,rem:c.rem,tot:c.tot,route:c.L.leg.name})),orig:null,lagoon:true,fail:LAGFAIL};LAG_LAST=LAGFAIL;
+      addJoins(keep)}
+    else{
     C.sort((u,w)=>u.tot-w.tot);const keep=[],per=new Map(),dbg=[],dseen=new Set();let tries=0;
     // width of the route (or pass) where the join meets it: its drawn width there, else 75 m
     const endW=c=>{try{if(c.L.leg.kind==='pass'){const p=PA().find(x=>x.id===c.L.leg.uid),i=c.j===0?0:p.points.length-1;return half(p,i,'l')+half(p,i,'r')}
@@ -2124,11 +2180,13 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
         const cc={...c,pt,d,tot:d+r};if(cc.tot<best.tot-0.01&&!test(cc))best=cc}
       per.set(k,1);keep.push(best)}
     ICPT_DBG={A:q,cands:dbg,sel:keep.map(c=>({pt:c.pt,d:c.d,rem:c.tot-c.d,tot:c.tot,route:c.L.leg.name,ew:c.ew})),orig:origBest};
-    keep.forEach(c=>{const P=c.L.P,rest=c.fwd?[c.pt].concat(P.slice(c.j+1)):[c.pt].concat(P.slice(0,c.j+1).reverse()),inn=nodes.push(c.pt)-1; // virtual join point
+    addJoins(keep)}
+    function addJoins(keep){keep.forEach(c=>{const P=c.L.P,rest=c.fwd?[c.pt].concat(P.slice(c.j+1)):[c.pt].concat(P.slice(0,c.j+1).reverse()),inn=nodes.push(c.pt)-1; // virtual join point
       const part=pts=>{const len=routeLen(pts);return{...c.L.leg,len,w:len,pts}};
-      add(0,inn,{kind:'hop',name:'Join',straight:true,kn:12,len:c.d,w:c.d,req:c.lr.req,max:100,pts:[q,c.pt],warn:(c.d>300?[`To the route ${c.L.leg.name}: ${(c.d/1852).toFixed(2)} NM straight, not surveyed: watch the water`]:[]).concat(c.lr.warn)});
+      if(c.path)add(0,inn,{kind:'hop',name:'Join',lagoonOK:true,kn:8,len:c.d,w:c.d,req:c.lr.req,max:100,pts:c.path,warn:['Lagoon: around the restricted zones, watch the water'].concat(c.lr.warn)});
+      else add(0,inn,{kind:'hop',name:'Join',straight:true,kn:12,len:c.d,w:c.d,req:c.lr.req,max:100,pts:[q,c.pt],warn:(c.d>300?[`To the route ${c.L.leg.name}: ${(c.d/1852).toFixed(2)} NM straight, not surveyed: watch the water`]:[]).concat(c.lr.warn)});
       add(inn,c.fwd?c.L.s1.o:c.L.s0.o,part(rest));
-      (TRA.get(c.L)||[]).forEach(t=>{if(t.fa!==c.fwd)return;const k=rest.indexOf(t.pt);if(k>0)add(inn,t.x,part(rest.slice(0,k+1)))})})}
+      (TRA.get(c.L)||[]).forEach(t=>{if(t.fa!==c.fwd)return;const k=rest.indexOf(t.pt);if(k>0)add(inn,t.x,part(rest.slice(0,k+1)))})})}}
   // Pass magnet points: from outside the lagoon to a place inside it, if the straight line to a magnet point is clear, go straight to it, then into its pass.
   // If no magnet point can be reached in a straight line, the trip uses your routes as usual.
   {const LZ=lagoonZones(),inL=q=>LZ.some(z=>inPoly(q,z.P));
@@ -2225,7 +2283,7 @@ function openTrip(){
   <label class="f" for="tA">Start</label><select id="tA">${placeOptions(t.a)}</select>
   <label class="f" for="tB">Destination</label><select id="tB">${placeOptions(t.b)}</select>
   <div class="btns"><button class="btn" style="background:#7b2cbf" data-a="tripFind">Find routes</button><button class="btn alt" data-a="tripClear">Clear</button><button class="btn alt" data-a="close">Close</button></div>
-  ${t.results?(t.results.length?list:'<p class="iss" style="color:#a61b1b"><b>⚠</b>No way found with your routes and passes, at any tide. Draw a route or pass that connects these places.</p>'):''}`);
+  ${t.results?(t.results.length?list:(LAG_LAST&&t.a&&(t.a.id==='me'||t.a.label==='My position')?`<p class="iss" style="color:#a61b1b"><b>⚠</b>No safe navigable route available.${LAG_LAST!=='No safe navigable route available.'?' '+esc(LAG_LAST)+'.':''}</p>`:'<p class="iss" style="color:#a61b1b"><b>⚠</b>No way found with your routes and passes, at any tide. Draw a route or pass that connects these places.</p>')):''}`);
   ['tA','tB'].forEach(id=>$(id).onchange=e=>{const k=id==='tA'?'a':'b',v=e.target.value;
     if(v==='pick'){pickFor=k;closeModal();sticky('Tap the '+(k==='a'?'start':'destination')+' on the map');return}
     if(v==='me'){if(!me){startGPS();flash('Waiting for GPS…');return}t[k]={lat:me[0],lng:me[1],label:'My position',id:'me'}}
