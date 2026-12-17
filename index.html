@@ -492,7 +492,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v234 · 17 Dec 08:35';
+const KEY='lagon.grandbaie.v14',APPV='v235 · 17 Dec 21:25';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1249,12 +1249,21 @@ try{if(localStorage.getItem(KEY+'.tb')==='1')tbShow(true)}catch(e){}tbTrack();se
 const CYC_KM=1200,CYC_RED_KM=1000,CYC_RED_S=9,CYC_COAST=[[-19.98,57.62],[-20.01,57.57],[-20.16,57.49],[-20.33,57.37],[-20.46,57.32],[-20.52,57.45],[-20.45,57.71],[-20.26,57.79],[-20.10,57.75],[-19.98,57.70]];
 let CYC=(()=>{try{return JSON.parse(localStorage.getItem(KEY+'.cyc')||'null')}catch(e){return null}})();
 function hav(a,b){const R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
-async function cycCheck(){try{const d=new Date(),f=new Date(d-12*864e5),iso=x=>x.toISOString().slice(0,10);
+async function cycCheck(){let hist={};try{hist=JSON.parse(localStorage.getItem(KEY+'.cycHist')||'{}')||{}}catch(e){}
+  try{const d=new Date(),f=new Date(d-12*864e5),iso=x=>x.toISOString().slice(0,10);
     const r=await fetch(`https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC&fromdate=${iso(f)}&todate=${iso(d)}&alertlevel=green;orange;red`,{cache:'no-store'});
     const j=r.status===204?{features:[]}:await r.json(),near=[];
     (j.features||[]).forEach(e=>{const P=e.properties||{},c=e.geometry&&e.geometry.coordinates;if(!c||e.geometry.type!=='Point')return;
       const cur=String(P.iscurrent)==='true'||(P.todate&&Date.now()-Date.parse(P.todate+(/Z|\+/.test(P.todate)?'':'Z'))<36*3600e3);if(!cur)return;
-      const km=Math.min(...CYC_COAST.map(q=>hav(q,[c[1],c[0]])));if(km<CYC_KM)near.push({name:String(P.eventname||P.name||'Cyclone').replace(/-\d+$/,''),km:Math.round(km),sev:P.severitydata&&P.severitydata.severitytext||'',lat:c[1],lng:c[0]})});
+      const km=Math.min(...CYC_COAST.map(q=>hav(q,[c[1],c[0]])));if(km>=CYC_KM)return;
+      // no longer ranked a cyclone (winds under 118 km/h) and moving away from Mauritius: no warning any more
+      const SD=P.severitydata||{},txt=String(SD.severitytext||''),m=txt.match(/(\d+(?:\.\d+)?)\s*km\/h/i),wind=/km\/h/i.test(SD.severityunit||'')?+SD.severity:(m?+m[1]:NaN);
+      const ranked=/cyclone|hurricane|typhoon|category/i.test(txt)||(isFinite(wind)&&wind>=118),id=String(P.eventid||P.eventname||'x');
+      const H=(hist[id]=(hist[id]||[]).filter(x=>Date.now()-x.t<48*3600e3));if(!H.length||Date.now()-H[H.length-1].t>2*3600e3)H.push({t:Date.now(),km:Math.round(km)});if(H.length>12)H.splice(0,H.length-12);
+      const minKm=Math.min(...H.map(x=>x.km)),away=H.length>=2&&km-minKm>=15&&km>=H[H.length-2].km;
+      if(!ranked&&away)return;
+      near.push({name:String(P.eventname||P.name||'Cyclone').replace(/-\d+$/,''),km:Math.round(km),sev:txt,ranked,away,lat:c[1],lng:c[0]})});
+    try{localStorage.setItem(KEY+'.cycHist',JSON.stringify(hist))}catch(e){}
     near.sort((a,b)=>a.km-b.km);CYC={t:Date.now(),ok:true,c:near[0]||null};
   }catch(e){CYC=Object.assign({},CYC||{},{ok:false,err:String(e.message||e),tf:Date.now()});ERRS.push('Cyclone feed: '+(e.message||e))}
   try{localStorage.setItem(KEY+'.cyc',JSON.stringify(CYC))}catch(e){}cycShow()}
