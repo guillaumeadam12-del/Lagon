@@ -492,7 +492,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v232 · 17 Dec 08:10';
+const KEY='lagon.grandbaie.v14',APPV='v233 · 17 Dec 08:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -986,12 +986,12 @@ function channel(p){
 
 // DEV: show how the join from your GPS position was chosen (green = clear straight line, red = rejected and why, purple = chosen)
 function icptDraw(){if(!DEV||!ICPT_DBG||!TRIP||!TRIP.focus||NAV||!TRIP.results||!TRIP.results[TRIP.sel])return;const t=TRIP.results[TRIP.sel],j=t.legs[0];
-  if(!j||j.name!=='Join'||!j.pts||map.distance(j.pts[0],ICPT_DBG.A)>1)return;const G=ICPT_DBG;
+  if(!j||!j.pts||map.distance(j.pts[0],ICPT_DBG.A)>1)return;const G=ICPT_DBG;
   G.cands.forEach(c=>L.circleMarker(c.pt,{radius:3.5,color:c.ok?'#13b25a':'#d93636',weight:1.5,fillOpacity:.85}).addTo(layer)
     .bindTooltip(`${c.ok?'✓ clear':'✗ '+esc(c.why)}<br>${esc(c.route)}<br>straight ${Math.round(c.d)} m + route ${(c.rem/1000).toFixed(2)} km = ${((c.d+c.rem)/1000).toFixed(2)} km`));
-  const P=j.pts[1],s=G.sel.find(x=>map.distance(x.pt,P)<1)||G.sel[0];if(!s)return;
+  const P=j.pts[j.pts.length-1];let s=G.sel.find(x=>map.distance(x.pt,P)<1);if(!s){const rem=t.len-j.len;s={d:j.len,rem,tot:t.len,via:j.name}}
   L.circleMarker(P,{radius:8,color:'#7b2cbf',weight:3,fillColor:'#fff',fillOpacity:1}).addTo(layer);
-  L.marker(P,{icon:L.divIcon({className:'',iconAnchor:[-12,10],iconSize:null,html:`<div class="icptlbl"><b>Join point</b><br>straight ${Math.round(s.d)} m<br>route ${(s.rem/1000).toFixed(2)} km<br>total ${(s.tot/1000).toFixed(2)} km${G.orig?`<br><span>from the route start: ${(G.orig.tot/1000).toFixed(2)} km</span>`:''}<br><span>trip drawn: ${(t.len/1000).toFixed(2)} km</span></div>`})}).addTo(layer)}
+  L.marker(P,{icon:L.divIcon({className:'',iconAnchor:[-12,10],iconSize:null,html:`<div class="icptlbl"><b>${s.via?esc(s.via)+' (not a route join)':'Join point'}</b><br>straight ${Math.round(s.d)} m<br>route ${(s.rem/1000).toFixed(2)} km<br>total ${(s.tot/1000).toFixed(2)} km${G.orig?`<br><span>from the route start: ${(G.orig.tot/1000).toFixed(2)} km</span>`:''}<br><span>trip drawn: ${(t.len/1000).toFixed(2)} km</span></div>`})}).addTo(layer)}
 function drawMap(){
   layer.clearLayers();setTimeout(icptDraw,0);
   if(TRIP&&TRIP.focus&&!NAV&&TRIP.results&&TRIP.results[TRIP.sel]){
@@ -2104,7 +2104,10 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
   // If no magnet point can be reached in a straight line, the trip uses your routes as usual.
   {const LZ=lagoonZones(),inL=q=>LZ.some(z=>inPoly(q,z.P));
    if(LZ.length&&(D.magnets||[]).length&&!inL(nodes[0])&&inL(nodes[1])){let any=false;
+    // a magnet point is only used when the trip has to go through its pass anyway (the best trip without magnets passes its entrance); otherwise it is ignored
+    const base=alternatives(nodes.length,E,()=>true,1)[0],basePts=base?base.edges.flatMap(e=>e.leg.pts||[]):null;
     D.magnets.forEach(mg=>{const L0=lines.find(L=>(L.v?'v:'+L.v.id:L.key)===mg.ref);if(!L0)return;const E0=mg.end?L0.P[L0.P.length-1]:L0.P[0],X=mg.pt;
+      if(basePts&&!basePts.some(p=>map.distance(p,E0)<80))return;
       if(map.distance(nodes[0],X)>FAR*1.5||!FA.free(nodes[0],X))return;const lr=lineReq([nodes[0],X],false,true);if(lr.req===Infinity)return;
       const ins=[];lines.forEach(L=>[0,1].forEach(end=>{const Ept=end?L.P[L.P.length-1]:L.P[0],Nx=end?L.P[L.P.length-2]:L.P[1];if(!Nx||map.distance(Ept,E0)>80||angDiff(brg(X,Ept),brg(Ept,Nx))>60)return;
         const lu=lineReq([X,Ept],false,true);if(lu.req!==Infinity)ins.push({to:end?L.s1.i:L.s0.i,Ept,lu,kn:L.leg.kn||10})}));if(!ins.length)return;
