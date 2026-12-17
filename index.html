@@ -493,7 +493,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v238 · 17 Dec 22:40';
+const KEY='lagon.grandbaie.v14',APPV='v239 · 17 Dec 23:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2565,6 +2565,18 @@ function maneuvers(pts,cum,speeds){
 }
 function manText(m){if(m.arrive)return'Arrive';if(m.speed)return m.speed==='plane'?'Back on plane':m.speed==='idle'?'Engine shallow':'Slow down';
   const a=Math.abs(m.ang),side=m.ang<0?'left':'right';return(a<60?'Bear ':a<120?'Turn ':'Sharp ')+side}
+// ---- Turn anticipation: a 25 ft boat needs about 4 s between "turn" and the hull actually turning (1.5 s to react, 1 s on the wheel,
+// 1.5 s for the boat to answer). At speed it must also start the turn before the corner, by r·tan(angle/2), r being a comfortable radius
+// (sideways force about 0.3 g, never under 12 m). So "turn now" comes 4 s + that advance before the corner, and an early call 15 s before.
+const TURN_DELAY=()=>+(D.settings&&D.settings.turnDelay)||4,TURN_EARLY=15;
+function turnTiming(N,m){if(!m||!m.ang||Math.abs(m.ang)<25)return null;const kn=Math.max(3,N.sim?(N.simKn||10):(N.sog||0)),v=kn*0.5144,r=Math.max(12,v*v/2.94),
+  adv=r*Math.tan(Math.min(Math.abs(m.ang),150)/2*Math.PI/180);return{now:v*TURN_DELAY()+adv,early:v*TURN_EARLY+adv,adv,r,kn}}
+let turnAudio=null;function turnBeep(n){try{turnAudio=turnAudio||new (window.AudioContext||window.webkitAudioContext)();const A=turnAudio;A.resume();
+  for(let i=0;i<n;i++){const o=A.createOscillator(),g=A.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(A.destination);const t=A.currentTime+i*.22;o.start(t);o.stop(t+.14)}}catch(e){}}
+function turnCall(N,m,kind,d){N.calls=N.calls||{};const k=m.at+':'+kind;if(N.calls[k])return;N.calls[k]=1;
+  const side=m.ang<0?'left':'right',txt=kind==='now'?manText(m)+' now':manText(m)+' in '+(d>=100?Math.round(d/10)*10:Math.round(d))+' metres';
+  if(navigator.vibrate)navigator.vibrate(kind==='now'?[220,90,220]:[120]);turnBeep(kind==='now'?2:1);
+  try{if(D.settings.voice!==false&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(txt);u.lang='en-GB';u.rate=1.05;speechSynthesis.cancel();speechSynthesis.speak(u)}}catch(e){}}
 function stopNav(){document.body.classList.remove('outcor');if(NAV&&NAV.oncMk)map.removeLayer(NAV.oncMk);simStop();close3d();NAV=null;document.body.classList.remove('navmode');$('navp').hidden=true;$('navBanner').hidden=true;drawMap()}
 $('navStop').onclick=stopNav;$('rerouteBtn').onclick=reroute;
 // ---- Staying inside the drawn width: route corridor and pass channels ----
@@ -2689,9 +2701,10 @@ function navUpdate(pos){
   const nx=N.man.find(m=>m.at>along+5);let dist='–',instr='',ang=0;
   if(left<30){dist='';instr='Arrived';B.classList.add('done');steer=N.name}
   else if(best.d>offLim){B.classList.add('off');dist=Math.round(best.d)+' m';instr='Off route: back to the '+(best.side>0?'right':'left');ang=((brg(P,T)-(N.cog??brg(P,T))+540)%360)-180;}
-  else if(nx){const d=nx.at-along;
-    if(d>800&&!nx.arrive){dist=nm(d);instr='Continue';ang=0}
-    else{dist=nm(d);instr=manText(nx);ang=nx.ang?Math.max(-120,Math.min(120,nx.ang)):0}}
+  else if(nx){const d=nx.at-along,tk=turnTiming(N,nx);
+    if(tk&&d<=tk.now){dist='Now';instr=manText(nx)+' now';ang=Math.max(-120,Math.min(120,nx.ang));turnCall(N,nx,'now',d)}
+    else if(d>800&&!nx.arrive&&!(tk&&d<=tk.early)){dist=nm(d);instr='Continue';ang=0}
+    else{dist=nm(d);instr=manText(nx);ang=nx.ang?Math.max(-120,Math.min(120,nx.ang)):0;if(tk&&d<=tk.early)turnCall(N,nx,'early',d)}}
   {const eng=instr==='Engine shallow';I.style.display=eng?'none':'';const E=$('engIcon');if(eng&&!E.innerHTML)E.innerHTML=matchMedia('(prefers-reduced-motion: reduce)').matches?ENG_UP:ENG_UP_ANIM;E.hidden=!eng} // the engine tilts up, on a loop
   I.style.transform=`rotate(${ang}deg)`;
   $('nbDist').textContent=dist;$('nbInstr').textContent=instr;$('nbSteer').textContent=steer;
