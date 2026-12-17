@@ -381,6 +381,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 #navCyc,.tile .cyct{background:#7a1f2b!important}#navCyc{box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .ba.sm{position:relative}.ba.sm.hasst{padding-bottom:22px}.ba.sm small.bast{display:flex!important;position:absolute;left:8px;right:8px;bottom:6px;justify-content:center;font-size:11px!important}.ba .bast{display:flex;align-items:center;gap:5px;font-size:12.5px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.ba .bast i{flex:none;width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
 .icptlbl{background:#fff;border:2px solid #7b2cbf;border-radius:10px;padding:4px 8px;font:600 12px/1.35 Barlow,sans-serif;color:#173840;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3)}.icptlbl span{color:#6a7d82;font-weight:500}
+.reefx{width:22px;height:22px;border-radius:50%;background:#7a1f2b;color:#fff;font:800 13px/22px Barlow,sans-serif;text-align:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 </style>
 </head>
 <body>
@@ -492,7 +493,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v235 · 17 Dec 21:25';
+const KEY='lagon.grandbaie.v14',APPV='v236 · 17 Dec 21:40';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1487,7 +1488,7 @@ $('addBtn').onclick=()=>{
   <button class="btn" data-a="draw">Draw a passage — tap points on the map</button>
   <button class="btn" data-a="drawZone">Draw a zone — reef, shallow, slow, open water</button>
   <button class="btn" data-a="drawCoast">Draw the coastline — tap along the shore</button>
-  <button class="btn" data-a="drawReef">Draw the reef edge — outside of the lagoon</button>
+  <button class="btn" data-a="drawReef">🪸 Draw a reef line — never crossed by any trip</button>
   <button class="btn" data-a="drawLagoon">Lagoon area — inside, trips follow the routes only</button>
   <button class="btn" data-a="magnetTap">Pass magnet point — tap just outside a pass</button>
   <button class="btn alt" data-a="close">Cancel</button></div>`);
@@ -1703,7 +1704,7 @@ const ACTIONS={
   editVar(id){if($('vL'))ACTIONS.saveVar(id,true);startEdit('variant',id)},
   magnetTap(){closeModal();placing='magnet';if(map.getZoom()<15)map.setZoom(15);sticky('🧲 Tap just outside the pass, on the open-sea side. Coming from the open sea into the lagoon, trips go straight to it, then into the pass.')},
   drawLagoon(){closeModal();drawing={kind:'zone',points:[],ztype:'lagoon'};$('addBtn').textContent='✓';if(map.getZoom()>15)map.setZoom(15);sticky('🏝 Tap around the lagoon, then press ✓. Inside it, trips follow your routes: no long straight lines.')},
-  drawReef(){closeModal();drawing={kind:'reef',points:[]};$('addBtn').textContent='✓';if(map.getZoom()<15)map.setZoom(15);sticky('🪸 Tap along the outer edge of the reef, then press ✓. From the open sea, boats will only cross it through a pass or along a route.')},
+  drawReef(){closeModal();drawing={kind:'reef',points:[]};$('addBtn').textContent='✓';if(map.getZoom()<15)map.setZoom(15);sticky('🪸 Tap along the reef, then press ✓. No trip will ever cross this line: leave a gap where a pass goes through.')},
   drawCoast(){closeModal();drawing={kind:'coast',points:[]};$('addBtn').textContent='✓';if(map.getZoom()<15)map.setZoom(16);sticky('🏝 Tap along the shore, at the water\'s edge, then press ✓. Boats will never be guided across this line.')},
   drawZone(){closeModal();drawing={kind:'zone',points:[]};$('addBtn').textContent='✓';sticky('Tap around the edge of the zone, then press ✓')}
 };
@@ -1980,7 +1981,11 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
   // in a lagoon area: follow the routes. A straight line there only to reach the nearest route from the start (or the destination from it), or between two routes (200 m)
   const LGN=lagoonZones().length,nearR=q=>{let m=Infinity;RA().forEach(r=>r.variants.forEach(v=>{if(v.points.length>1)m=Math.min(m,segDistM(q,v.points))}));PA().forEach(p=>{if(p.points.length>1)m=Math.min(m,segDistM(q,p.points))});return m},
     LIM0=LGN?Math.max(300,nearR([a.lat,a.lng])*1.3+50):0,LIM1=LGN?Math.max(300,nearR([b.lat,b.lng])*1.3+50):0;
-  const add=(u,v,leg)=>{if(LGN&&leg.kind==='hop'&&leg.pts&&lagoonLen(leg.pts)>(u===0?LIM0:v===1?LIM1:200))return;E.push({id:E.length,u,v,leg})};
+  // reef lines are never crossed, by anything: a route, a pass, a join or a link that crosses one is simply not used
+  const REEF=(D.coast||[]).filter(c=>c.kind==='reef'&&c.points&&c.points.length>1).map(c=>{const P=c.points;return{P,bb:[Math.min(...P.map(p=>p[0])),Math.max(...P.map(p=>p[0])),Math.min(...P.map(p=>p[1])),Math.max(...P.map(p=>p[1]))]}});
+  const crossesReef=pts=>{if(!REEF.length||!pts||pts.length<2)return false;for(let k=1;k<pts.length;k++){const a=pts[k-1],b=pts[k],la=Math.min(a[0],b[0]),lb=Math.max(a[0],b[0]),ga=Math.min(a[1],b[1]),gb=Math.max(a[1],b[1]);
+    for(const R of REEF){if(lb<R.bb[0]||la>R.bb[1]||gb<R.bb[2]||ga>R.bb[3])continue;for(let i=1;i<R.P.length;i++)if(segX(a,b,R.P[i-1],R.P[i]))return true}}return false};
+  const add=(u,v,leg)=>{if(LGN&&leg.kind==='hop'&&leg.pts&&lagoonLen(leg.pts)>(u===0?LIM0:v===1?LIM1:200))return;if(crossesReef(leg.pts))return;E.push({id:E.length,u,v,leg})};
   RA().forEach(r=>r.variants.forEach(v=>{
     if(v.points.length<2)return;const lr=lineReq(v.points,false);const req=Math.max(vMin(v),lr.req);if(req===Infinity)return;
     const len=routeLen(v.points),kn=+v.speedKn||10,P=v.points;
@@ -2302,13 +2307,19 @@ function openMagnet(id){const m=D.magnets.find(x=>x.id===id);if(!m)return;const 
 ACTIONS.saveMagnet=id=>{const m=D.magnets.find(x=>x.id===id);m.name=$('mgN').value.trim()||m.name;save();drawMap();closeModal()};
 ACTIONS.moveMagnet=id=>{closeModal();placing='magnetMove:'+id;sticky('🧲 Tap the new place of the magnet point')};
 ACTIONS.delMagnet=id=>{D.magnets=D.magnets.filter(x=>x.id!==id);save();drawMap();closeModal()};
-function drawCoastLines(layer){(D.coast||[]).forEach(c=>{if(c.points.length<2)return;const ed=editing&&editing.kind==='coast'&&editing.id===c.id; // drawn coastline: a wall boats are never guided across
+function reefHits(){const R=(D.coast||[]).filter(c=>c.kind==='reef'&&c.points.length>1),H=[];if(!R.length)return H;
+  const ix=(a,b,c,d)=>{const x1=a[1],y1=a[0],x2=b[1],y2=b[0],x3=c[1],y3=c[0],x4=d[1],y4=d[0],den=(x1-x2)*(y3-y4)-(y1-y2)*(x3-x4);if(!den)return a;const t=((x1-x3)*(y3-y4)-(y1-y3)*(x3-x4))/den;return[y1+t*(y2-y1),x1+t*(x2-x1)]};
+  const lines=[];(D.routes||[]).forEach(r=>(r.variants||[]).forEach(v=>lines.push({name:r.name,P:v.points||[]})));(D.passages||[]).forEach(p=>lines.push({name:p.name,P:p.points||[]}));
+  lines.forEach(l=>{for(let k=1;k<l.P.length;k++)R.forEach(c=>{for(let i=1;i<c.points.length;i++)if(segX(l.P[k-1],l.P[k],c.points[i-1],c.points[i]))H.push({pt:ix(l.P[k-1],l.P[k],c.points[i-1],c.points[i]),name:l.name,reef:c.name||'Reef line'})})});return H}
+function drawCoastLines(layer){reefHits().forEach(h=>L.marker(h.pt,{icon:L.divIcon({className:'',iconSize:[22,22],iconAnchor:[11,11],html:'<div class="reefx">✕</div>'})}).addTo(layer)
+    .bindTooltip(`🪸 ${esc(h.name)} crosses ${esc(h.reef)}: trips will not use it here. Leave a gap in the reef line or redraw the route.`,{className:'lbl'}));
+  (D.coast||[]).forEach(c=>{if(c.points.length<2)return;const ed=editing&&editing.kind==='coast'&&editing.id===c.id; // drawn coastline: a wall boats are never guided across
     L.polyline(c.points,{color:'#fff',weight:ed?7:5,opacity:.8,interactive:false}).addTo(layer);
     tap(L.polyline(c.points,{color:ed?'#e07a5f':c.kind==='reef'?'#ff5a5f':'#a0522d',weight:ed?4:3,opacity:.95,dashArray:c.kind==='reef'?'10 6':null}).addTo(layer).bindTooltip((c.kind==='reef'?'🪸 ':'🏝 ')+esc(c.name||'Coastline'),{className:'lbl',sticky:true}),()=>openCoast(c.id))});
 }
 function openCoast(id){
   const c=D.coast.find(x=>x.id===id);if(!c)return;map.fitBounds(c.points,{padding:[40,40],maxZoom:17});const km=(routeLen(c.points)/1000).toFixed(2);
-  modal(`<h2>${c.kind==='reef'?'🪸':'🏝'} ${esc(c.name||'Coastline')}</h2><p class="note">${c.points.length} points · ${km} km. ${c.kind==='reef'?'Reef edge: from the open sea, trips only cross this line through a pass or along a route, never in a straight line.':'Trips and re-routes never cross this line, and it replaces the rough outline of the island within about 600 m of it. Draw it at the water\'s edge, in one piece where you can.'}</p>
+  modal(`<h2>${c.kind==='reef'?'🪸':'🏝'} ${esc(c.name||'Coastline')}</h2><p class="note">${c.points.length} points · ${km} km. ${c.kind==='reef'?'Reef line: no trip ever crosses it, not even a drawn route or pass. Leave a gap where a pass goes through.':'Trips and re-routes never cross this line, and it replaces the rough outline of the island within about 600 m of it. Draw it at the water\'s edge, in one piece where you can.'}</p>
   <label class="f" for="cN">Name</label><input id="cN" value="${esc(c.name||'Coastline')}">
   <div class="btns"><button class="btn" data-a="saveCoast" data-id="${c.id}">Save</button>
   <button class="btn alt" data-a="editCoast" data-id="${c.id}">Edit shape</button>
