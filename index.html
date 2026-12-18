@@ -506,7 +506,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v240 · 18 Dec 08:00';
+const KEY='lagon.grandbaie.v14',APPV='v241 · 18 Dec 08:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1036,13 +1036,13 @@ function drawMap(){
     const iss=routeIssues(v).filter(x=>x.sev==='no');
     [[v.points[0],'A'],[v.points[v.points.length-1],'B']].forEach(([q,k])=>L.marker(q,{interactive:false,icon:L.divIcon({className:'',html:`<div class="tripmk">${k}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(layer));
     iss.forEach(x=>{const a=v.points[x.i],b=v.points[x.i+1]||a,ll=[(a[0]+b[0])/2,(a[1]+b[1])/2];tapPop(L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="warnmk">!</div>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(layer),()=>popAt(ll,'Blocked here',[x.why||x.txt],'#a61b1b'))});
-    drawCoastLines(layer);drawMagnets(layer);$('tideChip').textContent='Tide '+tidePct()+'%';return}}
+    drawCoastLines(layer);if(DEV)drawMagnets(layer);$('tideChip').textContent='Tide '+tidePct()+'%';return}}
   if(navPaid()||DEV||(editing&&editing.kind==='zone'))D.zones.forEach(z=>{
     if(z.points.length<3)return;if(z.hidden&&!(editing&&editing.kind==='zone'&&editing.id===z.id))return; // hidden on the map, still used for trips
     const zs=zoneStyle(z);if(editing&&editing.kind==='zone'&&editing.id===z.id){zs.weight=4;zs.color='#e07a5f'}
     tap(L.polygon(z.points,zs).addTo(layer).bindTooltip(esc(z.name)+' · '+esc(zoneLabel(z)),{className:'lbl',sticky:true}),()=>openZone(z.id));
   });
-  drawCoastLines(layer);if(D.settings.routesOn||DEV)drawMagnets(layer);
+  drawCoastLines(layer);if(DEV)drawMagnets(layer);
   PA().forEach(p=>{
     if(p.points.length<2)return;
     const s=passStatus(p);
