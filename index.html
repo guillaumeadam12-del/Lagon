@@ -382,6 +382,19 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 .ba.sm{position:relative}.ba.sm.hasst{padding-bottom:22px}.ba.sm small.bast{display:flex!important;position:absolute;left:8px;right:8px;bottom:6px;justify-content:center;font-size:11px!important}.ba .bast{display:flex;align-items:center;gap:5px;font-size:12.5px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.ba .bast i{flex:none;width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
 .icptlbl{background:#fff;border:2px solid #7b2cbf;border-radius:10px;padding:4px 8px;font:600 12px/1.35 Barlow,sans-serif;color:#173840;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3)}.icptlbl span{color:#6a7d82;font-weight:500}
 .reefx{width:22px;height:22px;border-radius:50%;background:#7a1f2b;color:#fff;font:800 13px/22px Barlow,sans-serif;text-align:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+
+/* zoom-out: map signs shrink to small colour dots, grow back as you zoom in */
+#map .warnmk,#map .reefx,#map .exitmk,#map .exitmk2,#map .ancmk,#map .qmk svg,#map .spd,#map .narw svg{transition:transform .2s,background .2s,font-size .2s;transform:scale(var(--mk,1))}
+#map.mkdot .warnmk,#map.mkdot .reefx,#map.mkdot .exitmk2,#map.mkdot .ancmk,#map.mkdot .exitmk{transform:scale(.38);font-size:0;border-width:3px}
+#map.mkdot .exitmk{background:#7b2cbf;border-color:#fff}
+#map.mkdot .ancmk{background:#1e88e5;border-color:#fff}
+#map.mkdot .exitmk2 .cyc3{display:none}
+#map.mkdot .qmk svg{transform:scale(.45)}
+#map.mkdot .spd{transform:none;font-size:0;padding:0;width:10px;height:10px;border-radius:50%;border:2px solid #fff;background:#f59e0b}
+#map.mkdot .spd svg{display:none}
+#map.mkdot .narw svg{transform:scale(.5)}
+#map.mkdot .divemk div{font-size:0;padding:0;width:10px;height:10px;gap:0}
+#map.mkdot .divemk i,#map.mkdot .divemk span{display:none}
 </style>
 </head>
 <body>
@@ -493,7 +506,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v238 · 17 Dec 22:40';
+const KEY='lagon.grandbaie.v14',APPV='v240 · 18 Dec 08:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1106,12 +1119,14 @@ function drawMap(){
     const col=(TYPES[s.type]||TYPES.other)[1];
     if(MARKS[s.type]){const m=L.marker([s.lat,s.lng],{icon:L.divIcon({className:'qmk',html:`<svg viewBox="0 0 24 24" width="22" height="22">${MARKS[s.type]}</svg>`,iconSize:[22,22],iconAnchor:[11,11]})}).addTo(layer);
       if(map.getZoom()>=16)m.bindTooltip(esc(s.name),{className:'lbl',permanent:true,direction:'right',offset:[8,0]});m.on('click',e=>{L.DomEvent.stop(e);openSpot(s.id)});return}
-    tap(L.circleMarker([s.lat,s.lng],{radius:10,color:'#fff',weight:3,fillColor:col,fillOpacity:1}).addTo(layer).bindTooltip(esc(s.name),{className:'lbl',permanent:map.getZoom()>=15,direction:'right',offset:[10,0]}),()=>openSpot(s.id));
+    tap(L.circleMarker([s.lat,s.lng],{radius:map.getZoom()<=12?4.5:map.getZoom()<=13?7:10,color:'#fff',weight:map.getZoom()<=12?1.5:3,fillColor:col,fillOpacity:1}).addTo(layer).bindTooltip(esc(s.name),{className:'lbl',permanent:map.getZoom()>=15,direction:'right',offset:[10,0]}),()=>openSpot(s.id));
   });
   drawDrawing();
   const r=rising();$('tideChip').textContent='Tide '+tidePct()+'%'+(r==null?'':r?' ↑':' ↓')+(offsetH?' · ⏩':'');try{tbSync()}catch(e){}
 }
 map.on('zoomend',drawMap);
+function mkZoom(){const z=map.getZoom(),el=map.getContainer();el.classList.toggle('mkdot',z<=12);el.style.setProperty('--mk',z>=14?1:z>=13?.8:.65)}
+map.on('zoom zoomend',mkZoom);setTimeout(mkZoom,0);
 
 // GPS
 let me=null,meMk=null,meAcc=null,watch=null,follow=false;
