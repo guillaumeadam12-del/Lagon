@@ -434,6 +434,14 @@ body.garon:not(.navmode) #garLeg{display:block}
 
 .dpmk{width:18px;height:18px;border-radius:50%;background:#0e7a86;color:#fff;border:2px solid #fff;box-sizing:border-box;font:900 12px/14px Barlow,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.4)}
 #map.mkdot .dpmk{transform:scale(.6);font-size:0}
+
+.pinchain{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0;padding:8px;border-radius:10px;background:#fff8ec;border:1.5px dashed #f59e0b;font:700 13px Barlow,sans-serif;min-height:20px}
+.pinchain span{background:#f59e0b;color:#fff;border-radius:8px;padding:2px 7px}.pinchain i{font-style:normal;color:#b26b00}.pinchain em{color:var(--muted);font-weight:500}
+#pinQ{width:100%;box-sizing:border-box;margin:4px 0}
+.pinlist{max-height:38vh;overflow-y:auto;border:1px solid #e6ecee;border-radius:10px;padding:4px}
+.pinlist button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:#fff;padding:8px 6px;border-bottom:1px solid #f0f3f4;font:600 14px Barlow,sans-serif;color:var(--ink);cursor:pointer}
+.pinlist button b{flex:none;width:22px;height:22px;border-radius:50%;background:#e3eef0;color:#0e4a5a;display:grid;place-items:center;font-size:12px}
+.pinlist button.on{background:#fff8ec}.pinlist button.on b{background:#f59e0b;color:#fff}
 </style>
 </head>
 <body>
@@ -546,7 +554,7 @@ body.garon:not(.navmode) #garLeg{display:block}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v250 · 19 Dec 20:30';
+const KEY='lagon.grandbaie.v14',APPV='v251 · 19 Dec 20:40';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -3149,15 +3157,21 @@ try{document.documentElement.style.setProperty('--chrsh',(+featV('chrSheetH')||7
 ACTIONS.saveGT=id=>{const t=D.gtracks.find(x=>x.id===id);t.name=$('gtN').value.trim()||t.name;save();drawMap();closeModal()};
 ACTIONS.editGT=id=>{if($('gtN'))ACTIONS.saveGT(id);startEdit('gtrack',id)};
 ACTIONS.delGT=id=>{D.gtracks=D.gtracks.filter(x=>x.id!==id);save();drawMap();closeModal()};
-ACTIONS.tripPinOpen=()=>{const T=TRIP;if(!T||!T.results)return;const k=tripKey(T.a)+'>'+tripKey(T.b),cur=(D.tripPins||{})[k],r=T.results[T.sel]||T.results[0],names=r?r.legs.filter(l=>l.kind!=='hop').map(l=>l.name):[];
-  const opts=[...new Set(RA().map(x=>x.name).concat(D.passages.map(x=>x.name)))].sort((x,y)=>x.localeCompare(y));
+let PINSEL=[];
+ACTIONS.tripPinOpen=keep=>{const T=TRIP;if(!T||!T.results)return;if(keep!=='keep')PINSEL=[];const k=tripKey(T.a)+'>'+tripKey(T.b),cur=(D.tripPins||{})[k],r=T.results[T.sel]||T.results[0],names=r?r.legs.filter(l=>l.kind!=='hop').map(l=>l.name):[];
+  const opts=[...new Set(RA().map(x=>x.name).concat(D.passages.map(x=>x.name)))].sort((x,y)=>x.localeCompare(y)),isP=n=>D.passages.some(p=>p.name===n);
   modal(`<h2>★ First choice</h2><p class="note">${esc(T.a.label)} → ${esc(T.b.label)}${T.a.id==='me'?' (from any GPS position)':''}. The way you pin comes first for everyone, whenever the tide allows it.</p>
-  ${cur?`<p><b>Now:</b> through ${cur.names.map(esc).join(' → ')}</p><button class="btn danger" data-a="tripPinClear">Remove the first choice</button>`:''}
-  ${names.length?`<label class="f">The way shown on the map</label><button class="btn" data-a="tripPinSel" style="text-align:left">★ Pin it: ${names.map(esc).join(' → ')}</button>`:''}
-  <label class="f" for="pinR">Or go through this suggested route or pass</label><select id="pinR">${opts.map(n=>`<option>${esc(n)}</option>`).join('')}</select>
-  <div class="btns"><button class="btn" data-a="tripPinRoute">★ Pin this route</button><button class="btn alt" data-a="close">Close</button></div>`)};
+  ${cur?`<p style="margin:6px 0"><b>Now:</b> ${cur.names.map(esc).join(' → ')}</p><button class="btn danger" data-a="tripPinClear">Remove the first choice</button>`:''}
+  ${names.length?`<label class="f">The way shown on the map</label><button class="btn alt" data-a="tripPinSel" style="text-align:left">★ Pin it: ${names.map(esc).join(' → ')}</button>`:''}
+  <label class="f">Or build your own way: tap the suggested routes and passes in the order the boat takes them</label>
+  <div class="pinchain">${PINSEL.length?PINSEL.map((n,i)=>`<span>${i+1}. ${esc(n)}</span>`).join('<i>→</i>'):'<em>Nothing chosen yet</em>'}</div>
+  <input id="pinQ" placeholder="Search a route or pass" autocomplete="off">
+  <div class="pinlist">${opts.map(n=>{const at=PINSEL.indexOf(n);return`<button type="button" class="${at>=0?'on':''}" data-pn="${esc(n)}"><b>${at>=0?at+1:'+'}</b>${isP(n)?'⛵ ':''}${esc(n)}</button>`}).join('')}</div>
+  <div class="btns"><button class="btn" data-a="tripPinChain" ${PINSEL.length?'':'disabled'}>★ Pin this way${PINSEL.length?' ('+PINSEL.length+')':''}</button>${PINSEL.length?'<button class="btn alt" data-a="tripPinReset">Start again</button>':''}<button class="btn alt" data-a="close">Close</button></div>`);
+  const C=$('card'),q=$('pinQ');C.querySelectorAll('[data-pn]').forEach(b=>b.onclick=()=>{const n=b.dataset.pn,at=PINSEL.indexOf(n);if(at>=0)PINSEL.splice(at,1);else PINSEL.push(n);const y=C.querySelector('.pinlist').scrollTop,qq=q.value;ACTIONS.tripPinOpen('keep');const L2=$('card').querySelector('.pinlist');$('pinQ').value=qq;$('pinQ').dispatchEvent(new Event('input'));L2.scrollTop=y});
+  q.addEventListener('input',()=>{const v=q.value.trim().toLowerCase();C.querySelectorAll('[data-pn]').forEach(b=>b.style.display=!v||b.dataset.pn.toLowerCase().includes(v)?'':'none')})};
 ACTIONS.tripPinSel=()=>{const r=TRIP.results[TRIP.sel];tripPinSave(r.legs.filter(l=>l.kind!=='hop').map(l=>l.name))};
-ACTIONS.tripPinRoute=()=>tripPinSave([$('pinR').value]);
+ACTIONS.tripPinChain=()=>{if(PINSEL.length)tripPinSave(PINSEL.slice())};ACTIONS.tripPinReset=()=>{PINSEL=[];ACTIONS.tripPinOpen('keep')};
 ACTIONS.tripPinClear=()=>{delete D.tripPins[tripKey(TRIP.a)+'>'+tripKey(TRIP.b)];save();closeModal();ACTIONS.tripFind()};
 function setDev(on,user){DEV=on;if(on&&user){D.settings.routesOn=true;save();routesChipUpdate()}try{localStorage.setItem(KEY+'.dev',on?'1':'0')}catch(e){}
 try{setTimeout(()=>{document.body.classList.toggle('gartool',featOn('garminShow'));garSync()},0)}catch(e){}
