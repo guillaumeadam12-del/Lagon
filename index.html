@@ -403,6 +403,15 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 .fsrow i{font-style:normal;color:var(--muted);font-size:12.5px}
 .fsw{width:22px;height:22px;flex:none;accent-color:#0e4a5a}
 .fsn{display:flex;align-items:center;gap:4px;flex:none;white-space:nowrap}.fsn input{width:64px;padding:6px;border:1px solid #c9d3d6;border-radius:8px;font:inherit;text-align:right}
+
+.fstabs{display:flex;gap:4px;overflow-x:auto;margin:0 0 6px;padding-bottom:2px}
+.fstabs button{flex:none;border:1.5px solid #c9d3d6;background:#fff;color:var(--ink);border-radius:18px;padding:6px 12px;font:700 13.5px Barlow,sans-serif;cursor:pointer}
+.fstabs button.on{background:#0e4a5a;border-color:#0e4a5a;color:#fff}
+.fstabs b{display:inline-block;min-width:17px;border-radius:9px;background:#f59e0b;color:#fff;font-size:11px;line-height:17px;text-align:center}
+.fsrow.pend{border-style:dashed;border-width:2px}
+.fsbar{position:sticky;bottom:-1px;display:flex;gap:8px;background:#fff;padding:10px 0 4px;margin-top:8px;border-top:1px solid #e6ecee}
+.fsbar .btn{flex:1}.fsbar .btn[disabled]{opacity:.45}
+.csheet.det{height:var(--chrsh,75vh)}
 </style>
 </head>
 <body>
@@ -514,7 +523,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v243 · 19 Dec 07:30';
+const KEY='lagon.grandbaie.v14',APPV='v244 · 19 Dec 08:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2965,36 +2974,52 @@ function routesChipUpdate(){const c=$('routesChip');c.classList.toggle('off',!D.
 $('routesChip').onclick=()=>{D.settings.routesOn=!D.settings.routesOn;save();routesChipUpdate();drawMap();flash(D.settings.routesOn?'Suggested routes shown':'Suggested routes hidden (tap Routes to show them)')};
 routesChipUpdate();
 /* ---- DEV settings: every behaviour we added, with an on/off switch or a value ---- */
+const FEAT_TABS=['Charter','Navigation','My Boat','Find a pro'];
 const FEAT=[
- {s:'Map',k:'mapDots',l:'Signs become small colour dots when zoomed out',d:true},
- {s:'Map',k:'reefX',l:'Dark red ✕ where a route or pass crosses a reef line',d:true},
- {s:'Map',k:'devMagnets',l:'Show magnets on the map (developer mode only)',d:true},
- {s:'Map',k:'routesOn',l:'Show suggested routes',d:false,top:true},
- {s:'Trips',k:'reefBlock',l:'Trips never cross a reef line',d:true},
- {s:'Trips',k:'lagoonRouting',l:'Lagoon routing from your GPS position (goes around restricted zones)',d:true},
- {s:'Trips',k:'lagClear',l:'Lagoon: clearance from restricted zones',d:20,u:'m',top:true},
- {s:'Trips',k:'lagTurn',l:'Lagoon: turning radius of the curves',d:40,u:'m',top:true},
- {s:'Trips',k:'joinCorridor',l:'Join corridor: the way to the route must stay clear',d:true},
- {s:'Trips',k:'joinStartW',l:'Join corridor: width at the start',d:100,u:'m'},
- {s:'Trips',k:'joinDefW',l:'Join corridor: width where it meets a route with no width',d:75,u:'m'},
- {s:'Trips',k:'magnetGate',l:'Use a magnet only when the trip goes through its pass',d:true},
- {s:'Trips',k:'magnetNear',l:'Magnet: the trip must pass this close to the pass entrance',d:80,u:'m'},
- {s:'Trips',k:'icptOverlay',l:'Show the join debug dots (developer mode only)',d:true},
- {s:'Weather',k:'cycWarn',l:'Cyclone warning',d:true},
- {s:'Weather',k:'cycAutoHide',l:'Remove the warning when the storm is no longer a cyclone and moves away, or has no new position for 36 h',d:true},
- {s:'My Boat',k:'bmStatus',l:'Discreet status on the Launch / Retrieve / Clean / Fuel buttons',d:true}];
+ {t:'Charter',s:'Map',k:'chrBusy',l:'Show boats that are out (small and grey)',d:true},
+ {t:'Charter',s:'Map',k:'chrBases',l:'Show company bases (small anchors)',d:true},
+ {t:'Charter',s:'Boat page',k:'chrSheetH',l:'Height of the boat detail sheet',d:75,u:'% of screen'},
+ {t:'Charter',s:'Boat page',k:'chrMediaMax',l:'Photos and videos per boat',d:6,u:''},
+ {t:'Charter',s:'Boat page',k:'chrVidMax',l:'Of which videos at most',d:2,u:''},
+ {t:'Navigation',s:'Map',k:'mapDots',l:'Signs become small colour dots when zoomed out',d:true},
+ {t:'Navigation',s:'Map',k:'reefX',l:'Dark red ✕ where a route or pass crosses a reef line',d:true},
+ {t:'Navigation',s:'Map',k:'devMagnets',l:'Show magnets on the map (developer mode only)',d:true},
+ {t:'Navigation',s:'Map',k:'routesOn',l:'Show suggested routes',d:false,top:true},
+ {t:'Navigation',s:'Trips',k:'reefBlock',l:'Trips never cross a reef line',d:true},
+ {t:'Navigation',s:'Trips',k:'lagoonRouting',l:'Lagoon routing from your GPS position (goes around restricted zones)',d:true},
+ {t:'Navigation',s:'Trips',k:'lagClear',l:'Lagoon: clearance from restricted zones',d:20,u:'m',top:true},
+ {t:'Navigation',s:'Trips',k:'lagTurn',l:'Lagoon: turning radius of the curves',d:40,u:'m',top:true},
+ {t:'Navigation',s:'Trips',k:'joinCorridor',l:'Join corridor: the way to the route must stay clear',d:true},
+ {t:'Navigation',s:'Trips',k:'joinStartW',l:'Join corridor: width at the start',d:100,u:'m'},
+ {t:'Navigation',s:'Trips',k:'joinDefW',l:'Join corridor: width where it meets a route with no width',d:75,u:'m'},
+ {t:'Navigation',s:'Trips',k:'magnetGate',l:'Use a magnet only when the trip goes through its pass',d:true},
+ {t:'Navigation',s:'Trips',k:'magnetNear',l:'Magnet: the trip must pass this close to the pass entrance',d:80,u:'m'},
+ {t:'Navigation',s:'Trips',k:'icptOverlay',l:'Show the join debug dots (developer mode only)',d:true},
+ {t:'Navigation',s:'Weather',k:'cycWarn',l:'Cyclone warning',d:true},
+ {t:'Navigation',s:'Weather',k:'cycAutoHide',l:'Remove the warning when the storm is no longer a cyclone and moves away, or has no new position for 36 h',d:true},
+ {t:'My Boat',s:'Dashboard',k:'bmStatus',l:'Discreet status on the Launch / Retrieve / Clean / Fuel buttons',d:true},
+ {t:'Find a pro',s:'Request',k:'proPhotos',l:'Photos per request',d:4,u:''},
+ {t:'Find a pro',s:'Request',k:'proVoice',l:'Voice note in requests',d:true}];
 function featV(k){const f=FEAT.find(x=>x.k===k),S=D.settings||{},v=f&&f.top?S[k]:(S.f||{})[k];return v===undefined||v===null||v===''?(f?f.d:undefined):v}
 function featOn(k){return featV(k)!==false}
-function featApply(){try{_LGG=null}catch(e){}try{routesChipUpdate()}catch(e){}try{mkZoom()}catch(e){}try{drawMap()}catch(e){}try{cycShow()}catch(e){}}
-ACTIONS.featSet=(k,el)=>{const f=FEAT.find(x=>x.k===k);if(!f)return;let v=typeof f.d==='boolean'?el.checked:(el.value===''?f.d:Math.max(0,+el.value||0));
-  if(f.top)D.settings[k]=v;else{D.settings.f=D.settings.f||{};D.settings.f[k]=v}save();featApply();const r=el.closest('.fsrow');if(r)r.classList.toggle('chg',v!==f.d)};
-ACTIONS.featReset=()=>{FEAT.forEach(f=>{if(f.top)D.settings[f.k]=f.d});D.settings.f={};save();featApply();openFeat();flash('Settings back to default')};
-function openFeat(){let h='<h3>Settings (developer)</h3><p class="note" style="margin:-4px 0 10px">Everything we added, on or off. A changed setting is marked in orange.</p>',sec='';
-  FEAT.forEach(f=>{if(f.s!==sec){sec=f.s;h+=`<div class="fssec">${sec}</div>`}const v=featV(f.k),chg=v!==f.d;
-    h+=typeof f.d==='boolean'?`<label class="fsrow${chg?' chg':''}"><span>${esc(f.l)}</span><input type="checkbox" class="fsw" ${v?'checked':''} data-fk="${f.k}"></label>`
-      :`<label class="fsrow${chg?' chg':''}"><span>${esc(f.l)} <i>(default ${f.d} ${f.u})</i></span><span class="fsn"><input type="number" min="0" inputmode="numeric" value="${v}" data-fk="${f.k}"> ${f.u}</span></label>`});
-  h+='<div class="row" style="margin-top:14px"><button class="btn" data-a="featReset">Reset to default</button><button class="btn pri" data-a="close">Done</button></div>';
-  modal(h);$('card').querySelectorAll('[data-fk]').forEach(el=>el.addEventListener('change',()=>ACTIONS.featSet(el.dataset.fk,el)))}
+function featApply(){try{document.documentElement.style.setProperty('--chrsh',(+featV('chrSheetH')||75)+'vh')}catch(e){}try{_LGG=null}catch(e){}try{routesChipUpdate()}catch(e){}try{mkZoom()}catch(e){}try{drawMap()}catch(e){}try{cycShow()}catch(e){}}
+let FEATD=null,FEATT='Navigation';
+function featCur(k){return FEATD&&k in FEATD?FEATD[k]:featV(k)}
+function featStore(k,v){const f=FEAT.find(x=>x.k===k);if(f.top)D.settings[k]=v;else{D.settings.f=D.settings.f||{};D.settings.f[k]=v}}
+ACTIONS.featSave=()=>{const n=FEATD?Object.keys(FEATD).length:0;if(!n)return;for(const k in FEATD)featStore(k,FEATD[k]);FEATD={};save();featApply();openFeat(FEATT);flash(n+' setting'+(n>1?'s':'')+' saved')};
+ACTIONS.featCancel=()=>{FEATD=null;closeModal()};
+ACTIONS.featReset=()=>{FEATD=FEATD||{};FEAT.forEach(f=>{if(featV(f.k)!==f.d)FEATD[f.k]=f.d;else delete FEATD[f.k]});openFeat(FEATT)};
+function openFeat(tab){if(tab===undefined)FEATD={};FEATT=tab||FEATT;FEATD=FEATD||{};const pend=Object.keys(FEATD).length;
+  let h=`<h3>Settings (developer)</h3><div class="fstabs">${FEAT_TABS.map(t=>{const n=FEAT.filter(f=>f.t===t&&f.k in FEATD).length;return`<button type="button" data-ft="${t}" class="${t===FEATT?'on':''}">${t}${n?` <b>${n}</b>`:''}</button>`}).join('')}</div>`,sec='';
+  FEAT.filter(f=>f.t===FEATT).forEach(f=>{if(f.s!==sec){sec=f.s;h+=`<div class="fssec">${sec}</div>`}const v=featCur(f.k),cls=(v!==f.d?' chg':'')+(f.k in FEATD?' pend':'');
+    h+=typeof f.d==='boolean'?`<label class="fsrow${cls}"><span>${esc(f.l)}</span><input type="checkbox" class="fsw" ${v?'checked':''} data-fk="${f.k}"></label>`
+      :`<label class="fsrow${cls}"><span>${esc(f.l)} <i>(default ${f.d}${f.u?' '+f.u:''})</i></span><span class="fsn"><input type="number" min="0" inputmode="numeric" value="${v}" data-fk="${f.k}">${f.u?' '+f.u:''}</span></label>`});
+  h+=`<p class="note" style="margin:10px 0 0">Orange = not the default. Dashed = changed, not saved yet.</p><div class="fsbar"><button class="btn alt" data-a="featReset">Default</button><button class="btn alt" data-a="featCancel">${pend?'Cancel':'Close'}</button><button class="btn pri" data-a="featSave" ${pend?'':'disabled'}>Save${pend?' ('+pend+')':''}</button></div>`;
+  modal(h);const C=$('card');
+  C.querySelectorAll('[data-ft]').forEach(b=>b.onclick=()=>openFeat(b.dataset.ft));
+  C.querySelectorAll('[data-fk]').forEach(el=>el.addEventListener('change',()=>{const f=FEAT.find(x=>x.k===el.dataset.fk);const v=typeof f.d==='boolean'?el.checked:(el.value===''?f.d:Math.max(0,+el.value||0));
+    if(v===featV(f.k))delete FEATD[f.k];else FEATD[f.k]=v;openFeat(FEATT)}))}
+try{document.documentElement.style.setProperty('--chrsh',(+featV('chrSheetH')||75)+'vh')}catch(e){}
 function setDev(on,user){DEV=on;if(on&&user){D.settings.routesOn=true;save();routesChipUpdate()}try{localStorage.setItem(KEY+'.dev',on?'1':'0')}catch(e){}
   document.body.classList.toggle('dev',on);const b=$('devBtn');b.setAttribute('aria-pressed',on);b.textContent='Developer mode: '+(on?'on':'off');
   if(!on&&(tab==='routes'||tab==='data'))tab='tide';if(!on&&typeof PREV!=='undefined'&&PREV&&$('pvClose'))$('pvClose').click();
@@ -4077,9 +4102,9 @@ function liveRender(b,view){
   if(LIVE.wasBases){LIVE.wasBases=false;LIVE.m.fitBounds(chrRegion()[2],{paddingTopLeft:[10,60],paddingBottomRight:[10,150]});$('cReg').textContent='📍 '+chrRegion()[1]+' ▾'}
   /* every other charter stays on the map, small and grey: the island looks alive, and a tap asks that company for a date */
   const catOk=x=>cat==='all'?x.primary!==false:x.cat===cat,busyL=F.filter(x=>x.inMin>win&&catOk(x)&&qok(x)),bsel=view&&view.startsWith('lbusy:')?view.slice(6):null;
-  chrBases().filter(x=>cat==='all'||x.acts.includes(cat)).forEach(x=>{LIVE.mk['base:'+x.name]=L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,13],html:'<div class="lbase sm"><span>⚓</span></div>'}),zIndexOffset:-200}).addTo(LIVE.m)
+  chrBases().filter(x=>featOn('chrBases')&&(cat==='all'||x.acts.includes(cat))).forEach(x=>{LIVE.mk['base:'+x.name]=L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,13],html:'<div class="lbase sm"><span>⚓</span></div>'}),zIndexOffset:-200}).addTo(LIVE.m)
     .bindTooltip(esc(x.name)+' · ask for a date',{direction:'top',offset:[0,-12]}).on('click',()=>chrRender('book:'+x.name))});
-  busyL.forEach(x=>{LIVE.mk[x.id]=L.marker(boatAt(x),{icon:L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:`<div class="lboat busy ${x.id===bsel?'sel':''}"><span>${CICO[x.cat]||'⛵'}</span></div>`}),zIndexOffset:x.id===bsel?900:-100}).addTo(LIVE.m).on('click',()=>liveRender(b,'lbusy:'+x.id))});
+  (featOn('chrBusy')?busyL:[]).forEach(x=>{LIVE.mk[x.id]=L.marker(boatAt(x),{icon:L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:`<div class="lboat busy ${x.id===bsel?'sel':''}"><span>${CICO[x.cat]||'⛵'}</span></div>`}),zIndexOffset:x.id===bsel?900:-100}).addTo(LIVE.m).on('click',()=>liveRender(b,'lbusy:'+x.id))});
   if(bsel){const x=busyL.find(y=>y.id===bsel)||F.find(y=>y.id===bsel);if(x){const co=x.op?D.op.name:DEMO_OP,fr=x.inMin>=480?'Out on a trip today':'Busy now · free in about '+Math.round(x.inMin/60)+' h';livePan(boatAt(x));
     $('liveList').innerHTML=`<div class="dcard"><div class="dtop"><span style="font-size:30px;filter:grayscale(1)">${CICO[x.cat]||'⛵'}</span><div class="dname" style="cursor:default"><small>${esc(x.type)} · up to ${x.cap} guests</small><b>${esc(x.name)}</b><span>${fr}</span>${chrOpBy(co)}</div></div>${mediaStrip(x.media)}
       <button class="btn coral" type="button" data-chr="book:${esc(co)}" style="min-height:52px;font-size:17px">📅 Ask for a date</button><button class="btn alt" type="button" data-chr="live">See boats free now</button></div>`;mediaWire($('liveList'));return}}
@@ -4140,7 +4165,7 @@ function avState(x){const a=x.avail,t=Date.now();if(!a||a.until<=t)return{on:fal
   if(a.from>t){const m=Math.round((a.from-t)/6e4);return{on:true,soon:true,inMin:m,txt:'Free in '+(m<60?m+' min':Math.round(m/60)+' h')+' · until '+hm(a.until)}}
   return{on:true,inMin:0,txt:'Free now · until '+hm(a.until)}}
 // Boat photos & videos: up to 6 per boat, of which at most 2 videos. Files live in IndexedDB (too big for localStorage); the boat keeps their ids.
-const MEDIA_MAX=6,MEDIA_VID=2,MEDIA_VID_MB=60;let MDB=null;const MURL=new Map();
+const MEDIA_VID_MB=60;function MEDIA_MAX(){return +featV('chrMediaMax')||6}function MEDIA_VID(){const v=featV('chrVidMax');return v===''||v==null?2:+v}let MDB=null;const MURL=new Map();
 function mdb(){return MDB||(MDB=new Promise((ok,ko)=>{const r=indexedDB.open('flowt-media',1);r.onupgradeneeded=()=>r.result.createObjectStore('m');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}))}
 async function mediaPut(blob){const id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),db=await mdb();await new Promise((ok,ko)=>{const t=db.transaction('m','readwrite');t.objectStore('m').put(blob,id);t.oncomplete=ok;t.onerror=()=>ko(t.error)});return id}
 async function mediaGet(id){if(MURL.has(id))return MURL.get(id);const db=await mdb(),bl=await new Promise((ok,ko)=>{const r=db.transaction('m').objectStore('m').get(id);r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});if(!bl)return null;const u=URL.createObjectURL(bl);MURL.set(id,u);return u}
@@ -4153,9 +4178,9 @@ const mediaStrip=M=>M&&M.length?`<div class="mstrip">${M.map(m=>`<button type="b
 function mediaWire(root){mediaFill(root);root.querySelectorAll('[data-mview]').forEach(x=>x.onclick=async()=>{const [id,t]=x.dataset.mview.split('|'),u=await mediaGet(id);if(!u)return;const v=document.createElement('div');v.className='mview';
   v.innerHTML=(t==='vid'?`<video src="${u}" controls autoplay playsinline></video>`:`<img src="${u}" alt="">`)+'<button type="button" aria-label="Close">✕</button>';v.onclick=e=>{if(e.target===v||e.target.tagName==='BUTTON')v.remove()};document.body.appendChild(v)})}
 async function mediaAdd(bt,files){bt.media=bt.media||[];let msg='';
-  for(const f of files){if(bt.media.length>=MEDIA_MAX){msg='Maximum '+MEDIA_MAX+' photos and videos per boat';break}
+  for(const f of files){if(bt.media.length>=MEDIA_MAX()){msg='Maximum '+MEDIA_MAX()+' photos and videos per boat';break}
     const vid=/^video\//.test(f.type);if(!vid&&!/^image\//.test(f.type)){msg='Only photos and videos';continue}
-    if(vid&&bt.media.filter(m=>m.t==='vid').length>=MEDIA_VID){msg='Maximum '+MEDIA_VID+' videos per boat';continue}
+    if(vid&&bt.media.filter(m=>m.t==='vid').length>=MEDIA_VID()){msg='Maximum '+MEDIA_VID()+' videos per boat';continue}
     if(vid&&f.size>MEDIA_VID_MB*1048576){msg='Video too big (max '+MEDIA_VID_MB+' MB): keep it short';continue}
     try{const id=await mediaPut(vid?f:await imgShrink(f));bt.media.push({id,t:vid?'vid':'img'})}catch(e){msg='Could not save the file on this phone';break}}
   return msg}
@@ -4211,7 +4236,7 @@ function charterPro(b,view){const o=opInit();
   if(tab==='fleet'){h=o.boats.map(x=>{const acts=x.acts||[];return `<div class="dcard"><div class="dtop"><span style="font-size:26px">${opActs(x)||'⛵'}</span><div class="dname" style="cursor:default"><small>${esc(x.type)} · up to ${x.cap} guests</small><b>${esc(x.name)}</b></div>${solo?'':`<button class="btn alt" type="button" data-delboat="${x.id}" style="min-height:36px;padding:0 10px">Remove</button>`}</div>
       <label class="f">Activities</label><div class="actchips">${CCAT.filter(c=>c[0]!=='all').map(([k,l,e])=>`<button type="button" data-act="${x.id}|${k}" class="${acts.includes(k)?'on':''}">${e} ${l}</button>`).join('')}</div>
       ${acts.map(a=>`<label class="f">${CICO[a]} ${(CCAT.find(c=>c[0]===a)||[])[1]} · price ${PUNIT[a]}</label><div class="ptab">${(CDUR[a]||CDUR.exc).map(d=>`<label><span>${d}</span><input type="number" inputmode="numeric" data-price="${x.id}|${a}|${d}" value="${x.prices&&x.prices[a+'|'+d]||''}" placeholder="Rs"></label>`).join('')}</div>`).join('')}
-      <label class="f">📷 Photos & videos · ${(x.media||[]).length}/${MEDIA_MAX} (max ${MEDIA_VID} videos)</label><div class="mgrid">${(x.media||[]).map(m=>mediaTile(m,x.id)).join('')}${(x.media||[]).length<MEDIA_MAX?`<label class="mth madd">＋<small>Add</small><input type="file" accept="image/*,video/*" multiple data-madd="${x.id}" hidden></label>`:''}</div>
+      <label class="f">📷 Photos & videos · ${(x.media||[]).length}/${MEDIA_MAX()} (max ${MEDIA_VID()} videos)</label><div class="mgrid">${(x.media||[]).map(m=>mediaTile(m,x.id)).join('')}${(x.media||[]).length<MEDIA_MAX()?`<label class="mth madd">＋<small>Add</small><input type="file" accept="image/*,video/*" multiple data-madd="${x.id}" hidden></label>`:''}</div>
       ${solo?'':`<div><label class="f">Skipper</label><select data-bsk="${x.id}"><option value="">No skipper</option>${o.skippers.map(k=>`<option value="${k.id}" ${x.skipper===k.id?'selected':''}>${esc(k.name)}</option>`).join('')}</select></div>`}</div>`}).join('')+
     (solo&&o.boats.length?`<p class="note">More than one boat? Switch to Company in Profile.</p>`:`<details class="dcard" ${o.boats.length?'':'open'}><summary><b>+ Add a boat</b></summary><form id="obForm" style="display:flex;flex-direction:column;gap:10px;margin-top:10px">${field('obN','Boat name','text','')}
       <div class="grid2">${field('obT','Boat type','text','','e.g. Speed boat 25 ft')}${field('obCap','Max guests','number','8')}</div>
@@ -4544,21 +4569,22 @@ const fndTile=(c,n)=>`<button type="button" class="ftile" data-fcat="${c[0]}" st
 let FREQ=null; // {name,cat,imgs:[dataURL],audio:{url,data,sec},rec}
 function fndImg(file){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const M=1280,k=Math.min(1,M/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);res(cv.toDataURL('image/jpeg',.72))};im.onerror=()=>res(null);im.src=r.result};r.onerror=()=>res(null);r.readAsDataURL(file)})}
 function freqOpen(name,cat){FREQ={name,cat,imgs:[],audio:null,text:'',when:'Soon: this week'};fndReqRender()}
+function PRO_PH(){return Math.max(0,+featV('proPhotos')||0)}
 function fndReqRender(){const R=FREQ,c=fndCat(R.cat)||FND_CATS[0],b=$('fndBody'),o=D.owner||{};
   b.innerHTML=`<button class="btn alt" type="button" id="frBack" style="align-self:flex-start">‹ Back</button>
   <div class="fhead" style="background:${c[3]};margin-top:0"><span>${c[2]}</span><b>${esc(R.name)}</b><small>${esc(c[1])}</small></div>
   <div class="dcard"><div class="dsec">Your request</div>
    <label class="f" for="frT">What do you need?</label><textarea id="frT" rows="4" placeholder="Describe the job: what, where on the boat, since when…">${esc(R.text)}</textarea>
    <label class="f" for="frW">When</label><select id="frW">${['Now – urgent','Soon: this week','Next week','This month','Just a quote'].map(x=>`<option${x===R.when?' selected':''}>${x}</option>`).join('')}</select>
-   <label class="f">Photos <span class="note">(${R.imgs.length}/4)</span></label>
-   <div class="frimgs">${R.imgs.map((u,i)=>`<div><img src="${u}" alt=""><button type="button" data-frdel="${i}" aria-label="Remove">✕</button></div>`).join('')}${R.imgs.length<4?`<label class="fradd">📷<span>Add</span><input id="frF" type="file" accept="image/*" multiple hidden></label>`:''}</div>
-   <label class="f">Voice note</label>
-   <div class="frrec">${R.rec?`<button type="button" class="btn" id="frStop" style="background:#d93636;flex:1">⏹ Stop · <span id="frSec">0</span> s</button>`:R.audio?`<audio controls src="${R.audio.url}" style="flex:1;min-width:0"></audio><button type="button" class="x" id="frAdel" aria-label="Delete">✕</button>`:`<button type="button" class="btn alt" id="frRec" style="flex:1">🎙 Record a voice note</button>`}</div>
+   <label class="f">Photos <span class="note">(${R.imgs.length}/${PRO_PH()})</span></label>
+   <div class="frimgs">${R.imgs.map((u,i)=>`<div><img src="${u}" alt=""><button type="button" data-frdel="${i}" aria-label="Remove">✕</button></div>`).join('')}${R.imgs.length<PRO_PH()?`<label class="fradd">📷<span>Add</span><input id="frF" type="file" accept="image/*" multiple hidden></label>`:''}</div>
+   ${featOn('proVoice')?`   <label class="f">Voice note</label>
+   <div class="frrec">${R.rec?`<button type="button" class="btn" id="frStop" style="background:#d93636;flex:1">⏹ Stop · <span id="frSec">0</span> s</button>`:R.audio?`<audio controls src="${R.audio.url}" style="flex:1;min-width:0"></audio><button type="button" class="x" id="frAdel" aria-label="Delete">✕</button>`:`<button type="button" class="btn alt" id="frRec" style="flex:1">🎙 Record a voice note</button>`}</div>`:''}
    <div class="note" style="margin:8px 0 0">For ${esc(o.boat||'your boat')}${o.model?' · '+esc(o.model):''}. Text, photos and voice note are end-to-end encrypted 🔒</div></div>
   <button class="btn" id="frGo" style="width:100%">📨 Send to ${esc(R.name)}</button>`;
   const keep=()=>{R.text=$('frT').value;R.when=$('frW').value};
   $('frBack').onclick=()=>{if(R.rec)try{R.rec.stop()}catch(e){}FREQ=null;fndRender()};
-  if($('frF'))$('frF').onchange=async e=>{keep();for(const f of [...e.target.files].slice(0,4-R.imgs.length)){const u=await fndImg(f);if(u)R.imgs.push(u)}fndReqRender()};
+  if($('frF'))$('frF').onchange=async e=>{keep();for(const f of [...e.target.files].slice(0,PRO_PH()-R.imgs.length)){const u=await fndImg(f);if(u)R.imgs.push(u)}fndReqRender()};
   b.querySelectorAll('[data-frdel]').forEach(el=>el.onclick=()=>{keep();R.imgs.splice(+el.dataset.frdel,1);fndReqRender()});
   if($('frRec'))$('frRec').onclick=async()=>{keep();if(!navigator.mediaDevices||!window.MediaRecorder){flash('Voice recording is not available on this phone');return}
     try{const st=await navigator.mediaDevices.getUserMedia({audio:true}),mr=new MediaRecorder(st),ch=[],t0=Date.now();R.rec=mr;
