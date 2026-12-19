@@ -506,7 +506,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v241 · 18 Dec 08:00';
+const KEY='lagon.grandbaie.v14',APPV='v242 · 19 Dec 07:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1270,11 +1270,12 @@ async function cycCheck(){let hist={};try{hist=JSON.parse(localStorage.getItem(K
     const r=await fetch(`https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC&fromdate=${iso(f)}&todate=${iso(d)}&alertlevel=green;orange;red`,{cache:'no-store'});
     const j=r.status===204?{features:[]}:await r.json(),near=[];
     (j.features||[]).forEach(e=>{const P=e.properties||{},c=e.geometry&&e.geometry.coordinates;if(!c||e.geometry.type!=='Point')return;
-      const cur=String(P.iscurrent)==='true'||(P.todate&&Date.now()-Date.parse(P.todate+(/Z|\+/.test(P.todate)?'':'Z'))<36*3600e3);if(!cur)return;
+      const td=P.todate?Date.parse(P.todate+(/Z|\+/.test(P.todate)?'':'Z')):NaN,cur=isFinite(td)?Date.now()-td<36*3600e3:String(P.iscurrent)==='true';if(!cur)return; // no new position for 36 h: the storm is over, even if GDACS still flags it current
       const km=Math.min(...CYC_COAST.map(q=>hav(q,[c[1],c[0]])));if(km>=CYC_KM)return;
       // no longer ranked a cyclone (winds under 118 km/h) and moving away from Mauritius: no warning any more
       const SD=P.severitydata||{},txt=String(SD.severitytext||''),m=txt.match(/(\d+(?:\.\d+)?)\s*km\/h/i),wind=/km\/h/i.test(SD.severityunit||'')?+SD.severity:(m?+m[1]:NaN);
-      const ranked=/cyclone|hurricane|typhoon|category/i.test(txt)||(isFinite(wind)&&wind>=118),id=String(P.eventid||P.eventname||'x');
+      const cls=txt.replace(/\(.*$/,''),dead=/post.?tropical|remnant|dissipat|extra.?tropical|subtropical|depression|disturbance|low\b/i.test(cls);if(dead)return; // GDACS 'severity' is the lifetime maximum wind, so the current class in the text decides
+      const ranked=/cyclone|hurricane|typhoon|category/i.test(cls)||(!/storm/i.test(cls)&&isFinite(wind)&&wind>=118),id=String(P.eventid||P.eventname||'x');
       const H=(hist[id]=(hist[id]||[]).filter(x=>Date.now()-x.t<48*3600e3));if(!H.length||Date.now()-H[H.length-1].t>2*3600e3)H.push({t:Date.now(),km:Math.round(km)});if(H.length>12)H.splice(0,H.length-12);
       const minKm=Math.min(...H.map(x=>x.km)),away=H.length>=2&&km-minKm>=15&&km>=H[H.length-2].km;
       if(!ranked&&away)return;
