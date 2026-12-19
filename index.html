@@ -423,6 +423,14 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 .dlink{align-self:flex-start;border:0;background:none;padding:2px 0 0;color:#0e7a86;font:700 12.5px Barlow,sans-serif;cursor:pointer}
 .ndl{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none;width:64px;text-align:center}.ndl small{font-size:10.5px;line-height:1.1;color:var(--muted)}
 .dchk em.ok{font-style:normal;color:#13b25a;font-size:20px;font-weight:800;flex:none}
+
+#garBtn{left:12px;right:auto;bottom:calc(var(--sheet) + 200px);font-size:22px;display:none}
+body.dev.gartool #garBtn{display:grid}body.navmode #garBtn,body.previewmode #garBtn{display:none!important}
+#garBtn.on{background:#0e4a5a;color:#fff;box-shadow:0 0 0 3px #2ec4d6}
+#garLeg{display:none;position:absolute;left:12px;top:64px;z-index:800;background:rgba(255,255,255,.94);border-radius:10px;padding:6px 9px;font:600 12px Barlow,sans-serif;color:#0e3a44;box-shadow:0 1px 6px rgba(0,0,0,.25);max-width:250px}
+body.garon:not(.navmode) #garLeg{display:block}
+#garLeg div{display:flex;flex-wrap:wrap;gap:2px 8px;margin:3px 0}#garLeg span{display:inline-flex;align-items:center;gap:3px}#garLeg i{width:10px;height:10px;border-radius:50%;display:inline-block}
+#garLeg small{display:block;color:#5a6b70;font-weight:500}
 </style>
 </head>
 <body>
@@ -438,6 +446,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <button class="fab" id="vgpsBtn" aria-label="Virtual GPS position (test)">🛰</button>
 <button class="fab" id="markBtn" aria-label="Quick mark: save this GPS position">📍</button>
 <button class="fab" id="colBtn" aria-label="Test the close-pass alert">🚤</button>
+<button class="fab" id="garBtn" aria-label="Show or hide the Garmin depth soundings">📡</button><div id="garLeg"></div>
 <div id="colAlert" hidden role="alert" aria-live="assertive"><div class="cah"><b id="caT"></b><span id="caD"></span></div><div class="cas" id="caS"></div><div class="caa" id="caA"></div><div class="cab" id="caB"></div></div><div id="ancInfo" hidden></div>
 <div id="ancAlarm" hidden role="alertdialog" aria-live="assertive"><div class="big">⚓ ANCHOR DRAGGING</div><div id="ancAlarmTxt"></div>
 <div class="btns" style="justify-content:center"><button class="btn" id="ancSilence">Silence 2 min</button><button class="btn alt" id="ancOk">I'm OK</button><button class="btn danger" id="ancUp">Raise anchor</button></div></div>
@@ -534,7 +543,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v245 · 19 Dec 08:30';
+const KEY='lagon.grandbaie.v14',APPV='v246 · 19 Dec 09:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -692,7 +701,7 @@ async function loadTide(){
     const r=await fetch('https://marine-api.open-meteo.com/v1/marine?latitude=-19.97&longitude=57.57&hourly=sea_level_height_msl&timezone=Indian%2FMauritius&timeformat=unixtime&past_days=31&forecast_days=8');
     const j=await r.json();const t=[],h=[];
     j.hourly.time.forEach((x,i)=>{const v=j.hourly.sea_level_height_msl[i];if(v!=null){t.push(x*1000);h.push(v)}});
-    if(t.length<24)throw 0;TIDE={t,h,lo:Math.min(...h),hi:Math.max(...h)};findExtremes();refreshTide();
+    if(t.length<24)throw 0;TIDE={t,h,lo:Math.min(...h),hi:Math.max(...h)};findExtremes();refreshTide();try{garCorr();if(GAR.data&&GAR.layer)GAR.layer.redraw()}catch(e){}
   }catch(e){TIDE=null;if(D.settings.tideMode==='live')flash('Live tide unavailable (no internet?). Using manual tide.');refreshTide()}
 }
 // ---- Wind & swell (Open-Meteo, free, no key) ----
@@ -1495,6 +1504,35 @@ function stopRecording(){
 let DRL=null;
 function drawDrawing(){if(!DRL)DRL=L.layerGroup().addTo(map);DRL.clearLayers();
   if(drawing&&drawing.points.length){(drawing.kind==='zone'&&drawing.points.length>2?L.polygon:L.polyline)(drawing.points,{color:drawing.kind==='coast'?'#a0522d':drawing.kind==='reef'?'#ff5a5f':'#e07a5f',weight:4,dashArray:'4 6',fillOpacity:.2,interactive:false}).addTo(DRL);drawing.points.forEach(pt=>L.circleMarker(pt,{radius:5,color:'#fff',weight:2,fillColor:'#e07a5f',fillOpacity:1,interactive:false}).addTo(DRL))}}
+/* ---- Garmin Quickdraw soundings layer (DEV): every 2.3 m sounding, corrected to the lowest tide ---- */
+const GAR={url:'garmin-2026-12-12.bin',name:'Garmin 12 Dec 2026',lat0:-20.0125,lng0:57.548,
+  tiles:[1797059548000,1797059790000,1797059860000,1797060116000,1797062726000,1797062950000,1797063304000,1797063540000,1797063560000,1797063650000,1797063684000,1797064406000,1797064426000,1797064448000,1797066402000,1797066460000,1797066900000,1797067098000,1797068156000,1797068228000,1797068268000,1797068298000,1797068314000],
+  fb:.68,data:null,busy:false,layer:null,idx:null,corr:null,src:null};
+function garCorr(){ // tide above the lowest tide at each tile's time; from Flowt's tide data, cached once known
+  let c=null;try{c=JSON.parse(localStorage.getItem(KEY+'.gcorr')||'null')}catch(e){}
+  if(TIDE&&TIDE.t&&TIDE.t[0]<=GAR.tiles[0]&&TIDE.t[TIDE.t.length-1]>=GAR.tiles[GAR.tiles.length-1]){const lo=Math.min(...TIDE.h);c=GAR.tiles.map(t=>+(hAt(t)-lo).toFixed(3));try{localStorage.setItem(KEY+'.gcorr',JSON.stringify(c))}catch(e){}GAR.src='tide'}
+  else GAR.src=c?'cached':'estimated';GAR.corr=c||GAR.tiles.map(()=>GAR.fb);return GAR.corr}
+function garCol(d){return d<1?'#d62828':d<1.5?'#f77f00':d<2?'#fcbf49':d<3?'#80c96b':d<5?'#2ec4d6':'#1d4ed8'}
+async function garLoad(){if(GAR.data||GAR.busy)return GAR.data;GAR.busy=true;
+  try{const r=await fetch(GAR.url,{cache:'force-cache'});if(!r.ok)throw new Error('HTTP '+r.status);const a=new Int16Array(await r.arrayBuffer()),n=a.length/4,la=new Float64Array(n),lo=new Float64Array(n),raw=new Float32Array(n),ti=new Uint8Array(n),G=new Map();
+    for(let i=0;i<n;i++){la[i]=GAR.lat0+a[i*4]/1e5;lo[i]=GAR.lng0+a[i*4+1]/1e5;raw[i]=a[i*4+2]/100;ti[i]=a[i*4+3];const k=Math.floor(la[i]*2000)+':'+Math.floor(lo[i]*2000);let g=G.get(k);if(!g)G.set(k,g=[]);g.push(i)}
+    GAR.data={n,la,lo,raw,ti};GAR.idx=G}catch(e){flash('Could not load the Garmin soundings ('+(e.message||e)+')');ERRS.push('Garmin: '+(e.message||e))}
+  GAR.busy=false;return GAR.data}
+function garDepth(i){const c=GAR.corr||garCorr();return GAR.data.raw[i]-(c[GAR.data.ti[i]]||0)}
+function garLayer(){if(GAR.layer)return GAR.layer;const GL=L.GridLayer.extend({createTile(co){const cv=document.createElement('canvas'),sz=this.getTileSize();cv.width=sz.x;cv.height=sz.y;const D0=GAR.data;if(!D0)return cv;
+    const g=cv.getContext('2d'),nw=this._map.unproject(co.scaleBy(sz),co.z),se=this._map.unproject(co.add([1,1]).scaleBy(sz),co.z),z=co.z,r=z<=13?.8:z===14?1.2:z===15?1.8:z===16?2.6:3.6,o=co.scaleBy(sz);
+    const a0=Math.floor(se.lat*2000),a1=Math.floor(nw.lat*2000),b0=Math.floor(nw.lng*2000),b1=Math.floor(se.lng*2000);
+    for(let a=a0;a<=a1;a++)for(let b=b0;b<=b1;b++){const ids=GAR.idx.get(a+':'+b);if(!ids)continue;for(const i of ids){const P=this._map.project([D0.la[i],D0.lo[i]],z).subtract(o);g.fillStyle=garCol(garDepth(i));g.beginPath();g.arc(P.x,P.y,r,0,7);g.fill()}}
+    return cv}});GAR.layer=new GL({pane:'overlayPane',zIndex:350,updateWhenZooming:false});return GAR.layer}
+async function garSync(){const on=DEV&&featOn('garminShow')&&!!D.settings.garOn;const b=$('garBtn');if(b){b.classList.toggle('on',!!D.settings.garOn)}document.body.classList.toggle('garon',on);
+  if(!on){if(GAR.layer&&map.hasLayer(GAR.layer))map.removeLayer(GAR.layer);return}
+  if(!await garLoad())return;garCorr();const Lr=garLayer();if(!map.hasLayer(Lr))Lr.addTo(map);else Lr.redraw();
+  const lg=$('garLeg');if(lg)lg.innerHTML=`<b>${GAR.name}</b> · depth at lowest tide<div>${[['<1',.5],['1–1.5',1.2],['1.5–2',1.7],['2–3',2.5],['3–5',4],['>5',6]].map(([t,d])=>`<span><i style="background:${garCol(d)}"></i>${t}</span>`).join('')}</div><small>${GAR.data.n.toLocaleString('en')} soundings · tide ${GAR.src==='estimated'?'estimated (+'+GAR.fb+' m)':'from the tide curve, per tile'} · tap a dot</small>`}
+function garNear(ll){if(!GAR.data)return -1;const a=Math.floor(ll.lat*2000),b=Math.floor(ll.lng*2000),p0=map.latLngToContainerPoint(ll);let best=-1,bd=14;
+  for(let x=a-1;x<=a+1;x++)for(let y=b-1;y<=b+1;y++){const ids=GAR.idx.get(x+':'+y);if(!ids)continue;for(const i of ids){const d=map.latLngToContainerPoint([GAR.data.la[i],GAR.data.lo[i]]).distanceTo(p0);if(d<bd){bd=d;best=i}}}return best}
+function garTap(e){if(!document.body.classList.contains('garon')||editing||NAV)return false;const i=garNear(e.latlng);if(i<0)return false;const D0=GAR.data,c=(GAR.corr||garCorr())[D0.ti[i]],t=new Date(GAR.tiles[D0.ti[i]]);
+  L.popup({className:'garpop'}).setLatLng([D0.la[i],D0.lo[i]]).setContent(`<b>${garDepth(i).toFixed(2)} m at lowest tide</b><br>${(garDepth(i)+tideM()).toFixed(2)} m now<br><small>measured ${D0.raw[i].toFixed(2)} m on ${t.toLocaleDateString('en-GB',{day:'numeric',month:'short'})} ${hm(+t)} · tide +${(+c).toFixed(2)} m${GAR.src==='estimated'?' (estimated)':''}</small>`).openOn(map);return true}
+
 function mapClick(e){
   if(wBrush)return;
   if(vgArm){const p=[e.latlng.lat,e.latlng.lng];if(NAV&&NAV.sim){vgArm=false;$('vgpsBtn').classList.remove('arm');VGPS=p;$('vgpsBtn').classList.add('on');NAV.simJump=p;reroute();return}vgSet(p);flash('🛰 Virtual GPS here. Tap 🛰 again to move it or turn it off');return}
@@ -1511,6 +1549,8 @@ function mapClick(e){
   if(placing){const s={id:uid(),name:'New spot',type:'snorkel',lat:e.latlng.lat,lng:e.latlng.lng,notes:''};placing=false;D.spots.push(s);save();drawMap();hideBanner();openSpot(s.id)}
 }
 map.on('click',mapClick);
+// Garmin soundings take the tap first (before zones, routes and passes) while the layer is shown
+map.getContainer().addEventListener('click',ev=>{if(!document.body.classList.contains('garon')||ev.target.closest('.leaflet-control,.leaflet-popup,.leaflet-marker-icon'))return;try{if(garTap({latlng:map.mouseEventToLatLng(ev)})){ev.stopPropagation();ev.preventDefault()}}catch(e){}},true);
 let placing=false;
 
 // Banner
@@ -2995,6 +3035,7 @@ const FEAT=[
  {t:'Navigation',s:'Map',k:'mapDots',l:'Signs become small colour dots when zoomed out',d:true},
  {t:'Navigation',s:'Map',k:'reefX',l:'Dark red ✕ where a route or pass crosses a reef line',d:true},
  {t:'Navigation',s:'Map',k:'devMagnets',l:'Show magnets on the map (developer mode only)',d:true},
+ {t:'Navigation',s:'Map',k:'garminShow',l:'Garmin depth soundings: 📡 button on the map (developer mode)',d:true},
  {t:'Navigation',s:'Map',k:'routesOn',l:'Show suggested routes',d:false,top:true},
  {t:'Navigation',s:'Trips',k:'reefBlock',l:'Trips never cross a reef line',d:true},
  {t:'Navigation',s:'Trips',k:'lagoonRouting',l:'Lagoon routing from your GPS position (goes around restricted zones)',d:true},
@@ -3013,7 +3054,7 @@ const FEAT=[
  {t:'Find a pro',s:'Request',k:'proVoice',l:'Voice note in requests',d:true}];
 function featV(k){const f=FEAT.find(x=>x.k===k),S=D.settings||{},v=f&&f.top?S[k]:(S.f||{})[k];return v===undefined||v===null||v===''?(f?f.d:undefined):v}
 function featOn(k){return featV(k)!==false}
-function featApply(){try{document.documentElement.style.setProperty('--chrsh',(+featV('chrSheetH')||75)+'vh')}catch(e){}try{_LGG=null}catch(e){}try{routesChipUpdate()}catch(e){}try{mkZoom()}catch(e){}try{drawMap()}catch(e){}try{cycShow()}catch(e){}}
+function featApply(){try{document.body.classList.toggle('gartool',featOn('garminShow'));garSync()}catch(e){}try{document.documentElement.style.setProperty('--chrsh',(+featV('chrSheetH')||75)+'vh')}catch(e){}try{_LGG=null}catch(e){}try{routesChipUpdate()}catch(e){}try{mkZoom()}catch(e){}try{drawMap()}catch(e){}try{cycShow()}catch(e){}}
 let FEATD=null,FEATT='Navigation',FEATSUB='set',FEATND={};
 function featCur(k){return FEATD&&k in FEATD?FEATD[k]:featV(k)}
 function featStore(k,v){const f=FEAT.find(x=>x.k===k);if(f.top)D.settings[k]=v;else{D.settings.f=D.settings.f||{};D.settings.f[k]=v}}
@@ -3048,10 +3089,11 @@ function openFeat(tab){if(tab===undefined){FEATD={};FEATND={}}FEATT=tab||FEATT;F
     if(v===featV(f.k))delete FEATD[f.k];else FEATD[f.k]=v;openFeat(FEATT)}))}
 try{document.documentElement.style.setProperty('--chrsh',(+featV('chrSheetH')||75)+'vh')}catch(e){}
 function setDev(on,user){DEV=on;if(on&&user){D.settings.routesOn=true;save();routesChipUpdate()}try{localStorage.setItem(KEY+'.dev',on?'1':'0')}catch(e){}
+try{setTimeout(()=>{document.body.classList.toggle('gartool',featOn('garminShow'));garSync()},0)}catch(e){}
   document.body.classList.toggle('dev',on);const b=$('devBtn');b.setAttribute('aria-pressed',on);b.textContent='Developer mode: '+(on?'on':'off');
   if(!on&&(tab==='routes'||tab==='data'))tab='tide';if(!on&&typeof PREV!=='undefined'&&PREV&&$('pvClose'))$('pvClose').click();
   drawMap();render()}
-$('devSetBtn').onclick=()=>openFeat();$('devBtn').onclick=()=>{setDev(!DEV,true);flash(DEV?'Developer mode on: routes and editing tools shown':'Developer mode off')};
+$('devSetBtn').onclick=()=>openFeat();$('garBtn').onclick=()=>{D.settings.garOn=!D.settings.garOn;save();garSync();flash(D.settings.garOn?'Garmin soundings shown':'Garmin soundings hidden')};$('devBtn').onclick=()=>{setDev(!DEV,true);flash(DEV?'Developer mode on: routes and editing tools shown':'Developer mode off')};
 $('devChip').onclick=()=>{setDev(false);flash('Developer mode off')};
 setDev(DEV);
 bkDot();
