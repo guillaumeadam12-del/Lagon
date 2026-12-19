@@ -557,7 +557,7 @@ body.garon:not(.navmode) #garLeg{display:block}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v252 · 19 Dec 20:50';
+const KEY='lagon.grandbaie.v14',APPV='v253 · 19 Dec 21:40';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2408,18 +2408,23 @@ function tripKey(x){return x.id==='me'||x.label==='Here'||x.label==='My position
 function tripPin(a,b){return featOn('tripPins')&&D.tripPins&&D.tripPins[tripKey(a)+'>'+tripKey(b)]}
 function tripPinApply(a,b,res,nodes,E,fmt,nowOk,pct){const P=tripPin(a,b);if(!P||!P.names||!P.names.length)return res;
   // shortest way that goes through the pinned routes/passes in that order (graph in layers: layer k = k pinned names done)
-  const W=P.names,m=W.length,n=nodes.length,NN=n*(m+1),adj=Array.from({length:NN},()=>[]);
-  E.forEach(e=>{if(e.dead)return;for(let k=0;k<=m;k++){const k2=k<m&&e.leg.name===W[k]?k+1:k;adj[k*n+e.u].push({e,v:k2*n+e.v})}});
-  const dist=new Float64Array(NN).fill(Infinity),prev=new Array(NN).fill(null),done=new Uint8Array(NN),T=m*n+1;dist[0]=0;
-  for(;;){let u=-1,bd=Infinity;for(let x=0;x<NN;x++)if(!done[x]&&dist[x]<bd){bd=dist[x];u=x}if(u<0||u===T)break;done[u]=1;
-    for(const o of adj[u]){const c=dist[u]+o.e.leg.w;if(c<dist[o.v]){dist[o.v]=c;prev[o.v]={u,e:o.e}}}}
-  if(dist[T]===Infinity){res.pinMiss=P;return res}const edges=[];for(let x=T;x!==0;){const q=prev[x];edges.unshift(q.e);x=q.u}
+  const W=P.names,m=W.length,n=nodes.length,NN=n*(m+1),want=new Set(W);
+  // 1st try: only the pinned routes/passes, leaving and joining them at their exit (switch) points and short links; 2nd try: other routes allowed in between
+  const solve=only=>{const adj=Array.from({length:NN},()=>[]);
+    E.forEach(e=>{if(e.dead)return;if(only&&e.leg.kind!=='hop'&&!want.has(e.leg.name))return;for(let k=0;k<=m;k++){const k2=k<m&&e.leg.name===W[k]?k+1:k;adj[k*n+e.u].push({e,v:k2*n+e.v})}});
+    const dist=new Float64Array(NN).fill(Infinity),prev=new Array(NN).fill(null),done=new Uint8Array(NN),T=m*n+1;dist[0]=0;
+    for(;;){let u=-1,bd=Infinity;for(let x=0;x<NN;x++)if(!done[x]&&dist[x]<bd){bd=dist[x];u=x}if(u<0||u===T)break;done[u]=1;
+      for(const o of adj[u]){const c=dist[u]+o.e.leg.w;if(c<dist[o.v]){dist[o.v]=c;prev[o.v]={u,e:o.e}}}}
+    if(dist[T]===Infinity)return null;const edges=[];for(let x=T;x!==0;){const q=prev[x];edges.unshift(q.e);x=q.u}return edges};
+  let edges=solve(true),extra=false;if(!edges){edges=solve(false);extra=true}
+  if(!edges){res.pinMiss=P;return res}
   const t=fmt({edges});if(!t.legs.length){res.pinMiss=P;return res}
+  t.pinExtra=extra?[...new Set(t.legs.filter(l=>l.kind!=='hop'&&!want.has(l.name)).map(l=>l.name))]:[];
   t.pinned=true;if(t.legs.every(nowOk))t.when='now';else{t.when='later';t.at=nextAtLeast(t.req)}
   if(t.when==='later'&&res.some(r=>r.when==='now')){res.pinLater=t;return res} // pinned way needs more tide: keep it out of the list now
   return[t].concat(res.filter(r=>r.sig!==t.sig)).slice(0,3)}
 function tripPinSave(names){const T=TRIP,k=tripKey(T.a)+'>'+tripKey(T.b);D.tripPins=D.tripPins||{};D.tripPins[k]={names,a:T.a.label,b:T.b.label,at:Date.now()};save();closeModal();ACTIONS.tripFind();
-  const R=TRIP.results||[];if(R[0]&&R[0].pinned)return;flash(R.pinLater?'★ Saved. It needs '+R.pinLater.req+'% tide, so it is not offered right now':'★ Saved, but no way through '+names.join(' → ')+' was found from here');setTimeout(()=>{if(TRIP&&TRIP.results&&TRIP.results.length)ACTIONS.tripShow(TRIP.sel||0,false,true)},4200)}
+  const R=TRIP.results||[];if(R[0]&&R[0].pinned){if(R[0].pinExtra&&R[0].pinExtra.length){flash('★ Saved. To link them, the way also uses: '+R[0].pinExtra.join(', '));setTimeout(()=>{if(TRIP&&TRIP.results)ACTIONS.tripShow(TRIP.sel||0,false,true)},4200)}return}flash(R.pinLater?'★ Saved. It needs '+R.pinLater.req+'% tide, so it is not offered right now':'★ Saved, but no way through '+names.join(' → ')+' was found from here');setTimeout(()=>{if(TRIP&&TRIP.results&&TRIP.results.length)ACTIONS.tripShow(TRIP.sel||0,false,true)},4200)}
 
 function placeOptions(sel){
   const o=[['','Choose…'],['me','My GPS position'],...D.spots.map(s=>[s.id,s.name]),['pick','Tap a point on the map']];
