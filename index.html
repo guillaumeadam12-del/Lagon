@@ -412,6 +412,17 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 .fsbar{position:sticky;bottom:-1px;display:flex;gap:8px;background:#fff;padding:10px 0 4px;margin-top:8px;border-top:1px solid #e6ecee}
 .fsbar .btn{flex:1}.fsbar .btn[disabled]{opacity:.45}
 .csheet.det{height:var(--chrsh,75vh)}
+
+.fssub{display:flex;gap:0;margin:2px 0 6px;border:1.5px solid #c9d3d6;border-radius:10px;overflow:hidden}
+.fssub button{flex:1;border:0;background:#fff;padding:7px 4px;font:700 13px Barlow,sans-serif;color:var(--ink);cursor:pointer}.fssub button.on{background:#e3eef0;color:#0e4a5a}
+.dchk-sum{display:flex;gap:6px;margin:6px 0 0}.dchk-sum span{flex:1;border-radius:10px;padding:7px 4px;text-align:center;font:800 20px Barlow,sans-serif;line-height:1}
+.dchk-sum small{display:block;font:600 11.5px Barlow,sans-serif;margin-top:3px}
+.dchk-sum .t{background:#fdecec;color:#b42323}.dchk-sum .d{background:#e7f6ee;color:#13824a}.dchk-sum .s{background:#f0f2f3;color:#5a6b70}
+.fsrow.dchk>span{display:flex;flex-direction:column;gap:1px;min-width:0}.fsrow.dchk i{display:block}
+.fsrow.dchk.todo{border-left:4px solid #d93636}.fsrow.dchk.done{border-left:4px solid #13b25a}.fsrow.dchk.skip{border-left:4px solid #9aa8ac}
+.dlink{align-self:flex-start;border:0;background:none;padding:2px 0 0;color:#0e7a86;font:700 12.5px Barlow,sans-serif;cursor:pointer}
+.ndl{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none;width:64px;text-align:center}.ndl small{font-size:10.5px;line-height:1.1;color:var(--muted)}
+.dchk em.ok{font-style:normal;color:#13b25a;font-size:20px;font-weight:800;flex:none}
 </style>
 </head>
 <body>
@@ -523,7 +534,7 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v244 · 19 Dec 08:00';
+const KEY='lagon.grandbaie.v14',APPV='v245 · 19 Dec 08:30';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -3003,20 +3014,36 @@ const FEAT=[
 function featV(k){const f=FEAT.find(x=>x.k===k),S=D.settings||{},v=f&&f.top?S[k]:(S.f||{})[k];return v===undefined||v===null||v===''?(f?f.d:undefined):v}
 function featOn(k){return featV(k)!==false}
 function featApply(){try{document.documentElement.style.setProperty('--chrsh',(+featV('chrSheetH')||75)+'vh')}catch(e){}try{_LGG=null}catch(e){}try{routesChipUpdate()}catch(e){}try{mkZoom()}catch(e){}try{drawMap()}catch(e){}try{cycShow()}catch(e){}}
-let FEATD=null,FEATT='Navigation';
+let FEATD=null,FEATT='Navigation',FEATSUB='set',FEATND={};
 function featCur(k){return FEATD&&k in FEATD?FEATD[k]:featV(k)}
 function featStore(k,v){const f=FEAT.find(x=>x.k===k);if(f.top)D.settings[k]=v;else{D.settings.f=D.settings.f||{};D.settings.f[k]=v}}
-ACTIONS.featSave=()=>{const n=FEATD?Object.keys(FEATD).length:0;if(!n)return;for(const k in FEATD)featStore(k,FEATD[k]);FEATD={};save();featApply();openFeat(FEATT);flash(n+' setting'+(n>1?'s':'')+' saved')};
-ACTIONS.featCancel=()=>{FEATD=null;closeModal()};
+ACTIONS.featSave=()=>{const n=(FEATD?Object.keys(FEATD).length:0)+Object.keys(FEATND).length;if(!n)return;for(const k in FEATD)featStore(k,FEATD[k]);FEATD={};for(const id in FEATND){const v=findVariant(id).v;if(v){if(FEATND[id])v.noDepth=true;else delete v.noDepth}}FEATND={};save();featApply();openFeat(FEATT);flash(n+' setting'+(n>1?'s':'')+' saved')};
+ACTIONS.featCancel=()=>{FEATD=null;FEATND={};closeModal()};
 ACTIONS.featReset=()=>{FEATD=FEATD||{};FEAT.forEach(f=>{if(featV(f.k)!==f.d)FEATD[f.k]=f.d;else delete FEATD[f.k]});openFeat(FEATT)};
-function openFeat(tab){if(tab===undefined)FEATD={};FEATT=tab||FEATT;FEATD=FEATD||{};const pend=Object.keys(FEATD).length;
-  let h=`<h3>Settings (developer)</h3><div class="fstabs">${FEAT_TABS.map(t=>{const n=FEAT.filter(f=>f.t===t&&f.k in FEATD).length;return`<button type="button" data-ft="${t}" class="${t===FEATT?'on':''}">${t}${n?` <b>${n}</b>`:''}</button>`}).join('')}</div>`,sec='';
+/* Depth data checklist: suggested routes that run inside the lagoon, with or without depth data */
+function depthRoutes(){const out=[];RA().forEach(r=>r.variants.forEach(v=>{if(!v.points||v.points.length<2)return;const tot=routeLen(v.points);if(tot<1)return;const inl=lagoonLen(v.points);if(inl/tot<.5)return;
+  const nd=v.id in FEATND?FEATND[v.id]:!!v.noDepth,n=(v.depths||[]).length;out.push({r,v,tot,n,nd,st:n?'done':nd?'skip':'todo',st0:n?'done':v.noDepth?'skip':'todo'})}));
+  const o={todo:0,skip:1,done:2};return out.sort((a,b)=>o[a.st0]-o[b.st0]||a.r.name.localeCompare(b.r.name))}
+function depthChecklist(){let L0=[];try{L0=depthRoutes()}catch(e){return'<p class="note">Could not read the routes.</p>'}
+  if(!lagoonZones().length)return'<p class="note">No lagoon zone drawn yet: draw the lagoon (Zones › Lagoon) so the app knows which routes are inside it.</p>';
+  const c={todo:0,skip:0,done:0};L0.forEach(x=>c[x.st]++);
+  let h=`<div class="dchk-sum"><span class="t">${c.todo}<small>to fetch</small></span><span class="d">${c.done}<small>with depth</small></span><span class="s">${c.skip}<small>not needed</small></span></div><p class="note" style="margin:4px 0 8px">${L0.length} suggested routes run mostly inside the lagoon. Tick “No depth needed” for the ones that don't need a survey.</p>`;
+  const lab={todo:'To fetch',done:'Depth data',skip:'Not needed'};let st='';
+  L0.forEach(x=>{if(x.st0!==st){st=x.st0;h+=`<div class="fssec">${lab[st]}</div>`}const nm=esc(x.r.name)+(x.r.variants.length>1?' · '+esc(x.v.label||''):''),pend=x.v.id in FEATND;
+    h+=`<div class="fsrow dchk ${x.st}${pend?' pend':''}"><span><b>${nm}</b><i>${(x.tot/1000).toFixed(1)} km${x.n?' · '+x.n+' depth points':''}</i><button type="button" class="dlink" data-dopen="${x.v.id}">Show on map ›</button></span>${x.n?'<em class="ok">✓</em>':`<label class="ndl"><input type="checkbox" class="fsw" data-nd="${x.v.id}" ${x.nd?'checked':''}><small>No depth needed</small></label>`}</div>`});
+  return h}
+function openFeat(tab){if(tab===undefined){FEATD={};FEATND={}}FEATT=tab||FEATT;FEATD=FEATD||{};const pend=Object.keys(FEATD).length+Object.keys(FEATND).length;
+  let h=`<h3>Settings (developer)</h3><div class="fstabs">${FEAT_TABS.map(t=>{const n=FEAT.filter(f=>f.t===t&&f.k in FEATD).length+(t==='Navigation'?Object.keys(FEATND).length:0);return`<button type="button" data-ft="${t}" class="${t===FEATT?'on':''}">${t}${n?` <b>${n}</b>`:''}</button>`}).join('')}</div>`,sec='';
+  if(FEATT==='Navigation')h+=`<div class="fssub"><button type="button" data-fsub="set" class="${FEATSUB==='set'?'on':''}">Settings</button><button type="button" data-fsub="depth" class="${FEATSUB==='depth'?'on':''}">Depth data checklist</button></div>`;
+  if(FEATT==='Navigation'&&FEATSUB==='depth')h+=depthChecklist();else
   FEAT.filter(f=>f.t===FEATT).forEach(f=>{if(f.s!==sec){sec=f.s;h+=`<div class="fssec">${sec}</div>`}const v=featCur(f.k),cls=(v!==f.d?' chg':'')+(f.k in FEATD?' pend':'');
     h+=typeof f.d==='boolean'?`<label class="fsrow${cls}"><span>${esc(f.l)}</span><input type="checkbox" class="fsw" ${v?'checked':''} data-fk="${f.k}"></label>`
       :`<label class="fsrow${cls}"><span>${esc(f.l)} <i>(default ${f.d}${f.u?' '+f.u:''})</i></span><span class="fsn"><input type="number" min="0" inputmode="numeric" value="${v}" data-fk="${f.k}">${f.u?' '+f.u:''}</span></label>`});
   h+=`<p class="note" style="margin:10px 0 0">Orange = not the default. Dashed = changed, not saved yet.</p><div class="fsbar"><button class="btn alt" data-a="featReset">Default</button><button class="btn alt" data-a="featCancel">${pend?'Cancel':'Close'}</button><button class="btn pri" data-a="featSave" ${pend?'':'disabled'}>Save${pend?' ('+pend+')':''}</button></div>`;
   modal(h);const C=$('card');
-  C.querySelectorAll('[data-ft]').forEach(b=>b.onclick=()=>openFeat(b.dataset.ft));
+  C.querySelectorAll('[data-ft]').forEach(b=>b.onclick=()=>openFeat(b.dataset.ft));C.querySelectorAll('[data-fsub]').forEach(b=>b.onclick=()=>{FEATSUB=b.dataset.fsub;openFeat(FEATT)});
+  C.querySelectorAll('[data-nd]').forEach(el=>el.addEventListener('change',()=>{const v=findVariant(el.dataset.nd).v,was=!!(v&&v.noDepth);if(el.checked===was)delete FEATND[el.dataset.nd];else FEATND[el.dataset.nd]=el.checked;openFeat(FEATT)}));
+  C.querySelectorAll('[data-dopen]').forEach(b=>b.onclick=()=>{const id=b.dataset.dopen;FEATD=null;FEATND={};closeModal();try{const R=findVariant(id);if(R.v&&R.v.points.length)map.fitBounds(L.latLngBounds(R.v.points),{padding:[40,40]});openVariant(id)}catch(e){}});
   C.querySelectorAll('[data-fk]').forEach(el=>el.addEventListener('change',()=>{const f=FEAT.find(x=>x.k===el.dataset.fk);const v=typeof f.d==='boolean'?el.checked:(el.value===''?f.d:Math.max(0,+el.value||0));
     if(v===featV(f.k))delete FEATD[f.k];else FEATD[f.k]=v;openFeat(FEATT)}))}
 try{document.documentElement.style.setProperty('--chrsh',(+featV('chrSheetH')||75)+'vh')}catch(e){}
