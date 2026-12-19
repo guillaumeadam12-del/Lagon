@@ -559,7 +559,7 @@ body.garon:not(.navmode) #garLeg{display:block}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v254 · 19 Dec 21:50';
+const KEY='lagon.grandbaie.v14',APPV='v255 · 19 Dec 22:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2421,12 +2421,16 @@ function routeWhy(name,a,b){const out=[],r=D.routes.find(x=>x.name===name),p=!r&
     else if(pct>mx)out.push(`⏳${L0.lab} it is only for tides up to ${mx}%; now ${pct}%.`);
     else usable++});
   if(!usable&&out.length)return out;
+  // dead ends: an end too far from every other route end, the start and the destination
+  {const oth=[];RA().forEach(x=>x.name!==name&&x.variants.forEach(v=>{if(v.points.length>1)oth.push({n:x.name,P:v.points})}));PA().forEach(x=>{if(x.name!==name&&x.points.length>1)oth.push({n:x.name,P:x.points})});
+    lines.forEach(L0=>[[L0.pts[0],'start'],[L0.pts[L0.pts.length-1],'end']].forEach(([q,w])=>{if(map.distance(q,[a.lat,a.lng])<=GAP||map.distance(q,[b.lat,b.lng])<=GAP)return;let bn=null,bd=Infinity,ln=Infinity;oth.forEach(o=>{const d=Math.min(map.distance(q,o.P[0]),map.distance(q,o.P[o.P.length-1]));if(d<bd){bd=d;bn=o.n}ln=Math.min(ln,segDistM(q,o.P))});
+      if(bd>GAP&&ln>60)out.push(`⚠${L0.lab} its ${w} is a dead end: ${Math.round(bd)} m from the nearest route end (“${esc(bn)}”), and straight links between routes are allowed up to ${GAP} m. A trip cannot continue from there. Drag that end onto “${esc(bn)}” (or add a short route between them).`)}))}
   // can the planner reach it? try it as a pinned way
   const k=tripKey(a)+'>'+tripKey(b),old=D.tripPins&&D.tripPins[k];D.tripPins=D.tripPins||{};D.tripPins[k]={names:[name]};let R;try{R=planTrips(a,b)}finally{if(old)D.tripPins[k]=old;else delete D.tripPins[k]}
   const best=(TRIP&&TRIP.results&&TRIP.results[0])||null;
-  if(R[0]&&R[0].pinned){const t=R[0];
+  if(R[0]&&R[0].pinned){const t=R[0],used=t.legs.filter(l=>l.name===name).reduce((x,l)=>x+l.len,0),tot=Math.max(...lines.map(L0=>routeLen(L0.pts)));if(used<Math.min(200,tot*.1))out.push(`⚠ The only way through it uses ${Math.round(used)} m of its ${(tot/1000).toFixed(1)} km: it touches it and turns back, so it is not a real option.`);else{
     out.push(`✅ A way through it exists: ${fmtMin(t.cost)} (${(t.len/1852).toFixed(2)} NM)${t.pinExtra&&t.pinExtra.length?', linked by '+t.pinExtra.map(esc).join(', '):''}.`);
-    if(best&&!best.pinned){const pc=Math.round((t.cost/best.cost-1)*100);out.push(pc>15?`It is ${pc}% longer than the way shown (${fmtMin(best.cost)}). The app only offers a second way if it is at most 15% longer, so it is left out. Pin it with ★ if it should come first.`:pc>0?`It is only ${pc}% longer than the way shown (${fmtMin(best.cost)}), but the app shows at most two ways and another one was kept. Pin it with ★ if it should come first.`:`It is not longer than the way shown, but another way was kept. Pin it with ★ to force it.`)}}
+    if(best&&!best.pinned){const pc=Math.round((t.cost/best.cost-1)*100);out.push(pc>15?`It is ${pc}% longer than the way shown (${fmtMin(best.cost)}). The app only offers a second way if it is at most 15% longer, so it is left out. Pin it with ★ if it should come first.`:pc>0?`It is only ${pc}% longer than the way shown (${fmtMin(best.cost)}), but the app shows at most two ways and another one was kept. Pin it with ★ if it should come first.`:`It is not longer than the way shown, but another way was kept. Pin it with ★ to force it.`)}}}
   else if(R.pinLater)out.push(`⏳ A way through it needs ${R.pinLater.req}% tide; now ${pct}%.`);
   else{const ends=lines.flatMap(L0=>[L0.pts[0],L0.pts[L0.pts.length-1]]),others=[];RA().forEach(x=>x.name!==name&&x.variants.forEach(v=>{if(v.points.length>1)others.push(v.points[0],v.points[v.points.length-1])}));PA().forEach(x=>{if(x.name!==name&&x.points.length>1)others.push(x.points[0],x.points[x.points.length-1])});
     const near=q=>Math.min(map.distance(q,[a.lat,a.lng]),map.distance(q,[b.lat,b.lng]),...others.map(o=>map.distance(q,o)));
