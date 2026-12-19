@@ -546,7 +546,7 @@ body.garon:not(.navmode) #garLeg{display:block}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v249 · 19 Dec 12:30';
+const KEY='lagon.grandbaie.v14',APPV='v250 · 19 Dec 20:30';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2375,8 +2375,27 @@ function planTrips(a,b){
   const prune=L=>L.filter(t=>!L.some(o=>o!==t&&legsOf(o).filter(n=>!legsOf(t).includes(n)).every(n=>D.passages.some(p=>p.name===n))&&legsOf(o).length>legsOf(t).length&&legsOf(t).every(n=>legsOf(o).includes(n))&&o.cost<=t.cost+5&&o.req<=Math.max(t.req,pct)));
   // At most two suggestions: the shortest, and the next one only if it is not more than 15% longer (options needing more tide only when nothing works now)
   const two=L=>{L=L.slice().sort((x,y)=>x.len-y.len);return L.slice(0,1).concat(L[1]&&L[1].len<=L[0].len*1.15?[L[1]]:[])};
-  const N=prune(now);return N.length?two(N):two(prune(later));
+  const N=prune(now);const res=N.length?two(N):two(prune(later));
+  try{return tripPinApply(a,b,res,nodes,E,fmt,nowOk,pct)}catch(e){ERRS.push('pin: '+e.message);return res}
 }
+/* Developer "first choice": a trip pinned for this start → destination is forced first (if the tide allows it) */
+function tripKey(x){return x.id==='me'||x.label==='Here'||x.label==='My position'?'gps':x.id||(x.lat.toFixed(3)+','+x.lng.toFixed(3))}
+function tripPin(a,b){return featOn('tripPins')&&D.tripPins&&D.tripPins[tripKey(a)+'>'+tripKey(b)]}
+function tripPinApply(a,b,res,nodes,E,fmt,nowOk,pct){const P=tripPin(a,b);if(!P||!P.names||!P.names.length)return res;
+  // shortest way that goes through the pinned routes/passes in that order (graph in layers: layer k = k pinned names done)
+  const W=P.names,m=W.length,n=nodes.length,NN=n*(m+1),adj=Array.from({length:NN},()=>[]);
+  E.forEach(e=>{if(e.dead)return;for(let k=0;k<=m;k++){const k2=k<m&&e.leg.name===W[k]?k+1:k;adj[k*n+e.u].push({e,v:k2*n+e.v})}});
+  const dist=new Float64Array(NN).fill(Infinity),prev=new Array(NN).fill(null),done=new Uint8Array(NN),T=m*n+1;dist[0]=0;
+  for(;;){let u=-1,bd=Infinity;for(let x=0;x<NN;x++)if(!done[x]&&dist[x]<bd){bd=dist[x];u=x}if(u<0||u===T)break;done[u]=1;
+    for(const o of adj[u]){const c=dist[u]+o.e.leg.w;if(c<dist[o.v]){dist[o.v]=c;prev[o.v]={u,e:o.e}}}}
+  if(dist[T]===Infinity){res.pinMiss=P;return res}const edges=[];for(let x=T;x!==0;){const q=prev[x];edges.unshift(q.e);x=q.u}
+  const t=fmt({edges});if(!t.legs.length){res.pinMiss=P;return res}
+  t.pinned=true;if(t.legs.every(nowOk))t.when='now';else{t.when='later';t.at=nextAtLeast(t.req)}
+  if(t.when==='later'&&res.some(r=>r.when==='now')){res.pinLater=t;return res} // pinned way needs more tide: keep it out of the list now
+  return[t].concat(res.filter(r=>r.sig!==t.sig)).slice(0,3)}
+function tripPinSave(names){const T=TRIP,k=tripKey(T.a)+'>'+tripKey(T.b);D.tripPins=D.tripPins||{};D.tripPins[k]={names,a:T.a.label,b:T.b.label,at:Date.now()};save();closeModal();ACTIONS.tripFind();
+  const R=TRIP.results||[];if(R[0]&&R[0].pinned)return;flash(R.pinLater?'★ Saved. It needs '+R.pinLater.req+'% tide, so it is not offered right now':'★ Saved, but no way through '+names.join(' → ')+' was found from here');setTimeout(()=>{if(TRIP&&TRIP.results&&TRIP.results.length)ACTIONS.tripShow(TRIP.sel||0,false,true)},4200)}
+
 function placeOptions(sel){
   const o=[['','Choose…'],['me','My GPS position'],...D.spots.map(s=>[s.id,s.name]),['pick','Tap a point on the map']];
   if(sel&&sel.label==='Point on map')o.splice(1,0,['cur','Point on map (picked)']);
@@ -2437,7 +2456,7 @@ ACTIONS.tripShowKeep=i=>ACTIONS.tripShow(i,false,true);
 ACTIONS.tripShow=(i,all,keep)=>{if(!navPaid()&&!tripFree(TRIP)){TRIP.sel=+i;TRIP.focus=false;drawMap();return navPaywall(TRIP.results[+i])}TRIP.sel=+i;TRIP.focus=true;closeModal();$('sheet').classList.add('min');sizeSheet();const r=TRIP.results[TRIP.sel];drawMap();
   if(!keep)map.fitBounds((all?TRIP.results:[r]).flatMap(x=>x.legs.flatMap(l=>l.pts)),{paddingTopLeft:[30,170],paddingBottomRight:[70,$('sheet').offsetHeight+30]});
   const n=TRIP.results.length;
-  sticky(`<div>${!navPaid()&&tripFree(TRIP)?'<b style="background:#2b9a5f;color:#fff;padding:1px 6px;border-radius:6px">🎁 Free route</b> ':''}${esc(TRIP.a.label)} → ${esc(TRIP.b.label)}: <b>${fmtMin(r.cost)}</b> · ${(r.len/1852).toFixed(2)} NM${r.when==='later'?` <b style="color:#fff;background:#a61b1b;padding:1px 6px;border-radius:6px">⚠ needs ${r.req}% tide</b>`:''}${r.when==='later'?'':sunWarn(nowMs()+r.cost*6e4)}${tripExitWarn(r)}</div>${n>1?`<div class="waybar">${TRIP.results.map((x,k)=>`<button data-t="pick" data-i="${k}" class="${k===TRIP.sel?'on':''}${x.when==='later'?' late':''}">${k===TRIP.sel?'✓ ':''}${fmtMin(x.cost)}${x.when==='later'?' ⚠'+x.req+'%':''}</button>`).join('')}</div>`:''}<div class="bb"><button data-t="nav" style="background:#7b2cbf;color:#fff">Navigate</button><button data-t="sim">Simulate</button><button data-t="open">Other ways</button><button data-t="clear">Clear</button></div>`)};
+  sticky(`<div>${r.pinned&&DEV?'<b style="background:#f59e0b;color:#fff;padding:1px 6px;border-radius:6px">★ first choice</b> ':''}${!navPaid()&&tripFree(TRIP)?'<b style="background:#2b9a5f;color:#fff;padding:1px 6px;border-radius:6px">🎁 Free route</b> ':''}${esc(TRIP.a.label)} → ${esc(TRIP.b.label)}: <b>${fmtMin(r.cost)}</b> · ${(r.len/1852).toFixed(2)} NM${r.when==='later'?` <b style="color:#fff;background:#a61b1b;padding:1px 6px;border-radius:6px">⚠ needs ${r.req}% tide</b>`:''}${r.when==='later'?'':sunWarn(nowMs()+r.cost*6e4)}${tripExitWarn(r)}</div>${n>1?`<div class="waybar">${TRIP.results.map((x,k)=>`<button data-t="pick" data-i="${k}" class="${k===TRIP.sel?'on':''}${x.when==='later'?' late':''}">${k===TRIP.sel?'✓ ':''}${x.pinned&&DEV?'★ ':''}${fmtMin(x.cost)}${x.when==='later'?' ⚠'+x.req+'%':''}</button>`).join('')}</div>`:''}<div class="bb"><button data-t="nav" style="background:#7b2cbf;color:#fff">Navigate</button><button data-t="sim">Simulate</button><button data-t="open">Other ways</button>${DEV&&featOn('tripPins')?'<button data-t="pin">★</button>':''}<button data-t="clear">Clear</button></div>`)};
 function tripNav(r,simIt){startNav(TRIP.a.label+' → '+TRIP.b.label,r.legs.flatMap((l,i)=>i?l.pts.slice(1):l.pts),r.legs.flatMap(l=>{const n=l.pts.length-1;return Array.from({length:n},(_,k)=>l.kind==='pass'?'slow':'plane')}),false,null,simIt);
   if(NAV){NAV.dest=TRIP.b;const mi=r.legs.findIndex(l=>l.name==='Into the pass'),f0=r.legs.findIndex(l=>l.kind!=='hop'),f=mi>0?mi:f0;if(f>0&&TRIP.a.id==='me'){const L=r.legs.slice(f);
     NAV.appr={R:L.flatMap((l,i)=>i?l.pts.slice(1):l.pts),ok:L.flatMap(l=>Array(l.pts.length-1).fill(mi>0?l.name==='Into the pass':l.kind!=='hop')),sp:L.flatMap(l=>Array(l.pts.length-1).fill(l.kind==='pass'?'slow':'plane')),kn:L[0].kn||10,t:Date.now(),p:[TRIP.a.lat,TRIP.a.lng]}}}
@@ -2457,7 +2476,7 @@ ACTIONS.tripClear=()=>{TRIP=null;closeModal();hideBanner();drawMap()};
 $('banner').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;if(b.dataset.t==='pick'){tripPick(+b.dataset.i);return}if(b.dataset.t==='nav'||b.dataset.t==='sim'){TRIP.focus=false;const P=VGPS||me;
     if(P&&TRIP.a.id!=='me'&&(b.dataset.t==='nav'||VGPS)&&map.distance(P,[TRIP.a.lat,TRIP.a.lng])>300)return modal(`<h2>Start the trip</h2><p class="note">You are ${(map.distance(P,[TRIP.a.lat,TRIP.a.lng])/1852).toFixed(2)} NM from ${esc(TRIP.a.label)}.</p>
       <div class="menu"><button class="btn" data-a="tripHere">📍 Start from my position to ${esc(TRIP.b.label)}</button>${DEV?`<button class="btn alt" data-a="tripHereSim">▶ Simulate from my position</button>`:''}<button class="btn alt" data-a="tripFromA">Start from ${esc(TRIP.a.label)}</button><button class="btn alt" data-a="close">Cancel</button></div>`);
-    tripNav(TRIP.results[TRIP.sel],b.dataset.t==='sim');return}if(b.dataset.t==='open'){TRIP.focus=false;drawMap();openTrip()}else ACTIONS.tripClear()});
+    tripNav(TRIP.results[TRIP.sel],b.dataset.t==='sim');return}if(b.dataset.t==='pin'){ACTIONS.tripPinOpen();return}if(b.dataset.t==='open'){TRIP.focus=false;drawMap();openTrip()}else ACTIONS.tripClear()});
 $('goBtn').onclick=()=>openTrip();
 ACTIONS.delPass=id=>{D.passages=D.passages.filter(x=>x.id!==id);save();drawMap();render();closeModal()};
 
@@ -3082,6 +3101,7 @@ const FEAT=[
  {t:'Navigation',s:'Trips',k:'joinDefW',l:'Join corridor: width where it meets a route with no width',d:75,u:'m'},
  {t:'Navigation',s:'Trips',k:'magnetGate',l:'Use a magnet only when the trip goes through its pass',d:true},
  {t:'Navigation',s:'Trips',k:'magnetNear',l:'Magnet: the trip must pass this close to the pass entrance',d:80,u:'m'},
+ {t:'Navigation',s:'Trips',k:'tripPins',l:'First choice: a way you pin for a start → destination comes first (★ in the trip bar, developer mode)',d:true},
  {t:'Navigation',s:'Trips',k:'icptOverlay',l:'Show the join debug dots (developer mode only)',d:true},
  {t:'Navigation',s:'Depth data',k:'depthIcon',l:'Small ≋ icon on routes and passes that have depth data',d:true},
  {t:'Navigation',s:'Depth data',k:'depthMatchW',l:'Match Garmin soundings: take those within this distance of the line',d:10,u:'m'},
@@ -3129,6 +3149,16 @@ try{document.documentElement.style.setProperty('--chrsh',(+featV('chrSheetH')||7
 ACTIONS.saveGT=id=>{const t=D.gtracks.find(x=>x.id===id);t.name=$('gtN').value.trim()||t.name;save();drawMap();closeModal()};
 ACTIONS.editGT=id=>{if($('gtN'))ACTIONS.saveGT(id);startEdit('gtrack',id)};
 ACTIONS.delGT=id=>{D.gtracks=D.gtracks.filter(x=>x.id!==id);save();drawMap();closeModal()};
+ACTIONS.tripPinOpen=()=>{const T=TRIP;if(!T||!T.results)return;const k=tripKey(T.a)+'>'+tripKey(T.b),cur=(D.tripPins||{})[k],r=T.results[T.sel]||T.results[0],names=r?r.legs.filter(l=>l.kind!=='hop').map(l=>l.name):[];
+  const opts=[...new Set(RA().map(x=>x.name).concat(D.passages.map(x=>x.name)))].sort((x,y)=>x.localeCompare(y));
+  modal(`<h2>★ First choice</h2><p class="note">${esc(T.a.label)} → ${esc(T.b.label)}${T.a.id==='me'?' (from any GPS position)':''}. The way you pin comes first for everyone, whenever the tide allows it.</p>
+  ${cur?`<p><b>Now:</b> through ${cur.names.map(esc).join(' → ')}</p><button class="btn danger" data-a="tripPinClear">Remove the first choice</button>`:''}
+  ${names.length?`<label class="f">The way shown on the map</label><button class="btn" data-a="tripPinSel" style="text-align:left">★ Pin it: ${names.map(esc).join(' → ')}</button>`:''}
+  <label class="f" for="pinR">Or go through this suggested route or pass</label><select id="pinR">${opts.map(n=>`<option>${esc(n)}</option>`).join('')}</select>
+  <div class="btns"><button class="btn" data-a="tripPinRoute">★ Pin this route</button><button class="btn alt" data-a="close">Close</button></div>`)};
+ACTIONS.tripPinSel=()=>{const r=TRIP.results[TRIP.sel];tripPinSave(r.legs.filter(l=>l.kind!=='hop').map(l=>l.name))};
+ACTIONS.tripPinRoute=()=>tripPinSave([$('pinR').value]);
+ACTIONS.tripPinClear=()=>{delete D.tripPins[tripKey(TRIP.a)+'>'+tripKey(TRIP.b)];save();closeModal();ACTIONS.tripFind()};
 function setDev(on,user){DEV=on;if(on&&user){D.settings.routesOn=true;save();routesChipUpdate()}try{localStorage.setItem(KEY+'.dev',on?'1':'0')}catch(e){}
 try{setTimeout(()=>{document.body.classList.toggle('gartool',featOn('garminShow'));garSync()},0)}catch(e){}
   document.body.classList.toggle('dev',on);const b=$('devBtn');b.setAttribute('aria-pressed',on);b.textContent='Developer mode: '+(on?'on':'off');
