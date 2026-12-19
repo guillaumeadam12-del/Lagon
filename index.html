@@ -424,10 +424,10 @@ input,select,textarea{border-color:#e7dac6;border-radius:12px}input:focus,select
 .ndl{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none;width:64px;text-align:center}.ndl small{font-size:10.5px;line-height:1.1;color:var(--muted)}
 .dchk em.ok{font-style:normal;color:#13b25a;font-size:20px;font-weight:800;flex:none}
 
-#garBtn{left:12px;right:auto;bottom:calc(var(--sheet) + 200px);font-size:22px;display:none}
+#garBtn{left:12px;right:auto;bottom:calc(var(--sheet) + 262px);font-size:22px;display:none}
 body.dev.gartool #garBtn{display:grid}body.navmode #garBtn,body.previewmode #garBtn{display:none!important}
 #garBtn.on{background:#0e4a5a;color:#fff;box-shadow:0 0 0 3px #2ec4d6}
-#garLeg{display:none;position:absolute;left:12px;top:64px;z-index:800;background:rgba(255,255,255,.94);border-radius:10px;padding:6px 9px;font:600 12px Barlow,sans-serif;color:#0e3a44;box-shadow:0 1px 6px rgba(0,0,0,.25);max-width:250px}
+#garLeg{display:none;position:absolute;left:76px;bottom:calc(var(--sheet) + 14px);z-index:800;background:rgba(255,255,255,.94);border-radius:10px;padding:6px 9px;font:600 12px Barlow,sans-serif;color:#0e3a44;box-shadow:0 1px 6px rgba(0,0,0,.25);max-width:calc(100% - 160px)}
 body.garon:not(.navmode) #garLeg{display:block}
 #garLeg div{display:flex;flex-wrap:wrap;gap:2px 8px;margin:3px 0}#garLeg span{display:inline-flex;align-items:center;gap:3px}#garLeg i{width:10px;height:10px;border-radius:50%;display:inline-block}
 #garLeg small{display:block;color:#5a6b70;font-weight:500}
@@ -543,7 +543,7 @@ body.garon:not(.navmode) #garLeg{display:block}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v246 · 19 Dec 09:00';
+const KEY='lagon.grandbaie.v14',APPV='v247 · 19 Dec 10:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1073,13 +1073,13 @@ function drawMap(){
     const iss=routeIssues(v).filter(x=>x.sev==='no');
     [[v.points[0],'A'],[v.points[v.points.length-1],'B']].forEach(([q,k])=>L.marker(q,{interactive:false,icon:L.divIcon({className:'',html:`<div class="tripmk">${k}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(layer));
     iss.forEach(x=>{const a=v.points[x.i],b=v.points[x.i+1]||a,ll=[(a[0]+b[0])/2,(a[1]+b[1])/2];tapPop(L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="warnmk">!</div>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(layer),()=>popAt(ll,'Blocked here',[x.why||x.txt],'#a61b1b'))});
-    drawCoastLines(layer);if(DEV&&featOn('devMagnets'))drawMagnets(layer);$('tideChip').textContent='Tide '+tidePct()+'%';return}}
+    drawCoastLines(layer);drawGTracks(layer);if(DEV&&featOn('devMagnets'))drawMagnets(layer);$('tideChip').textContent='Tide '+tidePct()+'%';return}}
   if(navPaid()||DEV||(editing&&editing.kind==='zone'))D.zones.forEach(z=>{
     if(z.points.length<3)return;if(z.hidden&&!(editing&&editing.kind==='zone'&&editing.id===z.id))return; // hidden on the map, still used for trips
     const zs=zoneStyle(z);if(editing&&editing.kind==='zone'&&editing.id===z.id){zs.weight=4;zs.color='#e07a5f'}
     tap(L.polygon(z.points,zs).addTo(layer).bindTooltip(esc(z.name)+' · '+esc(zoneLabel(z)),{className:'lbl',sticky:true}),()=>openZone(z.id));
   });
-  drawCoastLines(layer);if(DEV&&featOn('devMagnets'))drawMagnets(layer);
+  drawCoastLines(layer);drawGTracks(layer);if(DEV&&featOn('devMagnets'))drawMagnets(layer);
   PA().forEach(p=>{
     if(p.points.length<2)return;
     const s=passStatus(p);
@@ -1533,6 +1533,23 @@ function garNear(ll){if(!GAR.data)return -1;const a=Math.floor(ll.lat*2000),b=Ma
 function garTap(e){if(!document.body.classList.contains('garon')||editing||NAV)return false;const i=garNear(e.latlng);if(i<0)return false;const D0=GAR.data,c=(GAR.corr||garCorr())[D0.ti[i]],t=new Date(GAR.tiles[D0.ti[i]]);
   L.popup({className:'garpop'}).setLatLng([D0.la[i],D0.lo[i]]).setContent(`<b>${garDepth(i).toFixed(2)} m at lowest tide</b><br>${(garDepth(i)+tideM()).toFixed(2)} m now<br><small>measured ${D0.raw[i].toFixed(2)} m on ${t.toLocaleDateString('en-GB',{day:'numeric',month:'short'})} ${hm(+t)} · tide +${(+c).toFixed(2)} m${GAR.src==='estimated'?' (estimated)':''}</small>`).openOn(map);return true}
 
+/* Garmin tracks: the line the boat drove while recording (centre of the soundings), editable, can become a suggested route */
+const GAR_TRACKS=[[[-20.006415,57.549981],[-20.007058,57.550088],[-20.007616,57.550346],[-20.007895,57.550367],[-20.008217,57.550324],[-20.008668,57.550088],[-20.009311,57.549831],[-20.009784,57.549766],[-20.009977,57.549616],[-20.010234,57.54923],[-20.010556,57.548951],[-20.010856,57.548822],[-20.011479,57.548693]],[[-20.005707,57.549402],[-20.005878,57.549444],[-20.00605,57.549638],[-20.006286,57.549809],[-20.006393,57.549959]],[[-19.996008,57.556204],[-19.996029,57.55586],[-19.996115,57.555474],[-19.996501,57.554659],[-19.996566,57.554401],[-19.996694,57.554144],[-19.996845,57.553993],[-19.997038,57.553886],[-19.99796,57.553586],[-19.998475,57.553178],[-19.998883,57.553135],[-19.999033,57.553049],[-19.999248,57.552749],[-19.999763,57.552234],[-19.999849,57.551826],[-19.999956,57.551655],[-20.000364,57.551247],[-20.001136,57.551011],[-20.001608,57.551011],[-20.00208,57.551097],[-20.002531,57.551054],[-20.00311,57.551075],[-20.003561,57.550946],[-20.004376,57.550968],[-20.005277,57.550732],[-20.005964,57.550496],[-20.00635,57.550238],[-20.006393,57.550002]],[[-20.003389,57.573284],[-20.002788,57.572962],[-20.002466,57.572919],[-20.001715,57.572576],[-20.00163,57.572576],[-20.001179,57.572297],[-20.001115,57.572297],[-19.999505,57.571095],[-19.998883,57.570537],[-19.998518,57.570301],[-19.99751,57.569872],[-19.997166,57.569808],[-19.996608,57.569851],[-19.996179,57.570108],[-19.995815,57.570602],[-19.995707,57.571095],[-19.99575,57.571653],[-19.995815,57.571718],[-19.995857,57.571889],[-19.996222,57.572404],[-19.996866,57.573155],[-19.997681,57.573971],[-19.998132,57.574571],[-19.998282,57.574872],[-19.998282,57.575194],[-19.998239,57.575301]],[[-20.010127,57.573456],[-20.009183,57.573477],[-20.008196,57.573563],[-20.005213,57.573541],[-20.003411,57.573305]],[[-20.001372,57.57485],[-20.00163,57.574764],[-20.002209,57.574443],[-20.002552,57.574314],[-20.002853,57.574121],[-20.003346,57.57367],[-20.003389,57.573327]],[[-20.011114,57.573456],[-20.0115,57.573456],[-20.011629,57.573541],[-20.011779,57.573541],[-20.011951,57.573713],[-20.012037,57.573885],[-20.012037,57.574207],[-20.011908,57.574357],[-20.011715,57.574443]],[[-19.998261,57.575322],[-19.998668,57.575279],[-19.999226,57.575043],[-19.99972,57.574958],[-20.000557,57.574593],[-20.000836,57.574421],[-20.001115,57.574357],[-20.001265,57.574421],[-20.001286,57.574764],[-20.001351,57.574829]],[[-20.001351,57.574872],[-20.001136,57.575279]],[[-19.997209,57.575537],[-19.997832,57.575473],[-19.998218,57.575322]],[[-20.007659,57.575687],[-20.007488,57.575516],[-20.007058,57.575494],[-20.006586,57.575601],[-20.006179,57.575773],[-20.005857,57.57603],[-20.005192,57.576975],[-20.004441,57.577854],[-20.003797,57.578434],[-20.002638,57.579228],[-20.00208,57.579378],[-20.001544,57.579592],[-20.001372,57.579614],[-20.0009,57.579914],[-20.000707,57.580107],[-20.000664,57.580236],[-20.000428,57.580429],[-19.99972,57.580429],[-19.999613,57.580472]],[[-20.00856,57.576739],[-20.008732,57.576181],[-20.008689,57.575966],[-20.008603,57.575837],[-20.008432,57.575687],[-20.007981,57.575601],[-20.007681,57.575709]],[[-19.99751,57.580322],[-19.99796,57.580558],[-19.998239,57.580644],[-19.998583,57.580665],[-19.999098,57.580558]],[[-19.994377,57.585429],[-19.994034,57.585686],[-19.99354,57.585772],[-19.993132,57.585708],[-19.992446,57.585407],[-19.991544,57.585193],[-19.990085,57.585214],[-19.989163,57.585429],[-19.988734,57.585644],[-19.988412,57.58588]],[[-19.986717,57.587682],[-19.986759,57.587982],[-19.986867,57.58824],[-19.98691,57.588733],[-19.986995,57.588969],[-19.987875,57.589978],[-19.988047,57.590278],[-19.988326,57.591308],[-19.988476,57.591437],[-19.988605,57.59148],[-19.988841,57.591802],[-19.988862,57.59221],[-19.988798,57.592553],[-19.988734,57.592725],[-19.988476,57.593089],[-19.987983,57.593583],[-19.987661,57.593712],[-19.986995,57.59384],[-19.986244,57.594227],[-19.985901,57.594355],[-19.985472,57.594634],[-19.984871,57.595235],[-19.984721,57.595557],[-19.984721,57.596136],[-19.984742,57.596372],[-19.984914,57.596823],[-19.984957,57.597188],[-19.984914,57.598346],[-19.984893,57.598475],[-19.984592,57.598861],[-19.984485,57.599183],[-19.984399,57.599698],[-19.984399,57.600492],[-19.984335,57.600921],[-19.984227,57.601115],[-19.983906,57.602059],[-19.983777,57.602295],[-19.98309,57.603046],[-19.982897,57.603389],[-19.982468,57.604612],[-19.982425,57.604934],[-19.98221,57.605578],[-19.98221,57.605685],[-19.982146,57.605771],[-19.98206,57.6062],[-19.981674,57.607187],[-19.98103,57.608432],[-19.980108,57.609655]],[[-19.98015,57.613603],[-19.980258,57.613925],[-19.98058,57.61459],[-19.981223,57.616822],[-19.981416,57.617165],[-19.981695,57.617465],[-19.981781,57.61768]],[[-19.978069,57.616092],[-19.978176,57.616349],[-19.978305,57.616886],[-19.978584,57.617422],[-19.979249,57.61813],[-19.980065,57.618774],[-19.980236,57.618839],[-19.980515,57.618817],[-19.980901,57.618624],[-19.981266,57.618302],[-19.981545,57.618195]],[[-19.981781,57.617701],[-19.981631,57.617959],[-19.981567,57.618173]],[[-19.982897,57.618324],[-19.98264,57.618195],[-19.982404,57.617916],[-19.982232,57.617787],[-19.981803,57.617701]],[[-19.983927,57.622036],[-19.983841,57.622014],[-19.983605,57.621821],[-19.983541,57.621435],[-19.983455,57.621285],[-19.982554,57.620147],[-19.982103,57.619697],[-19.981996,57.619525],[-19.981717,57.618946],[-19.981652,57.61871],[-19.981652,57.618302],[-19.981567,57.618216]],[[-19.982919,57.618324],[-19.983004,57.618238],[-19.983369,57.618238],[-19.983412,57.618281],[-19.983455,57.618388],[-19.983412,57.618581],[-19.98324,57.618688]],[[-19.982919,57.618345],[-19.98294,57.618495],[-19.983026,57.618603]],[[-19.983777,57.619826],[-19.983691,57.619568],[-19.983305,57.619053],[-19.98324,57.61871]]];
+function gtInit(){if(!D.gtracksInit){D.gtracks=GAR_TRACKS.map((p,i)=>({id:'gt'+i,name:'Garmin track '+(i+1),points:p}));D.gtracksInit=1;save()}D.gtracks=D.gtracks||[]}
+function garOnNow(){return DEV&&featOn('garminShow')&&!!D.settings.garOn}
+let GT_R=null;function drawGTracks(layer){if(!garOnNow()||!featOn('garTracks'))return;gtInit();if(!GT_R){map.createPane('gtPane').style.zIndex=450;GT_R=L.svg({pane:'gtPane'})}D.gtracks.forEach(t=>{if(t.points.length<2)return;const ed=editing&&editing.kind==='gtrack'&&editing.id===t.id;
+  L.polyline(t.points,{color:'#fff',weight:ed?8:6,opacity:.85,interactive:false,pane:'gtPane',renderer:GT_R}).addTo(layer);
+  tap(L.polyline(t.points,{color:ed?'#e07a5f':'#ff2d95',weight:ed?4:3,opacity:1,pane:'gtPane',renderer:GT_R}).addTo(layer).bindTooltip('〰 '+esc(t.name),{className:'lbl',sticky:true}),()=>openGTrack(t.id))})}
+function gtNear(ll){if(!garOnNow()||!featOn('garTracks')||!D.gtracks)return false;const p=map.latLngToContainerPoint(ll);for(const t of D.gtracks){for(let i=1;i<t.points.length;i++){const a=map.latLngToContainerPoint(t.points[i-1]),b=map.latLngToContainerPoint(t.points[i]);if(L.LineUtil.pointToSegmentDistance(p,a,b)<12)return true}}return false}
+function openGTrack(id){const t=(D.gtracks||[]).find(x=>x.id===id);if(!t)return;const km=(routeLen(t.points)/1000).toFixed(2);
+  modal(`<h2>〰 ${esc(t.name)}</h2><p class="note">${t.points.length} points · ${km} km. The line your boat drove on ${esc(GAR.name.replace('Garmin ',''))}, taken from the centre of the depth soundings. Edit it, then make it a suggested route or move an existing route onto it.</p>
+  <label class="f" for="gtN">Name</label><input id="gtN" value="${esc(t.name)}">
+  <div class="btns"><button class="btn" data-a="saveGT" data-id="${t.id}">Save</button>
+  <button class="btn alt" data-a="editGT" data-id="${t.id}">Edit shape</button>
+  <button class="btn alt" data-a="useLine" data-id="g:${t.id}">↪ Make it a suggested route…</button>
+  <button class="btn danger" data-a="delGT" data-id="${t.id}">Delete</button>
+  <button class="btn alt" data-a="close">Close</button></div>`)}
+
 function mapClick(e){
   if(wBrush)return;
   if(vgArm){const p=[e.latlng.lat,e.latlng.lng];if(NAV&&NAV.sim){vgArm=false;$('vgpsBtn').classList.remove('arm');VGPS=p;$('vgpsBtn').classList.add('on');NAV.simJump=p;reroute();return}vgSet(p);flash('🛰 Virtual GPS here. Tap 🛰 again to move it or turn it off');return}
@@ -1550,7 +1567,7 @@ function mapClick(e){
 }
 map.on('click',mapClick);
 // Garmin soundings take the tap first (before zones, routes and passes) while the layer is shown
-map.getContainer().addEventListener('click',ev=>{if(!document.body.classList.contains('garon')||ev.target.closest('.leaflet-control,.leaflet-popup,.leaflet-marker-icon'))return;try{if(garTap({latlng:map.mouseEventToLatLng(ev)})){ev.stopPropagation();ev.preventDefault()}}catch(e){}},true);
+map.getContainer().addEventListener('click',ev=>{if(!document.body.classList.contains('garon')||ev.target.closest('.leaflet-control,.leaflet-popup,.leaflet-marker-icon'))return;try{const ll0=map.mouseEventToLatLng(ev);if(gtNear(ll0))return;if(garTap({latlng:ll0})){ev.stopPropagation();ev.preventDefault()}}catch(e){}},true);
 let placing=false;
 
 // Banner
@@ -1608,7 +1625,7 @@ function vBake(v){const unW=()=>{if(v.ctrlWl||v.ctrlWr){v.wl=v.ctrlWl;v.wr=v.ctr
   if(!(v.smooth>0))return;const C=v.ctrl||v.points,CS=v.ctrlSpeeds||v.speeds||[];const r=splinePts(C,CS,v.smooth);
   const W={wl:v.ctrlWl||v.wl,wr:v.ctrlWr||v.wr};v.ctrl=C.map(x=>x.slice());v.ctrlSpeeds=CS.slice();v.points=r.pts;v.speeds=r.sp;
   if(hasW(W)){v.ctrlWl=W.wl||null;v.ctrlWr=W.wr||null;['wl','wr'].forEach(k=>{const f=wFill(W[k],C.length);v[k]=f?r.src.map(([i,t])=>Math.round(f[i]+((f[Math.min(i+1,f.length-1)])-f[i])*t)):null})}}
-function editItem(){if(!editing)return null;if(editing.kind==='variant')return findVariant(editing.id).v;return(editing.kind==='passage'?D.passages:editing.kind==='coast'?D.coast:D.zones).find(x=>x.id===editing.id)}
+function editItem(){if(!editing)return null;if(editing.kind==='variant')return findVariant(editing.id).v;return(editing.kind==='passage'?D.passages:editing.kind==='coast'?D.coast:editing.kind==='gtrack'?(D.gtracks||[]):D.zones).find(x=>x.id===editing.id)}
 function startEdit(kind,id){
   closeModal();editing={kind,id,sel:null};const it=editItem();
   if(kind==='variant'&&it.ctrl){it.points=it.ctrl;it.speeds=it.ctrlSpeeds||[];delete it.ctrl;delete it.ctrlSpeeds;if(it.ctrlWl||it.ctrlWr){it.wl=it.ctrlWl;it.wr=it.ctrlWr}delete it.ctrlWl;delete it.ctrlWr}
@@ -1674,6 +1691,7 @@ function eSplit(i){ // cut a route (or pass) in two at point i: this one keeps t
   delete b.ctrl;delete b.ctrlSpeeds;delete b.ctrlWl;delete b.ctrlWr;
   if(editing.kind==='variant'){const{r}=findVariant(it.id);const nr={id:uid(),name:(r.name||'Route')+' (2)',notes:r.notes||'',variants:[b]};D.routes.splice(D.routes.indexOf(r)+1,0,nr);try{vBake(b)}catch(e){}return nr.name}
   if(editing.kind==='coast'){const nm=(it.name||'Coastline')+' (2)';b.name=nm;D.coast.splice(D.coast.indexOf(it)+1,0,b);return nm}
+  if(editing.kind==='gtrack'){const nm=(it.name||'Garmin track')+' (2)';b.name=nm;D.gtracks.splice(D.gtracks.indexOf(it)+1,0,b);return nm}
   const nm=(it.name||'Pass')+' (2)';b.name=nm;D.passages.splice(D.passages.indexOf(it)+1,0,b);return nm}
 function eDone(msg){editing.sel=null;editing.cut=null;editing.note=msg||null;save();drawMap();editBanner()}
 function finishEdit(){wBrushOff();if(editing&&editing.kind==='variant'){const v=editItem();if(v)vBake(v)}editing=null;hideBanner();$('addBtn').textContent='+';save();drawMap();render()}
@@ -1736,7 +1754,7 @@ function chooseSpeed(i){if(wBrush)return;
 }
 // DEV: put a line (a pass drawn or imported by mistake, or another route) in place of a route's line.
 // The route keeps its name and tide options; depth points of both are snapped onto the new line.
-function lineSrc(src){const[k,id]=src.split(':');if(k==='p'){const p=D.passages.find(x=>x.id===id);return p&&{it:p,name:p.name,kind:'p'}}const f=findVariant(id);return f.v&&{it:f.v,r:f.r,name:f.r.name+(f.r.variants.length>1&&f.v.label?' · '+f.v.label:''),kind:'v'}}
+function lineSrc(src){const[k,id]=src.split(':');if(k==='g'){const t=(D.gtracks||[]).find(x=>x.id===id);return t&&{it:t,name:t.name,kind:'g'}}if(k==='p'){const p=D.passages.find(x=>x.id===id);return p&&{it:p,name:p.name,kind:'p'}}const f=findVariant(id);return f.v&&{it:f.v,r:f.r,name:f.r.name+(f.r.variants.length>1&&f.v.label?' · '+f.v.label:''),kind:'v'}}
 function snapDepths(pts,list){const lat0=pts[0][0]*Math.PI/180,kx=111320*Math.cos(lat0),ky=110540,X=q=>[q[1]*kx,q[0]*ky],P=pts.map(X),cum=[0];
   for(let i=1;i<P.length;i++)cum.push(cum[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));const bins=new Map();
   list.forEach(q=>{const x=X(q);let b=null;for(let i=0;i<P.length-1;i++){const A=P[i],B=P[i+1],dx=B[0]-A[0],dy=B[1]-A[1],L=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((x[0]-A[0])*dx+(x[1]-A[1])*dy)/L)),px=A[0]+t*dx,py=A[1]+t*dy,d=Math.hypot(x[0]-px,x[1]-py);
@@ -1758,7 +1776,7 @@ const ACTIONS={
     flash(`✓ ${nd.length} depth points on ${S.name} (had ${before}${others.length?', +'+others.length+' from nearby lines':''})`)},
   useLine(src){const S=lineSrc(src);if(!S)return;const opts=[];D.routes.forEach(r=>r.variants.forEach(v=>{if(v===S.it)return;opts.push({id:r.id+'/'+v.id,t:r.name+(r.variants.length>1?' · '+(v.label||'option'):''),n:v.points.length})}));
     opts.sort((a,b)=>a.t.localeCompare(b.t));
-    modal(`<h2>↪ ${esc(S.name)}</h2><p class="note">Choose the suggested route that should follow this line. It keeps its name and tide options, its depth points are moved onto the line, and <b>${esc(S.name)}</b> is removed.</p>
+    modal(`<h2>↪ ${esc(S.name)}</h2><p class="note">Choose the suggested route that should follow this line. It keeps its name and tide options, its depth points are moved onto the line${S.kind==='g'?'. The Garmin track stays on the map':`, and <b>${esc(S.name)}</b> is removed`}.</p>
     <input id="ulF" placeholder="Search routes…" style="width:100%;margin:6px 0" oninput="const q=this.value.toLowerCase();document.querySelectorAll('#ulL button.alt').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?'':'none')">
     <div class="menu" id="ulL" style="max-height:45vh;overflow:auto"><button class="btn" data-a="useLineTo" data-id="${src}|new">＋ New suggested route “${esc(S.name)}”</button>${opts.map(o=>`<button class="btn alt" data-a="useLineTo" data-id="${src}|${o.id}">${esc(o.t)}</button>`).join('')}</div>
     <div class="menu"><button class="btn alt" data-a="close">Cancel</button></div>`)},
@@ -1770,7 +1788,7 @@ const ACTIONS={
     if(S.kind==='p'){v.wl=it.points.map((_,i)=>half(it,i,'l'));v.wr=it.points.map((_,i)=>half(it,i,'r'))}else{v.wl=it.wl?cl(it.wl):undefined;v.wr=it.wr?cl(it.wr):undefined;v.smooth=it.smooth||0}
     if(S.kind==='p')v.smooth=0;['ctrl','ctrlSpeeds','ctrlWl','ctrlWr'].forEach(k=>delete v[k]);if(!v.wl)delete v.wl;if(!v.wr)delete v.wr;
     if(pool.length){v.depths=snapDepths(v.points,pool);v.depthInfo=Object.assign({},info||{},{snapped:'route'});if(!v.depths.length){delete v.depths;delete v.depthInfo}}
-    if(S.kind==='p')D.passages=D.passages.filter(x=>x!==it);else if(S.r!==r){S.r.variants=S.r.variants.filter(x=>x!==it);if(!S.r.variants.length)D.routes=D.routes.filter(x=>x!==S.r)}
+    if(S.kind==='p')D.passages=D.passages.filter(x=>x!==it);else if(S.kind==='v'&&S.r!==r){S.r.variants=S.r.variants.filter(x=>x!==it);if(!S.r.variants.length)D.routes=D.routes.filter(x=>x!==S.r)}
     try{vBake(v)}catch(e){}save();drawMap();render();closeModal();openRoute(r.id);flash((tg==='new'?`✓ New suggested route: ${r.name}`:`✓ ${r.name} now follows ${S.name}`)+(v.depths?' · '+v.depths.length+' depth points':''))},
   qmark(k){if(!QM)return closeModal();const n=D.spots.filter(x=>x.type===k).length+1,s={id:uid(),name:TYPES[k][0]+' '+n,type:k,lat:QM.lat,lng:QM.lng,
       notes:'Quick mark '+new Date(QM.t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(QM.acc?' · GPS ±'+QM.acc+' m':'')};
@@ -3036,6 +3054,7 @@ const FEAT=[
  {t:'Navigation',s:'Map',k:'reefX',l:'Dark red ✕ where a route or pass crosses a reef line',d:true},
  {t:'Navigation',s:'Map',k:'devMagnets',l:'Show magnets on the map (developer mode only)',d:true},
  {t:'Navigation',s:'Map',k:'garminShow',l:'Garmin depth soundings: 📡 button on the map (developer mode)',d:true},
+ {t:'Navigation',s:'Map',k:'garTracks',l:'With the soundings, show the track you drove (pink, editable)',d:true},
  {t:'Navigation',s:'Map',k:'routesOn',l:'Show suggested routes',d:false,top:true},
  {t:'Navigation',s:'Trips',k:'reefBlock',l:'Trips never cross a reef line',d:true},
  {t:'Navigation',s:'Trips',k:'lagoonRouting',l:'Lagoon routing from your GPS position (goes around restricted zones)',d:true},
@@ -3088,12 +3107,15 @@ function openFeat(tab){if(tab===undefined){FEATD={};FEATND={}}FEATT=tab||FEATT;F
   C.querySelectorAll('[data-fk]').forEach(el=>el.addEventListener('change',()=>{const f=FEAT.find(x=>x.k===el.dataset.fk);const v=typeof f.d==='boolean'?el.checked:(el.value===''?f.d:Math.max(0,+el.value||0));
     if(v===featV(f.k))delete FEATD[f.k];else FEATD[f.k]=v;openFeat(FEATT)}))}
 try{document.documentElement.style.setProperty('--chrsh',(+featV('chrSheetH')||75)+'vh')}catch(e){}
+ACTIONS.saveGT=id=>{const t=D.gtracks.find(x=>x.id===id);t.name=$('gtN').value.trim()||t.name;save();drawMap();closeModal()};
+ACTIONS.editGT=id=>{if($('gtN'))ACTIONS.saveGT(id);startEdit('gtrack',id)};
+ACTIONS.delGT=id=>{D.gtracks=D.gtracks.filter(x=>x.id!==id);save();drawMap();closeModal()};
 function setDev(on,user){DEV=on;if(on&&user){D.settings.routesOn=true;save();routesChipUpdate()}try{localStorage.setItem(KEY+'.dev',on?'1':'0')}catch(e){}
 try{setTimeout(()=>{document.body.classList.toggle('gartool',featOn('garminShow'));garSync()},0)}catch(e){}
   document.body.classList.toggle('dev',on);const b=$('devBtn');b.setAttribute('aria-pressed',on);b.textContent='Developer mode: '+(on?'on':'off');
   if(!on&&(tab==='routes'||tab==='data'))tab='tide';if(!on&&typeof PREV!=='undefined'&&PREV&&$('pvClose'))$('pvClose').click();
   drawMap();render()}
-$('devSetBtn').onclick=()=>openFeat();$('garBtn').onclick=()=>{D.settings.garOn=!D.settings.garOn;save();garSync();flash(D.settings.garOn?'Garmin soundings shown':'Garmin soundings hidden')};$('devBtn').onclick=()=>{setDev(!DEV,true);flash(DEV?'Developer mode on: routes and editing tools shown':'Developer mode off')};
+$('devSetBtn').onclick=()=>openFeat();$('garBtn').onclick=()=>{D.settings.garOn=!D.settings.garOn;save();garSync();drawMap();flash(D.settings.garOn?'Garmin soundings shown':'Garmin soundings hidden')};$('devBtn').onclick=()=>{setDev(!DEV,true);flash(DEV?'Developer mode on: routes and editing tools shown':'Developer mode off')};
 $('devChip').onclick=()=>{setDev(false);flash('Developer mode off')};
 setDev(DEV);
 bkDot();
