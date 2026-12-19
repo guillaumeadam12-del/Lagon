@@ -445,6 +445,8 @@ body.garon:not(.navmode) #garLeg{display:block}
 
 .pinnum{width:22px;height:22px;border-radius:50%;background:#f59e0b;color:#fff;border:2px solid #fff;box-sizing:border-box;font:800 12px/18px Barlow,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 #banner .bb button[disabled]{opacity:.45}
+
+.whybox{margin:8px 0;border:1px solid #e6ecee;border-radius:10px;padding:6px 8px}.whybox summary{font:700 14px Barlow,sans-serif;cursor:pointer;color:#0e4a5a}.whybox select{width:100%;margin-top:6px}
 </style>
 </head>
 <body>
@@ -557,7 +559,7 @@ body.garon:not(.navmode) #garLeg{display:block}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v253 · 19 Dec 21:40';
+const KEY='lagon.grandbaie.v14',APPV='v254 · 19 Dec 21:50';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2404,6 +2406,32 @@ function planTrips(a,b){
   try{return tripPinApply(a,b,res,nodes,E,fmt,nowOk,pct)}catch(e){ERRS.push('pin: '+e.message);return res}
 }
 /* Developer "first choice": a trip pinned for this start → destination is forced first (if the tide allows it) */
+/* Developer: why a suggested route is not used for this trip */
+function routeWhy(name,a,b){const out=[],r=D.routes.find(x=>x.name===name),p=!r&&D.passages.find(x=>x.name===name),pct=tidePct();
+  if(!r&&!p)return['Not found.'];
+  if(r&&r.off)return['This route is switched off (hidden), so trips never use it.'];
+  const zoneHits=pts=>D.zones.filter(z=>z.points.length>2&&z.type!=='open'&&firstHit(pts,z.points)>=0);
+  const reef=pts=>(D.coast||[]).filter(c=>c.kind==='reef'&&c.points&&c.points.length>1&&pts.some((q,k)=>k&&c.points.some((w,i)=>i&&segX(pts[k-1],q,c.points[i-1],w))));
+  const lines=r?r.variants.filter(v=>v.points.length>1).map(v=>({v,pts:v.points,lab:r.variants.length>1?' ('+(v.label||'option')+')':''})):[{pts:p.points,lab:''}];
+  let usable=0;
+  lines.forEach(L0=>{const lr=lineReq(L0.pts,false),req=Math.max(L0.v?vMin(L0.v):passReq(p),lr.req),mx=L0.v?vMax(L0.v):100,rf=reef(L0.pts),zh=zoneHits(L0.pts);
+    if(rf.length&&featOn('reefBlock')){out.push(`❌${L0.lab} it crosses the reef line ${rf.map(c=>'“'+esc(c.name||'reef')+'”').join(', ')}: lines that cross a reef line are never used.`);return}
+    if(req===Infinity){const bad=zh.filter(z=>z.type==='nogo'||(z.type==='shallow'&&passStatus(z).c==='no'));out.push(`❌${L0.lab} it goes through ${bad.length?bad.map(z=>(z.type==='nogo'?'the no-go zone “':'the too-shallow zone “')+esc(z.name)+'”').join(', '):'a no-go zone or a pass side'}, so it is never used.`);return}
+    if(pct<req)out.push(`⏳${L0.lab} it needs ${req}% tide; now ${pct}%. It is only offered when the tide is high enough.`);
+    else if(pct>mx)out.push(`⏳${L0.lab} it is only for tides up to ${mx}%; now ${pct}%.`);
+    else usable++});
+  if(!usable&&out.length)return out;
+  // can the planner reach it? try it as a pinned way
+  const k=tripKey(a)+'>'+tripKey(b),old=D.tripPins&&D.tripPins[k];D.tripPins=D.tripPins||{};D.tripPins[k]={names:[name]};let R;try{R=planTrips(a,b)}finally{if(old)D.tripPins[k]=old;else delete D.tripPins[k]}
+  const best=(TRIP&&TRIP.results&&TRIP.results[0])||null;
+  if(R[0]&&R[0].pinned){const t=R[0];
+    out.push(`✅ A way through it exists: ${fmtMin(t.cost)} (${(t.len/1852).toFixed(2)} NM)${t.pinExtra&&t.pinExtra.length?', linked by '+t.pinExtra.map(esc).join(', '):''}.`);
+    if(best&&!best.pinned){const pc=Math.round((t.cost/best.cost-1)*100);out.push(pc>15?`It is ${pc}% longer than the way shown (${fmtMin(best.cost)}). The app only offers a second way if it is at most 15% longer, so it is left out. Pin it with ★ if it should come first.`:pc>0?`It is only ${pc}% longer than the way shown (${fmtMin(best.cost)}), but the app shows at most two ways and another one was kept. Pin it with ★ if it should come first.`:`It is not longer than the way shown, but another way was kept. Pin it with ★ to force it.`)}}
+  else if(R.pinLater)out.push(`⏳ A way through it needs ${R.pinLater.req}% tide; now ${pct}%.`);
+  else{const ends=lines.flatMap(L0=>[L0.pts[0],L0.pts[L0.pts.length-1]]),others=[];RA().forEach(x=>x.name!==name&&x.variants.forEach(v=>{if(v.points.length>1)others.push(v.points[0],v.points[v.points.length-1])}));PA().forEach(x=>{if(x.name!==name&&x.points.length>1)others.push(x.points[0],x.points[x.points.length-1])});
+    const near=q=>Math.min(map.distance(q,[a.lat,a.lng]),map.distance(q,[b.lat,b.lng]),...others.map(o=>map.distance(q,o)));
+    const d=ends.map(near);out.push(`❌ The planner cannot link it to the rest of the trip. Its ends are ${d.map(x=>Math.round(x)+' m').join(' and ')} from the nearest route end, start or destination; straight links are allowed up to ${GAP} m (and less inside the lagoon), and must not cross rocks, no-go zones or a reef line. Move an end closer to the next route, or add a short route between them.`)}
+  return out}
 function tripKey(x){return x.id==='me'||x.label==='Here'||x.label==='My position'?'gps':x.id||(x.lat.toFixed(3)+','+x.lng.toFixed(3))}
 function tripPin(a,b){return featOn('tripPins')&&D.tripPins&&D.tripPins[tripKey(a)+'>'+tripKey(b)]}
 function tripPinApply(a,b,res,nodes,E,fmt,nowOk,pct){const P=tripPin(a,b);if(!P||!P.names||!P.names.length)return res;
@@ -3188,11 +3216,12 @@ ACTIONS.tripPinOpen=keep=>{const T=TRIP;if(!T||!T.results)return;if(keep!=='keep
   <div class="pinchain">${PINSEL.length?PINSEL.map((n,i)=>`<span>${i+1}. ${esc(n)}</span>`).join('<i>→</i>'):'<em>Nothing chosen yet</em>'}</div>
   <input id="pinQ" placeholder="Search a route or pass" autocomplete="off">
   <div class="pinlist">${opts.map(n=>{const at=PINSEL.indexOf(n);return`<button type="button" class="${at>=0?'on':''}" data-pn="${esc(n)}"><b>${at>=0?at+1:'+'}</b>${isP(n)?'⛵ ':''}${esc(n)}</button>`}).join('')}</div>
+  <details class="whybox"><summary>🔍 Why isn't a route used?</summary><select id="whyR">${opts.map(n=>`<option>${esc(n)}</option>`).join('')}</select><button class="btn alt" data-a="tripWhy" style="width:100%;margin-top:6px">Check this route</button><div id="whyOut"></div></details>
   <div class="btns"><button class="btn" data-a="tripPinChain" ${PINSEL.length?'':'disabled'}>★ Pin this way${PINSEL.length?' ('+PINSEL.length+')':''}</button>${PINSEL.length?'<button class="btn alt" data-a="tripPinReset">Start again</button>':''}<button class="btn alt" data-a="close">Close</button></div>`);
   const C=$('card'),q=$('pinQ');C.querySelectorAll('[data-pn]').forEach(b=>b.onclick=()=>{const n=b.dataset.pn,at=PINSEL.indexOf(n);if(at>=0)PINSEL.splice(at,1);else PINSEL.push(n);const y=C.querySelector('.pinlist').scrollTop,qq=q.value;ACTIONS.tripPinOpen('keep');const L2=$('card').querySelector('.pinlist');$('pinQ').value=qq;$('pinQ').dispatchEvent(new Event('input'));L2.scrollTop=y});
   q.addEventListener('input',()=>{const v=q.value.trim().toLowerCase();C.querySelectorAll('[data-pn]').forEach(b=>b.style.display=!v||b.dataset.pn.toLowerCase().includes(v)?'':'none')})};
 ACTIONS.tripPinSel=()=>{const r=TRIP.results[TRIP.sel];tripPinSave(r.legs.filter(l=>l.kind!=='hop').map(l=>l.name))};
-ACTIONS.tripPinChain=()=>{if(PINSEL.length)tripPinSave(PINSEL.slice())};ACTIONS.tripPinMap=()=>pinPickStart();ACTIONS.tripPinReset=()=>{PINSEL=[];ACTIONS.tripPinOpen('keep')};
+ACTIONS.tripPinChain=()=>{if(PINSEL.length)tripPinSave(PINSEL.slice())};ACTIONS.tripPinMap=()=>pinPickStart();ACTIONS.tripWhy=()=>{const n=$('whyR').value;$('whyOut').innerHTML='<p class="note">Checking…</p>';setTimeout(()=>{let o;try{o=routeWhy(n,TRIP.a,TRIP.b)}catch(e){o=['Error: '+esc(e.message)]}$('whyOut').innerHTML=`<p style="margin:8px 0 2px"><b>${esc(n)}</b></p>`+o.map(x=>`<p class="note" style="margin:4px 0">${x}</p>`).join('')},30)};ACTIONS.tripPinReset=()=>{PINSEL=[];ACTIONS.tripPinOpen('keep')};
 ACTIONS.tripPinClear=()=>{delete D.tripPins[tripKey(TRIP.a)+'>'+tripKey(TRIP.b)];save();closeModal();ACTIONS.tripFind()};
 function setDev(on,user){DEV=on;if(on&&user){D.settings.routesOn=true;save();routesChipUpdate()}try{localStorage.setItem(KEY+'.dev',on?'1':'0')}catch(e){}
 try{setTimeout(()=>{document.body.classList.toggle('gartool',featOn('garminShow'));garSync()},0)}catch(e){}
