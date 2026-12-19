@@ -546,7 +546,7 @@ body.garon:not(.navmode) #garLeg{display:block}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v248 · 19 Dec 12:20';
+const KEY='lagon.grandbaie.v14',APPV='v249 · 19 Dec 12:30';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1784,6 +1784,7 @@ const ACTIONS={
     it.depths=nd;it.depthInfo={date:iso,src:'Garmin Quickdraw',res:2.3,tide:GAR.src==='estimated'?GAR.fb:'per tile',width:W,cover:cov};save();drawMap();closeModal();
     const mn=Math.min(...nd.map(q=>q[2]));
     flash(`✓ ${nd.length} depth points on ${S.name} · ${cov}% of its length · shallowest ${mn.toFixed(2)} m at lowest tide`+(GAR.src==='estimated'?' (tide estimated)':''))},
+  unmatchDepth(src){const S=lineSrc(src);if(!S||!S.it.depths)return;const n=S.it.depths.length;delete S.it.depths;delete S.it.depthInfo;save();drawMap();closeModal();flash(`Depth data removed from ${S.name} (${n} points)`)},
   useLine(src){const S=lineSrc(src);if(!S)return;const opts=[];D.routes.forEach(r=>r.variants.forEach(v=>{if(v===S.it)return;opts.push({id:r.id+'/'+v.id,t:r.name+(r.variants.length>1?' · '+(v.label||'option'):''),n:v.points.length})}));
     opts.sort((a,b)=>a.t.localeCompare(b.t));
     modal(`<h2>↪ ${esc(S.name)}</h2><p class="note">Choose the suggested route that should follow this line. It keeps its name and tide options, its depth points are moved onto the line${S.kind==='g'?'. The Garmin track stays on the map':`, and <b>${esc(S.name)}</b> is removed`}.</p>
@@ -1877,7 +1878,7 @@ function openPassage(id){
   <button class="btn alt" data-a="editPass" data-id="${p.id}">Edit route &amp; speeds</button>
   <button class="btn alt" data-a="togOff" data-id="p:${p.id}">${p.off?'▶ Activate this pass':'⏸ Deactivate this pass'}</button>
   <button class="btn danger" data-a="delPass" data-id="${p.id}">Delete</button>
-  ${DEV?`<button class="btn alt" data-a="useLine" data-id="p:${p.id}">↪ Make it a suggested route…</button><button class="btn alt" data-a="matchDepth" data-id="p:${p.id}">📡 Match the Garmin soundings to this line</button>`:''}
+  ${DEV?`<button class="btn alt" data-a="useLine" data-id="p:${p.id}">↪ Make it a suggested route…</button><button class="btn alt" data-a="matchDepth" data-id="p:${p.id}">📡 Match the Garmin soundings to this line</button>${p.depths&&p.depths.length?`<button class="btn alt" data-a="unmatchDepth" data-id="p:${p.id}">✕ Remove its depth data (${p.depths.length} points)</button>`:''}`:''}
   <button class="btn alt" data-a="close">Close</button></div>`);
 }
 function readLim(p){const g=defLim(),o={};
@@ -1927,7 +1928,7 @@ function openVariant(vid){
   <div class="btns"><button class="btn" data-a="saveVar" data-id="${v.id}">Save</button>
   <button class="btn alt" data-a="editVar" data-id="${v.id}">Edit line &amp; speeds</button>
   <button class="btn danger" data-a="delVar" data-id="${v.id}">Delete option</button>
-  ${DEV?`<button class="btn alt" data-a="useLine" data-id="v:${v.id}">↪ Use this line for another route…</button><button class="btn alt" data-a="matchDepth" data-id="v:${v.id}">📡 Match the Garmin soundings to this line</button>`:''}
+  ${DEV?`<button class="btn alt" data-a="useLine" data-id="v:${v.id}">↪ Use this line for another route…</button><button class="btn alt" data-a="matchDepth" data-id="v:${v.id}">📡 Match the Garmin soundings to this line</button>${v.depths&&v.depths.length?`<button class="btn alt" data-a="unmatchDepth" data-id="v:${v.id}">✕ Remove its depth data (${v.depths.length} points)</button>`:''}`:''}
   <button class="btn alt" data-a="close">Close</button></div>`);
 }
 const clampPct=x=>x===''?'':Math.max(0,Math.min(100,+x));
