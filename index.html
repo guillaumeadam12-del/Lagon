@@ -431,6 +431,9 @@ body.dev.gartool #garBtn{display:grid}body.navmode #garBtn,body.previewmode #gar
 body.garon:not(.navmode) #garLeg{display:block}
 #garLeg div{display:flex;flex-wrap:wrap;gap:2px 8px;margin:3px 0}#garLeg span{display:inline-flex;align-items:center;gap:3px}#garLeg i{width:10px;height:10px;border-radius:50%;display:inline-block}
 #garLeg small{display:block;color:#5a6b70;font-weight:500}
+
+.dpmk{width:18px;height:18px;border-radius:50%;background:#0e7a86;color:#fff;border:2px solid #fff;box-sizing:border-box;font:900 12px/14px Barlow,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+#map.mkdot .dpmk{transform:scale(.6);font-size:0}
 </style>
 </head>
 <body>
@@ -543,7 +546,7 @@ body.garon:not(.navmode) #garLeg{display:block}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v247 · 19 Dec 10:00';
+const KEY='lagon.grandbaie.v14',APPV='v248 · 19 Dec 12:20';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1083,6 +1086,7 @@ function drawMap(){
   PA().forEach(p=>{
     if(p.points.length<2)return;
     const s=passStatus(p);
+    try{depthMk(p,layer,p.name)}catch(e){}
     const ed=editing&&editing.kind==='passage'&&editing.id===p.id,wide=map.getZoom()>=15||ed;
     let ch=null;
     if(wide){ch=channel(p);ch.sm=ed?{Lf:ch.Lf,Rt:ch.Rt,segL:ch.Lf.slice(1).map((q,i)=>[ch.Lf[i],q]),segR:ch.Rt.slice(1).map((q,i)=>[ch.Rt[i],q]),segC:p.points.slice(1).map((q,i)=>[p.points[i],q])}:chSmooth(p,ch); // exact edges while editing, so the handles sit on them
@@ -1118,7 +1122,7 @@ function drawMap(){
       if(v.points.length<2)return;
       const ed=editing&&editing.kind==='variant'&&editing.id===v.id;
       if(v!==act&&!ed){tap(L.polyline(v.points,{color:'#fff',weight:3,opacity:.55,dashArray:'4 8'}).addTo(layer).bindTooltip(esc(r.name)+' · '+esc(v.label||'')+' ('+vMin(v)+'–'+vMax(v)+'%, not now)',{className:'lbl',sticky:true}),()=>previewRoute(r.id,v.id));return}
-      const iss=routeIssues(v),blk=iss.some(x=>x.sev==='no');
+      const iss=routeIssues(v),blk=iss.some(x=>x.sev==='no');try{depthMk(v,layer,r.name)}catch(e){}
       if(hasW(v)){const ch=corridor(v);L.polygon(ch.Lf.concat(ch.Rt.slice().reverse()),{color:'#fff',weight:1.5,opacity:.9,fillColor:blk?COL.no:RCOL,fillOpacity:.22,interactive:false}).addTo(layer)}
       L.polyline(v.points,{color:'#fff',weight:9,opacity:.9,interactive:false}).addTo(layer);
       const blk2=iss.filter(x=>x.sev==='no');
@@ -1766,14 +1770,20 @@ const ACTIONS={
   togOff(arg){const[k,id]=arg.split(':'),it=k==='p'?D.passages.find(x=>x.id===id):D.routes.find(x=>x.id===id);if(!it)return;
     if(it.off)delete it.off;else it.off=true;save();drawMap();render();closeModal();
     flash(`${it.name} ${it.off?'deactivated: hidden from the map and ignored for alerts, routes and navigation':'activated again'}`)},
-  matchDepth(src){ // move depth points onto this line: its own, plus any measured on other routes or passes within 25 m of it
-    const S=lineSrc(src);if(!S)return;const it=S.it,own=it.depths||[],lat0=it.points[0][0]*Math.PI/180,kx=111320*Math.cos(lat0),ky=110540,X=q=>[q[1]*kx,q[0]*ky],P=it.points.map(X);
-    const dist=q=>{const x=X(q);let m=Infinity;for(let i=0;i<P.length-1;i++){const A=P[i],B=P[i+1],dx=B[0]-A[0],dy=B[1]-A[1],L=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((x[0]-A[0])*dx+(x[1]-A[1])*dy)/L));m=Math.min(m,Math.hypot(x[0]-A[0]-t*dx,x[1]-A[1]-t*dy))}return m};
-    const others=[],infos=[it.depthInfo].filter(Boolean);D.passages.concat(D.routes.flatMap(r=>r.variants)).forEach(o=>{if(o===it||!o.depths)return;const n=o.depths.filter(q=>dist(q)<=25);if(n.length){others.push(...n);if(o.depthInfo)infos.push(o.depthInfo)}});
-    if(!own.length&&!others.length)return flash('No Garmin depth points near this line');
-    const before=own.length,nd=snapDepths(it.points,own.concat(others));if(!nd.length)return flash('The depth points are too far from this line (more than 40 m)');
-    it.depths=nd;it.depthInfo=Object.assign({},infos.sort((a,b)=>(a.date<b.date?1:-1))[0]||{},{snapped:'route'});save();drawMap();closeModal();
-    flash(`✓ ${nd.length} depth points on ${S.name} (had ${before}${others.length?', +'+others.length+' from nearby lines':''})`)},
+  async matchDepth(src){ // put the Garmin soundings that overlap this line onto it (depth at lowest tide, shallowest every 3 m)
+    const S=lineSrc(src);if(!S)return;const it=S.it;flash('Matching the Garmin soundings…');if(!await garLoad())return;const corr=garCorr(),W=+featV('depthMatchW')||10;
+    const lat0=it.points[0][0]*Math.PI/180,kx=111320*Math.cos(lat0),ky=110540,X=q=>[q[1]*kx,q[0]*ky],P=it.points.map(X);
+    const dist=x=>{let m=Infinity;for(let i=0;i<P.length-1;i++){const A=P[i],B=P[i+1],dx=B[0]-A[0],dy=B[1]-A[1],L=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((x[0]-A[0])*dx+(x[1]-A[1])*dy)/L));m=Math.min(m,Math.hypot(x[0]-A[0]-t*dx,x[1]-A[1]-t*dy))}return m};
+    let a0=90,a1=-90,b0=180,b1=-180;it.points.forEach(q=>{a0=Math.min(a0,q[0]);a1=Math.max(a1,q[0]);b0=Math.min(b0,q[1]);b1=Math.max(b1,q[1])});
+    const G=GAR.data,list=[],ts=new Set();
+    for(let a=Math.floor(a0*2000)-1;a<=Math.floor(a1*2000)+1;a++)for(let b=Math.floor(b0*2000)-1;b<=Math.floor(b1*2000)+1;b++){const ids=GAR.idx.get(a+':'+b);if(!ids)continue;
+      for(const i of ids){if(dist(X([G.la[i],G.lo[i]]))<=W){list.push([G.la[i],G.lo[i],+(G.raw[i]-(corr[G.ti[i]]||0)).toFixed(2)]);ts.add(G.ti[i])}}}
+    if(!list.length)return flash(`No Garmin sounding within ${W} m of ${S.name}`);
+    const nd=snapDepths(it.points,list),len=routeLen(it.points),cov=Math.min(100,Math.round(nd.length*3/Math.max(1,len)*100)),tt=[...ts].map(k=>GAR.tiles[k]).sort((x,y)=>x-y),dt=new Date(tt[0]);
+    const iso=new Date(tt[0]+4*3600e3).toISOString().slice(0,16);
+    it.depths=nd;it.depthInfo={date:iso,src:'Garmin Quickdraw',res:2.3,tide:GAR.src==='estimated'?GAR.fb:'per tile',width:W,cover:cov};save();drawMap();closeModal();
+    const mn=Math.min(...nd.map(q=>q[2]));
+    flash(`✓ ${nd.length} depth points on ${S.name} · ${cov}% of its length · shallowest ${mn.toFixed(2)} m at lowest tide`+(GAR.src==='estimated'?' (tide estimated)':''))},
   useLine(src){const S=lineSrc(src);if(!S)return;const opts=[];D.routes.forEach(r=>r.variants.forEach(v=>{if(v===S.it)return;opts.push({id:r.id+'/'+v.id,t:r.name+(r.variants.length>1?' · '+(v.label||'option'):''),n:v.points.length})}));
     opts.sort((a,b)=>a.t.localeCompare(b.t));
     modal(`<h2>↪ ${esc(S.name)}</h2><p class="note">Choose the suggested route that should follow this line. It keeps its name and tide options, its depth points are moved onto the line${S.kind==='g'?'. The Garmin track stays on the map':`, and <b>${esc(S.name)}</b> is removed`}.</p>
@@ -1867,7 +1877,7 @@ function openPassage(id){
   <button class="btn alt" data-a="editPass" data-id="${p.id}">Edit route &amp; speeds</button>
   <button class="btn alt" data-a="togOff" data-id="p:${p.id}">${p.off?'▶ Activate this pass':'⏸ Deactivate this pass'}</button>
   <button class="btn danger" data-a="delPass" data-id="${p.id}">Delete</button>
-  ${DEV?`<button class="btn alt" data-a="useLine" data-id="p:${p.id}">↪ Make it a suggested route…</button><button class="btn alt" data-a="matchDepth" data-id="p:${p.id}">📡 Match Garmin depths to this line</button>`:''}
+  ${DEV?`<button class="btn alt" data-a="useLine" data-id="p:${p.id}">↪ Make it a suggested route…</button><button class="btn alt" data-a="matchDepth" data-id="p:${p.id}">📡 Match the Garmin soundings to this line</button>`:''}
   <button class="btn alt" data-a="close">Close</button></div>`);
 }
 function readLim(p){const g=defLim(),o={};
@@ -1917,7 +1927,7 @@ function openVariant(vid){
   <div class="btns"><button class="btn" data-a="saveVar" data-id="${v.id}">Save</button>
   <button class="btn alt" data-a="editVar" data-id="${v.id}">Edit line &amp; speeds</button>
   <button class="btn danger" data-a="delVar" data-id="${v.id}">Delete option</button>
-  ${DEV?`<button class="btn alt" data-a="useLine" data-id="v:${v.id}">↪ Use this line for another route…</button><button class="btn alt" data-a="matchDepth" data-id="v:${v.id}">📡 Match Garmin depths to this line</button>`:''}
+  ${DEV?`<button class="btn alt" data-a="useLine" data-id="v:${v.id}">↪ Use this line for another route…</button><button class="btn alt" data-a="matchDepth" data-id="v:${v.id}">📡 Match the Garmin soundings to this line</button>`:''}
   <button class="btn alt" data-a="close">Close</button></div>`);
 }
 const clampPct=x=>x===''?'':Math.max(0,Math.min(100,+x));
@@ -2471,6 +2481,12 @@ function reefHits(){const R=(D.coast||[]).filter(c=>c.kind==='reef'&&c.points.le
   const ix=(a,b,c,d)=>{const x1=a[1],y1=a[0],x2=b[1],y2=b[0],x3=c[1],y3=c[0],x4=d[1],y4=d[0],den=(x1-x2)*(y3-y4)-(y1-y2)*(x3-x4);if(!den)return a;const t=((x1-x3)*(y3-y4)-(y1-y3)*(x3-x4))/den;return[y1+t*(y2-y1),x1+t*(x2-x1)]};
   const lines=[];(D.routes||[]).forEach(r=>(r.variants||[]).forEach(v=>lines.push({name:r.name,P:v.points||[]})));(D.passages||[]).forEach(p=>lines.push({name:p.name,P:p.points||[]}));
   lines.forEach(l=>{for(let k=1;k<l.P.length;k++)R.forEach(c=>{for(let i=1;i<c.points.length;i++)if(segX(l.P[k-1],l.P[k],c.points[i-1],c.points[i]))H.push({pt:ix(l.P[k-1],l.P[k],c.points[i-1],c.points[i]),name:l.name,reef:c.name||'Reef line'})})});return H}
+/* small icon on a route or pass that has depth data attached */
+function depthMk(o,layer,name){if(!featOn('depthIcon')||!o||!o.depths||!o.depths.length||o.points.length<2||map.getZoom()<12)return;
+  const P=o.points,len=routeLen(P);let acc=0,q=P[0];for(let i=1;i<P.length;i++){const d=map.distance(P[i-1],P[i]);if(acc+d>=len*.35){const t=(len*.35-acc)/(d||1);q=[P[i-1][0]+(P[i][0]-P[i-1][0])*t,P[i-1][1]+(P[i][1]-P[i-1][1])*t];break}acc+=d}
+  const mn=Math.min(...o.depths.map(x=>x[2])),inf=o.depthInfo||{};
+  L.marker(q,{icon:L.divIcon({className:'',html:'<div class="dpmk" title="Depth data">≋</div>',iconSize:[18,18],iconAnchor:[9,9]}),zIndexOffset:1000}).addTo(layer)
+    .bindTooltip(`≋ Depth data on ${esc(name)}: ${o.depths.length} points${inf.cover!=null?' · '+inf.cover+'% of the line':''} · shallowest ${mn.toFixed(2)} m at lowest tide${inf.date?' · '+esc(inf.date.slice(0,10)):''}`,{className:'lbl',direction:'top',offset:[0,-8]})}
 function drawCoastLines(layer){(featOn('reefX')?reefHits():[]).forEach(h=>L.marker(h.pt,{icon:L.divIcon({className:'',iconSize:[22,22],iconAnchor:[11,11],html:'<div class="reefx">✕</div>'})}).addTo(layer)
     .bindTooltip(`🪸 ${esc(h.name)} crosses ${esc(h.reef)}: trips will not use it here. Leave a gap in the reef line or redraw the route.`,{className:'lbl'}));
   (D.coast||[]).forEach(c=>{if(c.points.length<2)return;const ed=editing&&editing.kind==='coast'&&editing.id===c.id; // drawn coastline: a wall boats are never guided across
@@ -3066,6 +3082,8 @@ const FEAT=[
  {t:'Navigation',s:'Trips',k:'magnetGate',l:'Use a magnet only when the trip goes through its pass',d:true},
  {t:'Navigation',s:'Trips',k:'magnetNear',l:'Magnet: the trip must pass this close to the pass entrance',d:80,u:'m'},
  {t:'Navigation',s:'Trips',k:'icptOverlay',l:'Show the join debug dots (developer mode only)',d:true},
+ {t:'Navigation',s:'Depth data',k:'depthIcon',l:'Small ≋ icon on routes and passes that have depth data',d:true},
+ {t:'Navigation',s:'Depth data',k:'depthMatchW',l:'Match Garmin soundings: take those within this distance of the line',d:10,u:'m'},
  {t:'Navigation',s:'Weather',k:'cycWarn',l:'Cyclone warning',d:true},
  {t:'Navigation',s:'Weather',k:'cycAutoHide',l:'Remove the warning when the storm is no longer a cyclone and moves away, or has no new position for 36 h',d:true},
  {t:'My Boat',s:'Dashboard',k:'bmStatus',l:'Discreet status on the Launch / Retrieve / Clean / Fuel buttons',d:true},
