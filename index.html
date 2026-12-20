@@ -455,6 +455,9 @@ body.hup #map{transition:transform .35s linear}
 #hupBtn i{font-style:normal;font-weight:800;font-size:10px;line-height:1;color:#0e4a5a;margin-top:-14px}
 #hupBtn.on{background:#0e4a5a}#hupBtn.on i{color:#fff}
 body.hup .leaflet-control-container{display:none}
+
+#recBtn{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--navh,190px) + 14px);z-index:1001;border:0;border-radius:22px;padding:10px 18px;background:#0e4a5a;color:#fff;font:800 15px Barlow,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer}
+#recBtn[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -470,6 +473,7 @@ body.hup .leaflet-control-container{display:none}
 <button class="fab" id="vgpsBtn" aria-label="Virtual GPS position (test)">🛰</button>
 <button class="fab" id="markBtn" aria-label="Quick mark: save this GPS position">📍</button>
 <button class="fab" id="colBtn" aria-label="Test the close-pass alert">🚤</button>
+<button id="recBtn" hidden>⌖ Recenter</button>
 <button class="fab" id="hupBtn" hidden aria-label="Heading up or north up"><span>▲</span><i>N</i></button>
 <button class="fab" id="garBtn" aria-label="Show or hide the Garmin depth soundings">📡</button><div id="garLeg"></div>
 <div id="colAlert" hidden role="alert" aria-live="assertive"><div class="cah"><b id="caT"></b><span id="caD"></span></div><div class="cas" id="caS"></div><div class="caa" id="caA"></div><div class="cab" id="caB"></div></div><div id="ancInfo" hidden></div>
@@ -568,7 +572,7 @@ body.hup .leaflet-control-container{display:none}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v259 · 20 Dec 10:30';
+const KEY='lagon.grandbaie.v14',APPV='v260 · 20 Dec 11:20';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1214,7 +1218,8 @@ function onFix(pos){{
 }}
 function gpsErr(err){if(VGPS)return;if(err.code!==1){$('gpsChip').textContent='GPS …';return}$('gpsChip').textContent='GPS off';if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;flash('GPS refused or unavailable. Allow location for this site in your phone settings.')}
 $('locBtn').onclick=()=>{startGPS();follow=!follow;$('locBtn').classList.toggle('on',follow);if(follow&&me)map.setView(me,Math.max(map.getZoom(),16))};
-map.on('dragstart',()=>{follow=false;$('locBtn').classList.remove('on')});
+map.on('dragstart',()=>{if(NAV){NAV.uDrag=Date.now();recSync();return}follow=false;$('locBtn').classList.remove('on')});
+{const mc=map.getContainer(),uz=()=>{if(NAV&&$('nav3d').hidden){NAV.uZoom=Date.now();recSync()}};mc.addEventListener('wheel',uz,{passive:true});mc.addEventListener('dblclick',uz);mc.addEventListener('touchstart',e=>{if(e.touches.length>1)uz()},{passive:true})}
 
 // ---- Collision alert: closest point of approach (CPA) with other Flowt boats, from speed and heading. Works with or without a route. ----
 const COL_CPA=40,COL_T=360; // alert if we would pass closer than 40 m within 6 minutes
@@ -2927,7 +2932,9 @@ function navUpdate(pos){
   {const off=best.d>50,now=Date.now();if(off){N.offSince=N.offSince||now}else N.offSince=0;const hot=off&&now-N.offSince>8000,B=$('rerouteBtn');if(B&&B.classList.contains('hot')!==hot){B.classList.toggle('hot',hot);if(hot)flash('You are '+Math.round(best.d)+' m off the route: tap ↻ Re-route for a new way from here')}}
   {const c=corridorCheck(N,best,along),m=corridorShow(N,c);if(m&&left>=30)$('navNext').textContent=m+($('navNext').textContent?' · '+$('navNext').textContent:'')}
   if(left>=30){let mm='';try{mm=meetShow(N,meetCheck(N,best,along))}catch(e){}if(mm)$('navNext').textContent=mm+($('navNext').textContent?' · '+$('navNext').textContent:'')}
-  if($('nav3d').hidden){if(follow){const zw=camZoomForWidth(N),zt=zw==null?17:Math.round(zw+0.6),now=Date.now();
+  if($('nav3d').hidden){const tn=Date.now(),AUTO=(+featV('navRecenter')||20)*1000;if(N.uDrag&&tn-N.uDrag>AUTO)N.uDrag=0;if(N.uZoom&&tn-N.uZoom>AUTO){N.uZoom=0;N.zoomed=false}recSync();
+    if(N.uZoom&&!N.uDrag)map.panTo(P,{animate:true,duration:.25}); // you zoomed: keep your zoom, still follow the boat
+    else if(!N.uDrag){const zw=camZoomForWidth(N),zt=zw==null?17:Math.round(zw+0.6),now=Date.now();
       if(zt!==N.z2t){N.z2t=zt;N.z2since=now}
       if(!N.zoomed){map.setView(P,zt,{animate:false});N.zoomed=true;N.z2=zt}
       else if(N.z2!==zt&&now-N.z2since>3000){N.z2=zt;map.setView(P,zt,{animate:true})}
@@ -3024,7 +3031,10 @@ function hupTurn(){if(!HUP.on||!NAV)return;const real=!NAV.sim,h=NAV.cog!=null&&
   let d=((h-HUP.h+540)%360)-180;HUP.h=HUP.h+d; // keep turning the short way round
   $('map').style.transform=`rotate(${-HUP.h}deg)`;const B=$('hupBtn');if(B)B.style.setProperty('--hn',-HUP.h+'deg')}
 function hupSync(){hupSet(hupWant());const B=$('hupBtn');if(B){B.hidden=!NAV||!$('nav3d').hidden||!featOn('nav2dHeadUp');B.classList.toggle('on',D.settings.hup!==false)}}
-function close3d(){$('nav3d').hidden=true;$('nav3dBtn').textContent='3D view';setTimeout(()=>{map.invalidateSize();try{hupSync()}catch(e){}},50)}
+/* Navigation always follows the boat. If you move the map by hand it waits (20 s), then comes back; ⌖ Recenter comes back now. */
+function recSync(){const B=$('recBtn');if(!B)return;const on=!!NAV&&$('nav3d').hidden&&!!(NAV.uDrag||NAV.uZoom);B.hidden=!on;if(on){const t=Math.min(...['navp','navNext'].map(id=>{const e=$(id);return e&&e.offsetParent?e.getBoundingClientRect().top:innerHeight}));B.style.bottom=Math.round(innerHeight-t+14)+'px'}}
+function recenter(){if(!NAV)return;NAV.uDrag=0;NAV.uZoom=0;NAV.zoomed=false;recSync();const P=NAV.pos||me;if(P){const zw=camZoomForWidth(NAV),zt=zw==null?17:Math.round(zw+0.6);NAV.z2=NAV.z2t=zt;NAV.zoomed=true;map.setView(P,zt,{animate:true})}}
+function close3d(){$('nav3d').hidden=true;if(NAV){NAV.uDrag=0;NAV.uZoom=0}$('nav3dBtn').textContent='3D view';setTimeout(()=>{map.invalidateSize();try{hupSync()}catch(e){}},50)}
 function update3d(){
   if(!M3||!m3ready||!NAV||$('nav3d').hidden)return;
   const P=NAV.pos||me||NAV.pts[0],hdg=NAV.cog!=null?NAV.cog:(NAV.target?brg(P,NAV.target):0);
@@ -3211,6 +3221,7 @@ const FEAT=[
  {t:'Navigation',s:'Depth data',k:'depthIcon',l:'Small ≋ icon on routes and passes that have depth data',d:true},
  {t:'Navigation',s:'Depth data',k:'depthMatchW',l:'Match Garmin soundings: take those within this distance of the line',d:10,u:'m'},
  {t:'Navigation',s:'Navigating',k:'nav2dHeadUp',l:'2D navigation: heading up (the map turns with the boat; compass button to switch to north up)',d:true},
+ {t:'Navigation',s:'Navigating',k:'navRecenter',l:'2D: after you move the map by hand, follow the boat again after',d:20,u:'s'},
  {t:'Navigation',s:'Navigating',k:'hdgLine',l:'Heading line ahead of the boat (2D and 3D)',d:true},
  {t:'Navigation',s:'Navigating',k:'hdgLen',l:'… its length inside a lagoon zone',d:300,u:'m'},
  {t:'Navigation',s:'Navigating',k:'hdgLenOut',l:'… its length outside the lagoon',d:500,u:'m'},
@@ -3279,7 +3290,7 @@ try{setTimeout(()=>{document.body.classList.toggle('gartool',featOn('garminShow'
   document.body.classList.toggle('dev',on);const b=$('devBtn');b.setAttribute('aria-pressed',on);b.textContent='Developer mode: '+(on?'on':'off');
   if(!on&&(tab==='routes'||tab==='data'))tab='tide';if(!on&&typeof PREV!=='undefined'&&PREV&&$('pvClose'))$('pvClose').click();
   drawMap();render()}
-$('devSetBtn').onclick=()=>openFeat();$('hupBtn').onclick=()=>{D.settings.hup=D.settings.hup===false;save();hupSync();if(!HUP.on){$('map').style.transform=''}flash(D.settings.hup!==false?'Heading up: the map turns with the boat':'North up');if(NAV&&NAV.pos)map.setView(NAV.pos,map.getZoom(),{animate:false})};$('garBtn').onclick=()=>{D.settings.garOn=!D.settings.garOn;save();garSync();drawMap();flash(D.settings.garOn?'Garmin soundings shown':'Garmin soundings hidden')};$('devBtn').onclick=()=>{setDev(!DEV,true);flash(DEV?'Developer mode on: routes and editing tools shown':'Developer mode off')};
+$('devSetBtn').onclick=()=>openFeat();$('recBtn').onclick=()=>recenter();$('hupBtn').onclick=()=>{D.settings.hup=D.settings.hup===false;save();hupSync();if(!HUP.on){$('map').style.transform=''}flash(D.settings.hup!==false?'Heading up: the map turns with the boat':'North up');if(NAV&&NAV.pos)map.setView(NAV.pos,map.getZoom(),{animate:false})};$('garBtn').onclick=()=>{D.settings.garOn=!D.settings.garOn;save();garSync();drawMap();flash(D.settings.garOn?'Garmin soundings shown':'Garmin soundings hidden')};$('devBtn').onclick=()=>{setDev(!DEV,true);flash(DEV?'Developer mode on: routes and editing tools shown':'Developer mode off')};
 $('devChip').onclick=()=>{setDev(false);flash('Developer mode off')};
 setDev(DEV);
 bkDot();
