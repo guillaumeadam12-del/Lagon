@@ -559,7 +559,7 @@ body.garon:not(.navmode) #garLeg{display:block}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v257 · 20 Dec 09:30';
+const KEY='lagon.grandbaie.v14',APPV='v258 · 20 Dec 09:50';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2996,7 +2996,10 @@ function draw3d(){ // only sends to the map what changed (called on each GPS fix
 }
 /* Heading line: a straight line ahead of the boat (300 m by default) along its heading, in 2D and 3D */
 function hdgNow(N){if(!N)return null;const P=N.pos;if(!P)return null;if(N.cog!=null)return N.cog;return N.target?brg(P,N.target):null}
-function hdgLinePts(N,P,h){if(!featOn('hdgLine')||!N)return null;P=P||N.pos;h=h!=null?h:hdgNow(N);if(!P||h==null)return null;return[P,geoDest(P,h,+featV('hdgLen')||300)]}
+let HDG_LAG={t:0,v:false};
+function hdgInLagoon(P){const t=performance.now();if(t-HDG_LAG.t>1000){HDG_LAG={t,v:lagoonZones().some(z=>P[0]>=z.bb[0]&&P[0]<=z.bb[1]&&P[1]>=z.bb[2]&&P[1]<=z.bb[3]&&inPoly(P,z.P))}}return HDG_LAG.v}
+function hdgLinePts(N,P,h){if(!featOn('hdgLine')||!N)return null;P=P||N.pos;h=h!=null?h:hdgNow(N);if(!P||h==null)return null;
+  const len=hdgInLagoon(P)?(+featV('hdgLen')||300):(+featV('hdgLenOut')||500);return[P,geoDest(P,h,len)]}
 function close3d(){$('nav3d').hidden=true;$('nav3dBtn').textContent='3D view';setTimeout(()=>map.invalidateSize(),50)}
 function update3d(){
   if(!M3||!m3ready||!NAV||$('nav3d').hidden)return;
@@ -3184,7 +3187,8 @@ const FEAT=[
  {t:'Navigation',s:'Depth data',k:'depthIcon',l:'Small ≋ icon on routes and passes that have depth data',d:true},
  {t:'Navigation',s:'Depth data',k:'depthMatchW',l:'Match Garmin soundings: take those within this distance of the line',d:10,u:'m'},
  {t:'Navigation',s:'Navigating',k:'hdgLine',l:'Heading line ahead of the boat (2D and 3D)',d:true},
- {t:'Navigation',s:'Navigating',k:'hdgLen',l:'… its length',d:300,u:'m'},
+ {t:'Navigation',s:'Navigating',k:'hdgLen',l:'… its length inside a lagoon zone',d:300,u:'m'},
+ {t:'Navigation',s:'Navigating',k:'hdgLenOut',l:'… its length outside the lagoon',d:500,u:'m'},
  {t:'Navigation',s:'Weather',k:'cycWarn',l:'Cyclone warning',d:true},
  {t:'Navigation',s:'Weather',k:'cycAutoHide',l:'Remove the warning when the storm is no longer a cyclone and moves away, or has no new position for 36 h',d:true},
  {t:'My Boat',s:'Dashboard',k:'bmStatus',l:'Discreet status on the Launch / Retrieve / Clean / Fuel buttons',d:true},
