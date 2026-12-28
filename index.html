@@ -572,7 +572,7 @@ body.hup .leaflet-control-container{display:none}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v260 · 20 Dec 11:20';
+const KEY='lagon.grandbaie.v14',APPV='v261 · 28 Dec 19:10';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2127,7 +2127,7 @@ let _LG=null;function lagoonZones(){const k=zonesKey();if(_LG&&_LG.k===k)return 
 function lagoonLen(pts){const Z=lagoonZones();if(!Z.length)return 0;let s=0;
   for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],d=map.distance(a,b),n=Math.max(1,Math.ceil(d/20));
     for(let k=0;k<n;k++){const t=(k+.5)/n,q=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];if(Z.some(z=>q[0]>=z.bb[0]&&q[0]<=z.bb[1]&&q[1]>=z.bb[2]&&q[1]<=z.bb[3]&&inPoly(q,z.P)))s+=d/n}}return s}
-let ICPT_DBG=null,LAG_LAST=null;
+let ICPT_DBG=null,LAG_LAST=null,LAG_FB=null;
 // Inside the lagoon, from your GPS position: a grid of the navigable lagoon (15 m squares). Restricted zones (no-go, rocks, shallow, slow),
 // reef lines, the coastline and everything outside the lagoon area are obstacles, with a safety clearance around them (waived only within 40 m
 // of you and of the routes). The shortest way around them to any point of any route is found, straightened where the water is clear, then
@@ -2156,26 +2156,34 @@ function lagoonGrid0(q,LZ,lines){const C=15,R=3200,N=Math.ceil(2*R/C),kx=111320*
   const CL=LAG_CLEAR(),ok=i=>!ob[i]&&(od[i]>=CL||near[i]);
   // shortest distances from you (Dijkstra, 8 directions, with a binary heap)
   const s0=cell(q),dist=new Float64Array(N*N).fill(Infinity),par=new Int32Array(N*N).fill(-1);
-  if(s0<0||ob[s0])return{fail:s0<0?'outside the checked area':['','inside a restricted zone','outside the lagoon area','on a reef line or the coastline'][why[s0]]};
+  if(s0<0)return{fail:'outside the checked area'};
+  // you are inside a zone, on a line or just outside the lagoon area (a mooring, a slow zone, GPS error): leave it by the shortest way first
+  let esc=null,escD=0;if(!ok(s0)){const ESC=+featV('gpsEscape')||400,lim=Math.ceil(ESC/C),pr=new Int32Array(N*N).fill(-2),Q=[s0];pr[s0]=-1;let hit=-1;
+    for(let h=0;h<Q.length&&hit<0;h++){const i=Q[h],x=i%N,y=i/N|0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=N||Y>=N)continue;const j=Y*N+X;if(pr[j]!==-2)continue;
+      if(Math.hypot(X-s0%N,Y-(s0/N|0))>lim)continue;pr[j]=i;if(ok(j)){hit=j;break}Q.push(j)}}
+    if(hit<0)return{fail:['','inside a restricted zone','outside the lagoon area','on a reef line or the coastline'][why[s0]||1]+' and no clear water within '+ESC+' m'};
+    esc=new Uint8Array(N*N);for(let i=pr[hit];i>=0;i=pr[i])esc[i]=1;escD=map.distance(q,ctr(hit))}
+  const ok2=i=>ok(i)||(esc&&esc[i]);
   const H=[],push=(i,d)=>{H.push([d,i]);let k=H.length-1;while(k){const p=(k-1)>>1;if(H[p][0]<=H[k][0])break;[H[p],H[k]]=[H[k],H[p]];k=p}},
     pop=()=>{const t=H[0],l=H.pop();if(H.length){H[0]=l;let k=0;for(;;){const a=2*k+1,b=a+1;let m=k;if(a<H.length&&H[a][0]<H[m][0])m=a;if(b<H.length&&H[b][0]<H[m][0])m=b;if(m===k)break;[H[m],H[k]]=[H[k],H[m]];k=m}}return t};
   dist[s0]=0;push(s0,0);const NB=[[1,0,C],[-1,0,C],[0,1,C],[0,-1,C],[1,1,C*s2],[1,-1,C*s2],[-1,1,C*s2],[-1,-1,C*s2]];
-  while(H.length){const [d,i]=pop();if(d>dist[i])continue;const x=i%N,y=i/N|0;for(const [dx,dy,w] of NB){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=N||Y>=N)continue;const j=Y*N+X;if(!ok(j))continue;
-      if(dx&&dy&&(!ok(y*N+X)||!ok(Y*N+x)))continue;const nd=d+w;if(nd<dist[j]){dist[j]=nd;par[j]=i;push(j,nd)}}}
-  const vis=(a,b)=>{const x0=gx(a),y0=gy(a),x1=gx(b),y1=gy(b),n=Math.ceil(Math.hypot(x1-x0,y1-y0)*3)+1;for(let t=0;t<=n;t++){const X=Math.floor(x0+(x1-x0)*t/n),Y=Math.floor(y0+(y1-y0)*t/n);if(X<0||Y<0||X>=N||Y>=N||!ok(Y*N+X))return false}return true};
+  while(H.length){const [d,i]=pop();if(d>dist[i])continue;const x=i%N,y=i/N|0;for(const [dx,dy,w] of NB){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=N||Y>=N)continue;const j=Y*N+X;if(!ok2(j))continue;
+      if(dx&&dy&&(!ok2(y*N+X)||!ok2(Y*N+x)))continue;const nd=d+w;if(nd<dist[j]){dist[j]=nd;par[j]=i;push(j,nd)}}}
+  const vis=(a,b)=>{const x0=gx(a),y0=gy(a),x1=gx(b),y1=gy(b),n=Math.ceil(Math.hypot(x1-x0,y1-y0)*3)+1;for(let t=0;t<=n;t++){const X=Math.floor(x0+(x1-x0)*t/n),Y=Math.floor(y0+(y1-y0)*t/n);if(X<0||Y<0||X>=N||Y>=N||!ok2(Y*N+X))return false}return true};
   const pathTo=pt=>{const e=cell(pt);if(e<0||!isFinite(dist[e]))return null;const cs=[];for(let i=e;i>=0;i=par[i])cs.push(i);cs.reverse();
     const raw=[q].concat(cs.slice(1,-1).map(ctr)).concat([pt]); // string pulling: keep only the corners the clear water needs
     const P=[raw[0]];let k=0;while(k<raw.length-1){let m=k+1;while(m+1<raw.length&&vis(raw[k],raw[m+1]))m++;P.push(raw[m]);k=m}
     // rounding (Chaikin), corner cuts no longer than the turning radius, each cut checked again
     let S=P;for(let it=0;it<3;it++){if(S.length<3)break;const T=[S[0]];for(let i=1;i<S.length-1;i++){const a=S[i-1],b=S[i],c=S[i+1],la=map.distance(a,b),lc=map.distance(b,c),r=Math.min(LAG_TURN(),la/2,lc/2);
       const p1=[b[0]+(a[0]-b[0])*r/la,b[1]+(a[1]-b[1])*r/la],p2=[b[0]+(c[0]-b[0])*r/lc,b[1]+(c[1]-b[1])*r/lc];if(la>1&&lc>1&&vis(T[T.length-1],p1)&&vis(p1,p2))T.push(p1,p2);else T.push(b)}T.push(S[S.length-1]);S=T}
-    for(let i=1;i<S.length;i++)if(!vis(S[i-1],S[i]))return{pts:P,len:routeLen(P),smooth:false}; // final check: never trade safety for a rounder line
-    return{pts:S,len:routeLen(S),smooth:true}};
-  return{dist,cell,ctr,pathTo,C}}
+    const ek=Z=>{if(!esc)return 0;let k=0;Z.forEach((p,i)=>{const c=cell(p);if(c>=0&&esc[c])k=i});return k};
+    for(let i=1;i<S.length;i++)if(!vis(S[i-1],S[i]))return{pts:P,len:routeLen(P),smooth:false,escK:ek(P)}; // final check: never trade safety for a rounder line
+    return{pts:S,len:routeLen(S),smooth:true,escK:ek(S)}};
+  return{dist,cell,ctr,pathTo,C,esc:!!esc,escD,escWhy:esc?why[s0]:0}}
  // DEV: the last interception search (candidates, reasons, chosen point)
 function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
   // From your GPS position: the trip is the shortest in distance: the network way to the destination, joined from where you are by the shortest way that gives the least total distance
-  const GPS=!!a&&(a.id==='me'||a.label==='My position'||a.label==='Here');if(GPS)ICPT_DBG=null;
+  const GPS=!!a&&(a.id==='me'||a.label==='My position'||a.label==='Here');if(GPS){ICPT_DBG=null;LAG_FB=null}
   // Nodes: 0=start, 1=destination, then each route end twice: "in" (about to take a route) and "out" (just finished one).
   // Paths are always: start -link-> in -route-> out (-join-> in -route-> out)* -link-> destination
   const nodes=[[a.lat,a.lng],[b.lat,b.lng]],E=[],ends=[],lines=[];
@@ -2316,12 +2324,13 @@ function buildGraph(a,b,strict,pr){pr=pr||{a:false,b:false};
       if(G.fail)LAGFAIL='Your position is '+G.fail;
       else{C.forEach(c=>{const i=G.cell(c.pt);c.gd=i<0?Infinity:G.dist[i]+map.distance(G.ctr(i),c.pt);c.rem=c.tot-c.d;c.tot2=c.gd+c.rem});
         C.filter(c=>isFinite(c.tot2)).sort((u,w)=>u.tot2-w.tot2).forEach(c=>{if(keep.length>=6)return;const k=(c.L.key||'')+(c.fwd?'>':'<');if(per.get(k))return;
-          const pa=G.pathTo(c.pt);if(!pa)return;const lr=lineReq(pa.pts,strict,true);if(dbg.length<300)dbg.push({pt:c.pt,ok:lr.req!==Infinity,why:lr.req===Infinity?'depth or a no-go rule on the way':null,d:pa.len,rem:c.rem,route:c.L.leg.name});if(lr.req===Infinity)return;
+          const pa=G.pathTo(c.pt);if(!pa)return;const lr=lineReq(pa.escK?pa.pts.slice(pa.escK):pa.pts,strict,true);if(dbg.length<300)dbg.push({pt:c.pt,ok:lr.req!==Infinity,why:lr.req===Infinity?'depth or a no-go rule on the way':null,d:pa.len,rem:c.rem,route:c.L.leg.name});if(lr.req===Infinity)return;
           per.set(k,1);keep.push({...c,lr,path:pa.pts,d:pa.len,tot:pa.len+c.rem,smooth:pa.smooth})});
         if(!keep.length)LAGFAIL='No safe navigable route available.'}
       ICPT_DBG={A:q,cands:dbg,sel:keep.map(c=>({pt:c.pt,d:c.d,rem:c.rem,tot:c.tot,route:c.L.leg.name})),orig:null,lagoon:true,fail:LAGFAIL};LAG_LAST=LAGFAIL;
-      addJoins(keep)}
-    else{
+      if(!LAGFAIL)addJoins(keep)}
+    // no way around the zones from here (a pocket, a zone drawn over your mooring…): fall back to the usual join to the routes, as from a spot
+    if(!inLagQ||LAGFAIL){if(LAGFAIL)LAG_FB=LAGFAIL;
     C.sort((u,w)=>u.tot-w.tot);const keep=[],per=new Map(),dbg=[],dseen=new Set();let tries=0;
     // width of the route (or pass) where the join meets it: its drawn width there, else 75 m
     const endW=c=>{try{if(c.L.leg.kind==='pass'){const p=PA().find(x=>x.id===c.L.leg.uid),i=c.j===0?0:p.points.length-1;return half(p,i,'l')+half(p,i,'r')}
@@ -2405,7 +2414,14 @@ function planTrips(a,b){const gps=!!a&&(a.id==='me'||a.label==='My position'||a.
       if(lr.req!==Infinity&&!coastX([a.lat,a.lng],[sp.lat,sp.lng])){const R=planTrips0({lat:sp.lat,lng:sp.lng,label:sp.name,id:sp.id,_gps:true},b);
         if(R.length){const kn=6,leg={kind:'hop',name:'To '+sp.name,kn,len:sd,w:sd/1852/kn*60,req:lr.req,max:100,pts:[[a.lat,a.lng],[sp.lat,sp.lng]],warn:lr.warn};
           R.forEach(t=>{t.legs=[leg].concat(t.legs);t.len+=sd;t.cost+=sd/1852/kn*60;t.req=Math.max(t.req,lr.req);t.viaSpot=sp.name});return R}}}}
-  return planTrips0(a,b)}
+  let R=planTrips0(a,b);if(gps&&LAG_FB)R.forEach(t=>t.lagFb=LAG_FB);
+  // still nothing from the GPS position: plan from it as from a point on the map (the usual links to the routes)
+  if(gps&&!R.length&&featOn('gpsFallback')){const why=LAG_FB||LAG_LAST||'no clear way to a route';R=planTrips0({lat:a.lat,lng:a.lng,label:'Start'},b);R.forEach(t=>t.lagFb=why)
+    if(!R.length){let sp=null,sd=Infinity;(D.spots||[]).forEach(x=>{const d=map.distance([a.lat,a.lng],[x.lat,x.lng]);if(d<sd){sd=d;sp=x}}); // last try: from your nearest spot
+      if(sp&&sd<=800&&map.distance([sp.lat,sp.lng],[b.lat,b.lng])>50){R=planTrips0({lat:sp.lat,lng:sp.lng,label:sp.name,id:sp.id,_gps:true},b);const kn=5,lr=lineReq([[a.lat,a.lng],[sp.lat,sp.lng]],false,true);
+        const leg={kind:'hop',name:'To '+sp.name,kn,len:sd,w:sd/1852/kn*60,req:lr.req===Infinity?0:lr.req,max:100,pts:[[a.lat,a.lng],[sp.lat,sp.lng]],warn:lr.warn};
+        R.forEach(t=>{t.legs=[leg].concat(t.legs);t.len+=sd;t.cost+=sd/1852/kn*60;t.viaSpot=sp.name;t.lagFb=why+'; go to '+sp.name+' first'})}}}
+  return R}
 function planTrips0(a,b){
   let G=null;
   for(const [st,pr] of [[true,{a:true,b:true}],[true,{a:false,b:true}],[true,{a:true,b:false}],[true,{}],[false,{}]]){
@@ -2542,7 +2558,7 @@ ACTIONS.tripShowKeep=i=>ACTIONS.tripShow(i,false,true);
 ACTIONS.tripShow=(i,all,keep)=>{if(!navPaid()&&!tripFree(TRIP)){TRIP.sel=+i;TRIP.focus=false;drawMap();return navPaywall(TRIP.results[+i])}TRIP.sel=+i;TRIP.focus=true;closeModal();$('sheet').classList.add('min');sizeSheet();const r=TRIP.results[TRIP.sel];drawMap();
   if(!keep)map.fitBounds((all?TRIP.results:[r]).flatMap(x=>x.legs.flatMap(l=>l.pts)),{paddingTopLeft:[30,170],paddingBottomRight:[70,$('sheet').offsetHeight+30]});
   const n=TRIP.results.length;
-  sticky(`<div>${r.pinned&&DEV?'<b style="background:#f59e0b;color:#fff;padding:1px 6px;border-radius:6px">★ first choice</b> ':''}${!navPaid()&&tripFree(TRIP)?'<b style="background:#2b9a5f;color:#fff;padding:1px 6px;border-radius:6px">🎁 Free route</b> ':''}${esc(TRIP.a.label)} → ${esc(TRIP.b.label)}${r.viaSpot?' <span style="opacity:.85">via '+esc(r.viaSpot)+'</span>':''}: <b>${fmtMin(r.cost)}</b> · ${(r.len/1852).toFixed(2)} NM${r.when==='later'?` <b style="color:#fff;background:#a61b1b;padding:1px 6px;border-radius:6px">⚠ needs ${r.req}% tide</b>`:''}${r.when==='later'?'':sunWarn(nowMs()+r.cost*6e4)}${tripExitWarn(r)}</div>${n>1?`<div class="waybar">${TRIP.results.map((x,k)=>`<button data-t="pick" data-i="${k}" class="${k===TRIP.sel?'on':''}${x.when==='later'?' late':''}">${k===TRIP.sel?'✓ ':''}${x.pinned&&DEV?'★ ':''}${fmtMin(x.cost)}${x.when==='later'?' ⚠'+x.req+'%':''}</button>`).join('')}</div>`:''}<div class="bb"><button data-t="nav" style="background:#7b2cbf;color:#fff">Navigate</button><button data-t="sim">Simulate</button><button data-t="open">Other ways</button>${DEV&&featOn('tripPins')?'<button data-t="pin">★</button>':''}<button data-t="clear">Clear</button></div>`)};
+  sticky(`<div>${r.lagFb?'<div style="background:#fdecec;color:#a61b1b;border-radius:8px;padding:4px 8px;margin-bottom:4px;font-size:13px">⚠ No way around the zones from your position ('+esc(r.lagFb.replace(/^Your position is /,'').replace(/\.$/,''))+'): the start joins the route in a straight line. Look out.</div>':''}${r.pinned&&DEV?'<b style="background:#f59e0b;color:#fff;padding:1px 6px;border-radius:6px">★ first choice</b> ':''}${!navPaid()&&tripFree(TRIP)?'<b style="background:#2b9a5f;color:#fff;padding:1px 6px;border-radius:6px">🎁 Free route</b> ':''}${esc(TRIP.a.label)} → ${esc(TRIP.b.label)}${r.viaSpot?' <span style="opacity:.85">via '+esc(r.viaSpot)+'</span>':''}: <b>${fmtMin(r.cost)}</b> · ${(r.len/1852).toFixed(2)} NM${r.when==='later'?` <b style="color:#fff;background:#a61b1b;padding:1px 6px;border-radius:6px">⚠ needs ${r.req}% tide</b>`:''}${r.when==='later'?'':sunWarn(nowMs()+r.cost*6e4)}${tripExitWarn(r)}</div>${n>1?`<div class="waybar">${TRIP.results.map((x,k)=>`<button data-t="pick" data-i="${k}" class="${k===TRIP.sel?'on':''}${x.when==='later'?' late':''}">${k===TRIP.sel?'✓ ':''}${x.pinned&&DEV?'★ ':''}${fmtMin(x.cost)}${x.when==='later'?' ⚠'+x.req+'%':''}</button>`).join('')}</div>`:''}<div class="bb"><button data-t="nav" style="background:#7b2cbf;color:#fff">Navigate</button><button data-t="sim">Simulate</button><button data-t="open">Other ways</button>${DEV&&featOn('tripPins')?'<button data-t="pin">★</button>':''}<button data-t="clear">Clear</button></div>`)};
 function tripNav(r,simIt){startNav(TRIP.a.label+' → '+TRIP.b.label,r.legs.flatMap((l,i)=>i?l.pts.slice(1):l.pts),r.legs.flatMap(l=>{const n=l.pts.length-1;return Array.from({length:n},(_,k)=>l.kind==='pass'?'slow':'plane')}),false,null,simIt);
   if(NAV){NAV.dest=TRIP.b;const mi=r.legs.findIndex(l=>l.name==='Into the pass'),f0=r.legs.findIndex(l=>l.kind!=='hop'),f=mi>0?mi:f0;if(f>0&&TRIP.a.id==='me'){const L=r.legs.slice(f);
     NAV.appr={R:L.flatMap((l,i)=>i?l.pts.slice(1):l.pts),ok:L.flatMap(l=>Array(l.pts.length-1).fill(mi>0?l.name==='Into the pass':l.kind!=='hop')),sp:L.flatMap(l=>Array(l.pts.length-1).fill(l.kind==='pass'?'slow':'plane')),kn:L[0].kn||10,t:Date.now(),p:[TRIP.a.lat,TRIP.a.lng]}}}
@@ -3216,6 +3232,8 @@ const FEAT=[
  {t:'Navigation',s:'Trips',k:'magnetNear',l:'Magnet: the trip must pass this close to the pass entrance',d:80,u:'m'},
  {t:'Navigation',s:'Trips',k:'gpsViaSpot',l:'From your GPS position: when one of your spots is close, go to the spot first, then take its route',d:true},
  {t:'Navigation',s:'Trips',k:'gpsSpotR',l:'… how close the spot must be',d:300,u:'m'},
+ {t:'Navigation',s:'Trips',k:'gpsEscape',l:'From your GPS position inside a zone (slow, rocks…) or on its edge: leave it by the shortest way, up to',d:400,u:'m'},
+ {t:'Navigation',s:'Trips',k:'gpsFallback',l:'From your GPS position: if no way is found, plan from it like a point on the map (with a warning)',d:true},
  {t:'Navigation',s:'Trips',k:'tripPins',l:'First choice: a way you pin for a start → destination comes first (★ in the trip bar, developer mode)',d:true},
  {t:'Navigation',s:'Trips',k:'icptOverlay',l:'Show the join debug dots (developer mode only)',d:true},
  {t:'Navigation',s:'Depth data',k:'depthIcon',l:'Small ≋ icon on routes and passes that have depth data',d:true},
