@@ -572,7 +572,7 @@ body.hup .leaflet-control-container{display:none}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v266 · 28 Dec 20:40';
+const KEY='lagon.grandbaie.v14',APPV='v267 · 28 Dec 20:50';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2031,10 +2031,10 @@ const GRID_V='g1';let GRID_LAST=null;
 const GRS=()=>({cell:Math.max(5,+featV('gridCell')||10),clear:Math.max(0,+featV('gridClear')||20),turn:+featV('gridTurn')||40,unk:Math.max(1,+featV('gridUnknown')||1.6),
   pref:Math.min(1,Math.max(.3,+featV('gridRoutePref')||.7)),esc:+featV('gridEscape')||400,kn:+featV('gridKn')||10,margin:+featV('gridMargin')||1500});
 function gridRoute(A,B,opt){opt=opt||{};const S=GRS(),pct=tidePct(),t0=performance.now();
-  const dAB=map.distance(A,B),pad=Math.max(S.margin,dAB*.25);
+  const dAB=map.distance(A,B),pad=Math.max(S.margin,dAB*(opt.wide?.6:.25));
   const lat0=(A[0]+B[0])/2,kx=111320*Math.cos(lat0*Math.PI/180),ky=110540;
   let x0=Math.min(A[1],B[1])*kx-pad,x1=Math.max(A[1],B[1])*kx+pad,y0=Math.min(A[0],B[0])*ky-pad,y1=Math.max(A[0],B[0])*ky+pad;
-  let C=S.cell;while(((x1-x0)/C)*((y1-y0)/C)>4.2e6)C+=5; // very long trips: bigger squares so the phone keeps up
+  let C=S.cell;while(((x1-x0)/C)*((y1-y0)/C)>4.2e6)C+=5; // long trips: bigger squares so the phone keeps up (memory and time)
   const W=Math.ceil((x1-x0)/C),H=Math.ceil((y1-y0)/C),N=W*H;
   const gx=p=>(p[1]*kx-x0)/C,gy=p=>(p[0]*ky-y0)/C,ctr=i=>[((i/W|0)+.5)*C/ky+y0/ky,((i%W)+.5)*C/kx+x0/kx],cellOf=p=>{const x=Math.floor(gx(p)),y=Math.floor(gy(p));return x<0||y<0||x>=W||y>=H?-1:y*W+x};
   const blk=new Uint8Array(N),why=new Uint8Array(N),cost=new Float32Array(N).fill(1),tag=new Int32Array(N),known=new Uint8Array(N),lag=new Uint8Array(N),verified=new Uint8Array(N);
@@ -2104,6 +2104,7 @@ function gridRoute(A,B,opt){opt=opt||{};const S=GRS(),pct=tidePct(),t0=performan
   while(hk.length){const st=pop();if(done[st])continue;done[st]=1;if(st===GOAL){found=true;break}if(++it>8e6)break;const Ly=st>=N?1:0,i=st-Ly*N,x=i%W,y=i/W|0;
     for(const [dx,dy,w] of NB){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;if(!pass[j])continue;if(dx&&dy&&(!pass[y*W+X]||!pass[Y*W+x]))continue;
       const sj=j+((Ly||(gateM&&gateM[j]))?B1:0);if(done[sj])continue;const nd=g[st]+w*(cost[i]+cost[j])/2;if(nd<g[sj]){g[sj]=nd;par[sj]=st;push(nd+hf(sj),sj)}}}
+  if(!found&&!opt.wide&&!gateM){const R2=gridRoute(A,B,Object.assign({},opt,{wide:true}));if(R2&&!R2.fail)return R2} // a wider area: the way may need to go further out
   if(!found)return{fail:gateM?'No safe way through this pass':'No safe way between the start and the destination at this tide (reefs, zones or shallow water close every way)'};
   const cells=[];for(let st=GOAL;st>=0;st=par[st])cells.push(st%N);cells.reverse();
   // straighten: keep a straight piece only if every square on it is open and no worse than the squares of the path it replaces
@@ -2143,29 +2144,40 @@ function secondPassTrip(A,B,Q,t1){const used=new Set(t1.legs.filter(l=>l.kind===
   const cand=PA().filter(p=>!used.has(p.id)&&p.points.length>1&&passStatus(p).c!=='no').map(p=>({p,d:Math.min(segDistM(p.points[0],P1),segDistM(p.points[p.points.length-1],P1))}))
     .filter(x=>x.d<=4000).sort((x,y)=>x.d-y.d).slice(0,2);
   // through the next closest pass instead of the first way's passes; only if that is impossible, through it as well as them
-  const tryAll=block=>{let best=null;cand.forEach(({p})=>{const gate=passGate(p);if(!gate)return;let R=null;try{R=gridRoute(A,B,Object.assign({gate},block?{blockPass:used}:{},Q))}catch(e){}if(!R||R.fail)return;
+  const tryAll=block=>{let best=null;cand.forEach(({p})=>{const gate=passGate(p);if(!gate)return;let R=null;try{R=gridRouteC(A,B,Object.assign({gate},block?{blockPass:used}:{},Q))}catch(e){}if(!R||R.fail)return;
     const t=gridTrip(R,'now');if(!t.legs.some(l=>l.kind==='pass'&&l.uid===p.id))return;t.viaPass=p.name;if(!best||t.len<best.len)best=t});return best};
   const best=tryAll(true)||tryAll(false);
   return best}
 function prefPassTrip(A,B,Q,t1){if(!featOn('passPref'))return null;const ALLOW=(+featV('passPrefKm')||3)*1000,P1=t1.legs.flatMap(l=>l.pts);
   const cand=PA().filter(p=>p.preferred&&p.points.length>1&&passStatus(p).c!=='no'&&!t1.legs.some(l=>l.kind==='pass'&&l.uid===p.id)&&Math.min(segDistM(p.points[0],P1),segDistM(p.points[p.points.length-1],P1))<=ALLOW/2);
   let best=null;cand.forEach(p=>{const gate=passGate(p);if(!gate)return;
-    const R=gridRoute(A,B,Object.assign({gate},Q));if(!R||R.fail)return;const t=gridTrip(R,'now');t.prefPass=p.name;if(!best||t.len<best.len)best=t});
+    const R=gridRouteC(A,B,Object.assign({gate},Q));if(!R||R.fail)return;const t=gridTrip(R,'now');t.prefPass=p.name;if(!best||t.len<best.len)best=t});
   return best&&best.len<=t1.len+ALLOW?best:null}
 // The only trip planner: the grid engine now; if nothing is possible at this tide, the same engine at high tide tells when it opens
-function planTrips(a,b){const A=[a.lat,a.lng],B=[b.lat,b.lng];GRID_LAST=null;let R=null;
+// Same search, same answer: the last results are kept (start, destination, options, tide and map data all in the key)
+const GR_CACHE=new Map();
+function gridRouteC(A,B,opt){const o=opt||{},k=[A.map(x=>x.toFixed(5)),B.map(x=>x.toFixed(5)),tidePct(),JSON.stringify(Object.assign({},o,{avoid:o.avoid?o.avoid.length+':'+(o.avoid[0]||[]).join():0,blockPass:o.blockPass?[...o.blockPass].join():0})),zonesKey(),(D.coast||[]).length,
+    RA().map(r=>r.variants.map(v=>v.points.length+(v.minTide||'')+(v.maxTide||'')).join()).join(';'),PA().map(p=>(p.preferred?'*':'')+p.points.length).join(),JSON.stringify(GRS()),typeof GAR!=='undefined'&&GAR.data?1:0].join('|');
+  if(GR_CACHE.has(k)){const r=GR_CACHE.get(k);GR_CACHE.delete(k);GR_CACHE.set(k,r);return r}
+  const r=gridRoute(A,B,o);GR_CACHE.set(k,r);if(GR_CACHE.size>40)GR_CACHE.delete(GR_CACHE.keys().next().value);return r}
+// mode: 'lite' = the shortest way only (background lists: suggested trips, hotels); 'nav' = shortest + preferred pass (navigation, re-route);
+// default = also the second suggestion (through the next closest pass)
+function planTrips(a,b,mode){const A=[a.lat,a.lng],B=[b.lat,b.lng];GRID_LAST=null;let R=null;
   // a spot is a known place (a jetty, a mooring): leaving it needs no warning; a GPS position or a point on the map does
   const Q={quietA:!!(a.id&&a.id!=='me'&&D.spots.some(x=>x.id===a.id)),quietB:!!(b.id&&D.spots.some(x=>x.id===b.id))};
-  try{R=gridRoute(A,B,Q)}catch(e){ERRS.push('grid: '+e.message);R={fail:'Routing error: '+e.message}}
-  if(R&&!R.fail){const t1=gridTrip(R,'now'),out=[t1];
+  try{R=gridRouteC(A,B,Q)}catch(e){ERRS.push('grid: '+e.message);R={fail:'Routing error: '+e.message}}
+  if(R&&!R.fail){const t1=gridTrip(R,'now'),out=[t1];if(mode==='lite')return out;
     try{const tp=prefPassTrip(A,B,Q,t1);if(tp)return[tp,t1]}catch(e){ERRS.push('preferred pass: '+e.message)}
-    try{const t2=secondPassTrip(A,B,Q,t1);if(t2){out.push(t2);return out}}catch(e){ERRS.push('second pass: '+e.message)}
-    if(R.ms<1500)try{const R2=gridRoute(A,B,Object.assign({avoid:R.legs.flatMap(l=>l.pts)},Q));if(R2&&!R2.fail){const t2=gridTrip(R2,'now');const near=t2.legs.flatMap(l=>l.pts).filter(q=>segDistM(q,t1.legs.flatMap(l=>l.pts))<30).length/Math.max(1,t2.legs.flatMap(l=>l.pts).length);
-      if(t2.len<=t1.len*1.15&&near<.7)out.push(t2)}}catch(e){}
-    return out}
+    if(mode==='nav')return out;
+    out.push(...planSecond(A,B,Q,t1,R));return out}
   const why=R&&R.fail;let later=null;
-  try{const keep=PCT;PCT=100;let R3=null;try{R3=gridRoute(A,B,Q)}finally{PCT=keep}if(R3&&!R3.fail){const t=gridTrip(R3,'later');const pct=tidePct();if(t.req>pct){t.at=nextAtLeast(t.req);later=t}}}catch(e){}
+  try{const keep=PCT;PCT=100;let R3=null;try{R3=gridRouteC(A,B,Q)}finally{PCT=keep}if(R3&&!R3.fail){const t=gridTrip(R3,'later');const pct=tidePct();if(t.req>pct){t.at=nextAtLeast(t.req);later=t}}}catch(e){}
   GRID_LAST=why||'No safe way found';return later?[later]:[]}
+function planSecond(A,B,Q,t1,R){
+  try{const t2=secondPassTrip(A,B,Q,t1);if(t2)return[t2]}catch(e){ERRS.push('second pass: '+e.message)}
+  try{const P1=t1.legs.flatMap(l=>l.pts),R2=gridRouteC(A,B,Object.assign({avoid:P1},Q));if(R2&&!R2.fail){const t2=gridTrip(R2,'now'),P2=t2.legs.flatMap(l=>l.pts),near=P2.filter(q=>segDistM(q,P1)<30).length/Math.max(1,P2.length);
+    if(t2.len<=t1.len*1.15&&near<.7)return[t2]}}catch(e){}
+  return[]}
 function placeOptions(sel){
   const o=[['','Choose…'],['me','My GPS position'],...D.spots.map(s=>[s.id,s.name]),['pick','Tap a point on the map']];
   if(sel&&sel.label==='Point on map')o.splice(1,0,['cur','Point on map (picked)']);
@@ -2206,7 +2218,11 @@ function navPaywall(r){const t=TRIP;
    <div class="btns" style="flex-direction:column"><button class="btn" data-a="navBuy" style="min-height:50px">Unlock with the Navigation plan (demo)</button><button class="btn alt" data-a="close">Not now</button></div>`)}
 ACTIONS.navWall=()=>navPaywall(null);
 ACTIONS.navBuy=()=>{D.navPlan='on';save();closeModal();flash('Navigation plan active (demo)');drawMap();if(TRIP&&TRIP.results&&TRIP.results.length)ACTIONS.tripShow(TRIP.sel||0)};
-ACTIONS.tripFind=()=>{const t=TRIP;if(!t||!t.a||!t.b){flash('Choose a start and a destination');return}t.results=planTrips(t.a,t.b);t.sel=0;
+ACTIONS.tripFind=()=>{const t=TRIP;if(!t||!t.a||!t.b){flash('Choose a start and a destination');return}t.results=planTrips(t.a,t.b,'nav');t.sel=0;
+  // the second suggestion comes a moment later, so the screen never waits for it
+  if(t.results.length===1&&t.results[0].when==='now'){const t1=t.results[0],a=t.a,b=t.b;setTimeout(()=>{if(TRIP!==t||NAV||t.results[0]!==t1)return;let more=[];
+    try{const Q={quietA:!!(a.id&&a.id!=='me'&&D.spots.some(x=>x.id===a.id)),quietB:!!(b.id&&D.spots.some(x=>x.id===b.id))};more=planSecond([a.lat,a.lng],[b.lat,b.lng],Q,t1)}catch(e){}
+    if(more.length&&TRIP===t&&!NAV){t.results=t.results.concat(more);if(t.focus!==false||$('banner').querySelector('[data-t]'))ACTIONS.tripShow(t.sel||0,false,true)}},60)}
   if(!t.results.length){drawMap();openTrip();return}
   ACTIONS.tripShow(0,true)};
 function tripTapAt(cp){
@@ -2233,13 +2249,13 @@ function tripNav(r,simIt){startNav(TRIP.a.label+' → '+TRIP.b.label,r.legs.flat
 // Re-route: from where the boat is now (GPS, virtual GPS or simulated boat) to the same destination, worked out again by the routing engine
 function reroute(){const N=NAV;if(!N)return;const P=N.simJump||(N.sim&&N.simP?N.simP.p:(VGPS||me));if(!P){startGPS();return flash('Waiting for GPS…')}
   const last=N.pts[N.pts.length-1],b=N.dest||{lat:last[0],lng:last[1],label:N.name.split(' → ').pop().replace(' (from here)','')},sim=!!N.sim;
-  const R=planTrips({lat:P[0],lng:P[1],label:'Here'},b).filter(t=>t.when==='now');
+  const R=planTrips({lat:P[0],lng:P[1],label:'Here'},b,'nav').filter(t=>t.when==='now');
   if(!R.length)return flash('No safe way found from here to '+b.label+' at this tide. Head back to a route you know.');
   stopNav();TRIP={a:{lat:P[0],lng:P[1],label:'Here',id:'me'},b,results:R,sel:0};tripNav(R[0],sim);
   flash('↻ New route from here to '+b.label+': '+R[0].legs.filter(l=>l.kind!=='hop').map(l=>l.name).join(' → '))}
 ACTIONS.tripFromA=()=>{closeModal();tripNav(TRIP.results[TRIP.sel],false)};
 ACTIONS.tripHereSim=()=>ACTIONS.tripHere(true);
-ACTIONS.tripHere=sim=>{closeModal();const P=VGPS||me;if(!P)return flash('Waiting for GPS…');const b=TRIP.b,R=planTrips({lat:P[0],lng:P[1],label:'My position'},b).filter(t=>t.when==='now');
+ACTIONS.tripHere=sim=>{closeModal();const P=VGPS||me;if(!P)return flash('Waiting for GPS…');const b=TRIP.b,R=planTrips({lat:P[0],lng:P[1],label:'My position'},b,'nav').filter(t=>t.when==='now');
   if(!R.length)return flash('No safe way found from here to '+b.label+' at this tide');TRIP={a:{lat:P[0],lng:P[1],label:'My position',id:'me'},b,results:R,sel:0};tripNav(R[0],!!sim)};
 ACTIONS.tripClear=()=>{TRIP=null;closeModal();hideBanner();drawMap()};
 $('banner').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;if(b.dataset.t==='pick'){tripPick(+b.dataset.i);return}if(b.dataset.t==='nav'||b.dataset.t==='sim'){TRIP.focus=false;const P=VGPS||me;
@@ -3115,7 +3131,7 @@ function tideWins(req,max,day0){ // windows of daylight where req <= tide% <= ma
   return out}
 const dayStart=ms=>{const d=new Date(ms);d.setHours(0,0,0,0);return d.getTime()};
 function sugCalc(sp){const h=homeSpot();if(!h||sp.id===h.id)return null;
-  let T=[];try{T=planTrips({lat:h.lat,lng:h.lng,label:h.name,id:h.id},{lat:sp.lat,lng:sp.lng,label:sp.name,id:sp.id})}catch(e){T=[]}
+  let T=[];try{T=planTrips({lat:h.lat,lng:h.lng,label:h.name,id:h.id},{lat:sp.lat,lng:sp.lng,label:sp.name,id:sp.id},'lite')}catch(e){T=[]}
   if(!T.length)return{none:true};
   T.forEach(t=>{t.max=Math.min(100,...t.legs.map(l=>l.max??100));t.req=Math.max(t.req,hasMinTide(sp)?+sp.minTide:0)});
   const best=T.slice().sort((x,y)=>(x.req-y.req)||(x.cost-y.cost))[0]; // the way that needs the least tide
@@ -3148,7 +3164,7 @@ function sugRun(){if(SUG.busy||!live())return;const key=sugKey();if(SUG.key!==ke
   const todo=D.spots.filter(s=>SUG.res[s.id]===undefined&&s.id!==(homeSpot()||{}).id);if(!todo.length)return;
   SUG.busy=true;let i=0;const step=()=>{if(SUG.key!==key){SUG.busy=false;return}const sp=todo[i++];SUG.res[sp.id]=sugCalc(sp);
     if(i%4===0&&i<todo.length&&!$('navd').hidden&&$('sugCard')){$('sugCard').innerHTML=sugHtml();sugBind()}
-    if(i<todo.length)setTimeout(step,0);else{SUG.busy=false;try{localStorage.setItem(KEY+'.sug',JSON.stringify({key:SUG.key,res:SUG.res}))}catch(e){}if(!$('navd').hidden&&$('sugCard')){$('sugCard').innerHTML=sugHtml();sugBind()}}};
+    if(i<todo.length)setTimeout(step,NAV?3000:250);else{SUG.busy=false;try{localStorage.setItem(KEY+'.sug',JSON.stringify({key:SUG.key,res:SUG.res}))}catch(e){}if(!$('navd').hidden&&$('sugCard')){$('sugCard').innerHTML=sugHtml();sugBind()}}};
   setTimeout(step,30)}
 $('navd').addEventListener('click',e=>{if(e.target.closest('[data-home]'))return showHome()});
 const REQ={
@@ -3880,7 +3896,7 @@ const OKWIND=18,OKSWELL=1.5;let HC={};
 function chrTabs(on){return `<div class="seg" style="margin-bottom:4px">${[['live','Boats now'],['book','Request'],['hotels','Hotel stays']].map(([k,l])=>`<button type="button" data-chr="${k}" class="${on===k?'on':''}">${l}</button>`).join('')}</div>`}
 function homePort(){const id=D.owner.home||'xfhwuio';const sp=D.spots.find(x=>x.id===id)||D.spots[0];return {lat:sp.lat,lng:sp.lng,label:sp.name,id:sp.id}}
 function hotelTrip(h){const a=homePort(),k=a.id+'>'+h.id+'>'+D.routes.length+'>'+D.passages.length;if(HC[k])return HC[k];
-  let r=null;try{const L=planTrips(a,{lat:h.lat,lng:h.lng,label:h.name,id:h.id});r={list:L,best:L[0]||null}}catch(e){r={list:[],best:null}}HC[k]=r;return r}
+  let r=null;try{const L=planTrips(a,{lat:h.lat,lng:h.lng,label:h.name,id:h.id},'lite');r={list:L,best:L[0]||null}}catch(e){r={list:[],best:null}}HC[k]=r;return r}
 function dayPlan(h,day){const t=hotelTrip(h),b=t.best;if(!b)return {st:'no',why:'No route drawn to this hotel yet'};
   let wx=null,st='ok',why=[];
   if(day.w){wx=day.w;if(wx.wmax>OKWIND+6||(wx.smax!=null&&wx.smax>OKSWELL+1)){st='no';why.push('Too windy: '+Math.round(wx.wmax)+' kn')}
