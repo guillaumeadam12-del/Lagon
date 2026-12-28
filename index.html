@@ -572,7 +572,7 @@ body.hup .leaflet-control-container{display:none}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v277 · 28 Dec 23:55';
+const KEY='lagon.grandbaie.v14',APPV='v278 · 29 Dec 00:30';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2152,9 +2152,10 @@ function gridRoute1(A,B,opt){opt=opt||{};const S=GRS(),pct=tidePct(),t0=performa
       out.push(...raw.slice(cur,R.i0));
       // lead-in: on the line of the pass, before its entrance (as long as the water allows), so the boat is lined up before it gets there
       const outSave=out.slice(),uIn=unit(Qp[1],Qp[0]),uOut=unit(Qp[Qp.length-2],Qp[Qp.length-1]),q0=Qp[0],qn=Qp[Qp.length-1];let seg=Qp.slice(),inP=null,outP=null;
-      for(const L of[S.lead,S.lead*.6,S.lead*.3]){const c=along(q0,uIn,L),keep=out.slice();while(keep.length>1&&!anc.has(keep[keep.length-1])&&dM(keep[keep.length-1],q0)<L*.9)keep.pop();if(cellOf(c)>=0&&los(keep[keep.length-1],c,9)&&los(c,q0,9)){out.length=0;out.push(...keep);inP=c;break}}
+      const PW=Math.max(...ch.Lf.map((l,k)=>dM(l,ch.Rt[k]))),LP=Math.max(S.lead,Math.min(250,PW*.6));
+      for(const L of[LP,LP*.6,LP*.3]){const c=along(q0,uIn,L),keep=out.slice();while(keep.length>1&&!anc.has(keep[keep.length-1])&&dM(keep[keep.length-1],q0)<L*.9)keep.pop();if(cellOf(c)>=0&&los(keep[keep.length-1],c,9)&&los(c,q0,9)){out.length=0;out.push(...keep);inP=c;break}}
       let nxt=R.i1+1;
-      for(const L of[S.lead,S.lead*.6,S.lead*.3]){const c=along(qn,uOut,L);let j=R.i1+1;while(j<raw.length-1&&dM(raw[j],qn)<L*.9)j++;if(cellOf(c)>=0&&los(qn,c,9)&&los(c,raw[j],9)){outP=c;nxt=j;break}}
+      for(const L of[LP,LP*.6,LP*.3]){const c=along(qn,uOut,L);let j=R.i1+1;while(j<raw.length-1&&dM(raw[j],qn)<L*.9)j++;if(cellOf(c)>=0&&los(qn,c,9)&&los(c,raw[j],9)){outP=c;nxt=j;break}}
       if(inP){seg.unshift(inP)}if(outP)seg.push(outP);
       // every piece of the aligned passage and both joins checked against the squares; if one fails, the way found by the search is kept there
       const chain=[out[out.length-1]].concat(seg,[raw[nxt]]);let okc=true;for(let z=1;z<chain.length&&okc;z++)okc=los(chain[z-1],chain[z],9);
@@ -2611,7 +2612,7 @@ $('navStop').onclick=stopNav;$('rerouteBtn').onclick=reroute;
 // up to drawn coastlines and reef lines, blocking zones (no-go, rocks, shallow closed now), the land, the edges of the passes the way goes
 // through, danger / rock / rope / buoy spots and Garmin soundings too shallow now; a safety clearance is kept from all of them.
 // The width then changes progressively (it narrows before a pass and opens again after it) but never beyond the free water.
-const CORS=()=>({on:featOn('corOn'),w:Math.max(20,+featV('corW')||100),wOut:Math.max(20,+featV('corWOut')||300),clear:Math.max(0,+(featV('corClear')??5)),clearP:Math.max(0,+(featV('corClearPass')??2)),minW:Math.max(2,+featV('corMinW')||8),taper:Math.max(.05,+featV('corTaper')||.25),look:Math.max(10,+featV('corLook')||80),step:5});
+const CORS=()=>({on:featOn('corOn'),w:Math.max(20,+featV('corW')||100),wOut:Math.max(20,+featV('corWOut')||300),clear:Math.max(0,+(featV('corClear')??5)),clearP:Math.max(0,+(featV('corClearPass')??2)),minW:Math.max(2,+featV('corMinW')||8),taper:Math.max(.05,+featV('corTaper')||.25),look:Math.max(10,+featV('corLook')||80),funnel:Math.max(0,+(featV('corFunnel')??1.5)),step:5});
 function navCorridor(P0,opt){const S=CORS();if(P0.length<2)return null;const H=Math.max(S.w,S.wOut,800)/2,R=H+S.clear,lat0=P0[0][0],ln0=P0[0][1],kx=111320*Math.cos(lat0*Math.PI/180),ky=110540;
   const XY=q=>[(q[1]-ln0)*kx,(q[0]-lat0)*ky],LL=v=>[lat0+v[1]/ky,ln0+v[0]/kx];
   // dense points along the way (the corners and curves kept), with the index of the original piece for the speeds
@@ -2643,26 +2644,45 @@ function navCorridor(P0,opt){const S=CORS();if(P0.length<2)return null;const H=M
   // inside a pass the corridor is the pass itself: its full usable width (wider or narrower than 100 m), limited by its two sides
   const passPolys=used.map(p=>{const ch=channel(p);return ch.Lf.concat(ch.Rt.slice().reverse())}),inPs=pts.map(q=>passPolys.some(P=>inPoly(q,P)));
   const n=X.length,rawL=new Float32Array(n),rawR=new Float32Array(n),why=new Array(n);
-  for(let i=0;i<n;i++){const a=X[Math.max(0,i-1)],b=X[Math.min(n-1,i+1)],dl=Math.hypot(b[0]-a[0],b[1]-a[1])||1,t=[(b[0]-a[0])/dl,(b[1]-a[1])/dl],nl=[-t[1],t[0]],o=X[i];
-    const Hi=inPs[i]?400:inLag[i]?S.w/2:S.wOut/2,Ri=Hi+S.clear,gk=Math.ceil(Ri/G),cand=[],ca=Math.floor((o[0]-x0)/G),cb=Math.floor((o[1]-y0)/G),seen=new Set();for(let A=ca-gk;A<=ca+gk;A++)for(let B=cb-gk;B<=cb+gk;B++){const c=cells.get(B*gw+A);if(c)for(const q of c)if(!seen.has(q)){seen.add(q);cand.push(q)}}
+  const cum=[0];for(let i=1;i<n;i++)cum.push(cum[i-1]+Math.hypot(X[i][0]-X[i-1][0],X[i][1]-X[i-1][1]));
+  // free water square to the way at point i, on each side, up to HL (left) and HR (right)
+  const meas=(i,HL,HR)=>{const a=X[Math.max(0,i-1)],b=X[Math.min(n-1,i+1)],dl=Math.hypot(b[0]-a[0],b[1]-a[1])||1,t=[(b[0]-a[0])/dl,(b[1]-a[1])/dl],nl=[-t[1],t[0]],o=X[i];
+    const Ri=Math.max(HL,HR)+S.clear,gk=Math.ceil(Ri/G),cand=[],ca=Math.floor((o[0]-x0)/G),cb=Math.floor((o[1]-y0)/G),seen=new Set();for(let A=ca-gk;A<=ca+gk;A++)for(let B=cb-gk;B<=cb+gk;B++){const c=cells.get(B*gw+A);if(c)for(const q of c)if(!seen.has(q)){seen.add(q);cand.push(q)}}
     const skip=new Set(),done=new Set();for(const q of cand)if(q.t==='s'&&!done.has(q.sh.id)){done.add(q.sh.id);if(q.sh.within?!inside(o,q.sh.within):(q.sh.closed&&inside(o,q.sh)))skip.add(q.sh.id)}
     const ray=dir=>{let best=Ri,k=null;for(const q of cand){if(q.t==='s'){if(skip.has(q.sh.id))continue;const ex=q.b[0]-q.a[0],ey=q.b[1]-q.a[1],den=dir[0]*ey-dir[1]*ex;if(Math.abs(den)<1e-9)continue;
         const wx=q.a[0]-o[0],wy=q.a[1]-o[1],tt=(wx*ey-wy*ex)/den,u=(wx*dir[1]-wy*dir[0])/den;if(tt>=0&&tt<best&&u>=0&&u<=1){best=tt;k=q.sh.kind}}
       else{const wx=q.c[0]-o[0],wy=q.c[1]-o[1],pr=wx*dir[0]+wy*dir[1];if(pr<0)continue;const dd=Math.hypot(wx-pr*dir[0],wy-pr*dir[1]);if(dd>q.r)continue;const tt=Math.max(0,pr-Math.sqrt(q.r*q.r-dd*dd));if(tt<best){best=tt;k=q.kind}}}
       return[best,k]};
-    const [l,kl]=ray(nl),[r,kr]=ray([-nl[0],-nl[1]]),cl=k=>k==='pass'?S.clearP:S.clear;rawL[i]=Math.max(0,Math.min(Hi,l-cl(kl)));rawR[i]=Math.max(0,Math.min(Hi,r-cl(kr)));why[i]=rawL[i]+rawR[i]<2*Hi?((rawL[i]<rawR[i]?kl:kr)||''):''}
-  // smooth transitions: the width may grow or shrink only by `taper` metres per metre travelled, never beyond the free water
-  const cum=[0];for(let i=1;i<n;i++)cum.push(cum[i-1]+Math.hypot(X[i][0]-X[i-1][0],X[i][1]-X[i-1][1]));
+    const [l,kl]=ray(nl),[r,kr]=ray([-nl[0],-nl[1]]),cl=k=>k==='pass'?S.clearP:S.clear;rawL[i]=Math.max(0,Math.min(HL,l-cl(kl)));rawR[i]=Math.max(0,Math.min(HR,r-cl(kr)));why[i]=rawL[i]+rawR[i]<HL+HR?((rawL[i]<rawR[i]?kl:kr)||''):''};
+  // A pass sets the corridor: inside it, its whole usable width (between its two sides, with the clearance); before and after it,
+  // a funnel from the pass's width at its end down to the normal width, so the corridor meets the pass at its corners
+  const HD=i=>inLag[i]?S.w/2:S.wOut/2,HL=new Float32Array(n),HR=new Float32Array(n),zone=new Uint8Array(n);for(let i=0;i<n;i++){HL[i]=HR[i]=HD(i)}
+  const runs=[];for(let i=0;i<n;i++)if(inPs[i]&&(i===0||!inPs[i-1])){let j=i;while(j+1<n&&inPs[j+1])j++;runs.push([i,j])}
+  for(const [a,b] of runs)for(let i=a;i<=b;i++){HL[i]=HR[i]=400;zone[i]=1;meas(i,400,400)}
+  const endW=(i,dir)=>{const v=[];for(let k=0;k<4;k++){const j=i+dir*k;if(j>=0&&j<n&&zone[j])v.push([rawL[j],rawR[j]])}v.sort((x,y)=>x[0]+x[1]-y[0]-y[1]);return v.length?v[v.length>>1]:[HD(i),HD(i)]};
+  // the funnel runs along the straight approach to the pass (the way is lined up with it there): straight edges from the pass's
+  // corners to the normal corridor; it stops where the way starts to turn away from the pass's direction
+  const hdAt=i=>{const p=X[Math.max(0,i-1)],q=X[Math.min(n-1,i+1)];return Math.atan2(q[1]-p[1],q[0]-p[0])},adf=(x,y)=>{let d=Math.abs(x-y)%(2*Math.PI);return d>Math.PI?2*Math.PI-d:d};
+  if(S.funnel>0)for(const [a,b] of runs){for(const [e,dir] of [[a,-1],[b,1]]){const ew=endW(e,-dir),h0=hdAt(e);let span=0;
+      for(let i=e+dir;i>=0&&i<n&&!zone[i];i+=dir){if(adf(hdAt(i),h0)>.26)break;span=Math.abs(cum[i]-cum[e])}
+      const Lf=Math.min(span,Math.max(ew[0],ew[1])/S.funnel+20);if(Lf<10)continue;
+      for(let i=e+dir;i>=0&&i<n&&!zone[i];i+=dir){const d=Math.abs(cum[i]-cum[e]);if(d>Lf)break;const f=1-d/Lf;HL[i]=Math.max(HL[i],HD(i)+(ew[0]-HD(i))*f);HR[i]=Math.max(HR[i],HD(i)+(ew[1]-HD(i))*f);zone[i]=2}}}
+  for(let i=0;i<n;i++)if(zone[i]!==1)meas(i,HL[i],HR[i]);
+  // on the inside of a curve the edge may not be further from the way than the curve's radius (else the edge would fold back on itself)
+  {const hd=[];for(let i=0;i<n-1;i++)hd.push(Math.atan2(X[i+1][1]-X[i][1],X[i+1][0]-X[i][0]));const K=new Float32Array(n),win=6;
+    for(let i=1;i<n-1;i++){let a=hd[i]-hd[i-1];while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;const ds=(cum[i+1]-cum[i-1])/2||1;K[i]=a/ds}
+    for(let i=0;i<n;i++){let mx=0,sg=0;for(let j=Math.max(0,i-win);j<=Math.min(n-1,i+win);j++)if(Math.abs(K[j])>mx){mx=Math.abs(K[j]);sg=Math.sign(K[j])}
+      if(mx>1e-4){const cap=.85/mx;if(sg>0)rawL[i]=Math.min(rawL[i],cap);else rawR[i]=Math.min(rawR[i],cap)}}}
   // A whole-passage view, not obstacle by obstacle: (1) the width at each point is the narrowest free width found within the look-ahead
-  // distance before and after it, so the corridor narrows well before a restriction and close obstacles count as one;
-  // (2) that width is then averaged along the way (smooth edges, no small notches); because the average window is shorter than the
-  // look-ahead, the result never exceeds the free water anywhere; (3) the width may then change only progressively (taper)
+  // distance before and after it, so the corridor narrows well before a restriction and close obstacles count as one (not inside a pass
+  // or its funnel, which already sets the shape); (2) the width may change only progressively; (3) two moving averages smooth the edges;
+  // the result is never wider than the free water anywhere
   const M=Math.max(1,Math.round(S.look/S.step)),Wn=Math.max(1,Math.round(M*.75));
-  const smooth=A=>{let w=new Float32Array(n);for(let i=0;i<n;i++){let m=Infinity;for(let j=Math.max(0,i-M);j<=Math.min(n-1,i+M);j++)if(A[j]<m)m=A[j];w[i]=m}
-    for(let i=1;i<n;i++)w[i]=Math.min(w[i],w[i-1]+S.taper*(cum[i]-cum[i-1]));for(let i=n-2;i>=0;i--)w[i]=Math.min(w[i],w[i+1]+S.taper*(cum[i+1]-cum[i]));
-    // two moving averages (half the window each): a soft, continuous change of width, still never beyond the free water
+  const smooth=A=>{let w=new Float32Array(n);for(let i=0;i<n;i++){if(zone[i]){w[i]=A[i];continue}let m=Infinity;for(let j=Math.max(0,i-M);j<=Math.min(n-1,i+M);j++)if(!zone[j]&&A[j]<m)m=A[j];w[i]=Math.min(A[i],m)}
+    const sl=i=>zone[i]?99:S.taper;
+    for(let i=1;i<n;i++)w[i]=Math.min(w[i],w[i-1]+sl(i)*(cum[i]-cum[i-1]));for(let i=n-2;i>=0;i--)w[i]=Math.min(w[i],w[i+1]+sl(i)*(cum[i+1]-cum[i]));
     const h=Math.max(1,Wn>>1);for(let pass=0;pass<2;pass++){const ps=new Float64Array(n+1);for(let i=0;i<n;i++)ps[i+1]=ps[i]+w[i];const o=new Float32Array(n);
-      for(let i=0;i<n;i++){const a=Math.max(0,i-h),b=Math.min(n-1,i+h);o[i]=(ps[b+1]-ps[a])/(b-a+1)}w=o}
+      for(let i=0;i<n;i++){if(zone[i]){o[i]=w[i];continue}const a=Math.max(0,i-h),b=Math.min(n-1,i+h);o[i]=(ps[b+1]-ps[a])/(b-a+1)}w=o}
     for(let i=0;i<n;i++)w[i]=Math.min(w[i],A[i]);return w};
   const l=smooth(rawL),r=smooth(rawR);let mn={w:Infinity,i:0};for(let i=0;i<n;i++){const w=l[i]+r[i];if(w<mn.w)mn={w,i}}
   // the narrowest place (the ends excluded: a jetty, a beach) and why
@@ -3082,6 +3102,7 @@ const FEAT=[
  {t:'Navigation',s:'Navigation corridor',k:'corMinW',l:'Narrowest safe width for your boat (narrower: another way, or a warning)',d:8,u:'m'},
  {t:'Navigation',s:'Navigation corridor',k:'corTaper',l:'How fast the corridor narrows and opens again (metres of width per metre travelled)',d:.25},
  {t:'Navigation',s:'Navigation corridor',k:'corLook',l:'Look-ahead: the corridor anticipates restrictions this far before and after them (smooth edges, close obstacles counted as one)',d:80,u:'m'},
+ {t:'Navigation',s:'Navigation corridor',k:'corFunnel',l:'Pass funnel: from the pass width at its ends down to the normal width (metres of width lost per metre; 0 = no funnel)',d:1.5},
  {t:'Navigation',s:'Navigation corridor',k:'corShow',l:'Show the corridor of the chosen way on the map',d:true},
  {t:'Navigation',s:'Routing engine (grid)',k:'passWalls',l:'Passes are channels: in by one end, out by the other, never across or through a side',d:true},
  {t:'Navigation',s:'Routing engine (grid)',k:'passAlign',l:'Passes: line up with the pass before its entrance, follow its shape, leave it progressively',d:true},
