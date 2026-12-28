@@ -572,7 +572,7 @@ body.hup .leaflet-control-container{display:none}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v263 · 28 Dec 20:05';
+const KEY='lagon.grandbaie.v14',APPV='v264 · 28 Dec 20:30';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2092,17 +2092,20 @@ function gridRoute(A,B,opt){opt=opt||{};const S=GRS(),pct=tidePct(),t0=performan
     if(!(lab==='Your start'?opt.quietA:opt.quietB))warn.push(`${lab} is ${w}: the way leaves it by the shortest way (${Math.round(n*C)} m). Look out.`);return true};
   if(!escape(sA,'Your start'))return{fail:'No clear water within '+S.esc+' m of the start'};
   if(!escape(sB,'The destination'))return{fail:'No clear water within '+S.esc+' m of the destination'};
-  // A* (8 directions, no corner cutting)
-  const g=new Float32Array(N).fill(Infinity),par=new Int32Array(N).fill(-1),done=new Uint8Array(N),hk=[],hv=[];let minC=Infinity;for(let i=0;i<N;i++)if(pass[i]&&cost[i]<minC)minC=cost[i];
-  const bx=sB%W,by=sB/W|0,hf=i=>Math.hypot(i%W-bx,(i/W|0)-by)*minC;
+  // A* (8 directions, no corner cutting). With a gate (opt.gate: a line across a pass), the search runs in two layers:
+  // before and after crossing the gate, so the way must go through the pass, anywhere across its width (not along its centre line)
+  let gateM=null;if(opt.gate){gateM=new Uint8Array(N);line(opt.gate,i=>{if(pass[i])gateM[i]=1},C);let any=0;for(let i=0;i<N;i++)if(gateM[i]){any=1;break}if(!any)return{fail:'The pass is closed or outside the area'}}
+  const LAY=gateM?2:1,NS=LAY*N,B1=(LAY-1)*N;
+  const g=new Float32Array(NS).fill(Infinity),par=new Int32Array(NS).fill(-1),done=new Uint8Array(NS),hk=[],hv=[];let minC=Infinity;for(let i=0;i<N;i++)if(pass[i]&&cost[i]<minC)minC=cost[i];
+  const bx=sB%W,by=sB/W|0,hf=st=>{const i=st%N;return Math.hypot(i%W-bx,(i/W|0)-by)*minC};
   const push=(f,i)=>{hk.push(f);hv.push(i);let k=hk.length-1;while(k){const p=(k-1)>>1;if(hk[p]<=hk[k])break;[hk[p],hk[k]]=[hk[k],hk[p]];[hv[p],hv[k]]=[hv[k],hv[p]];k=p}};
   const pop=()=>{const i=hv[0],lf=hk.pop(),li=hv.pop();if(hk.length){hk[0]=lf;hv[0]=li;let k=0;for(;;){const a=2*k+1,b=a+1;let m=k;if(a<hk.length&&hk[a]<hk[m])m=a;if(b<hk.length&&hk[b]<hk[m])m=b;if(m===k)break;[hk[m],hk[k]]=[hk[k],hk[m]];[hv[m],hv[k]]=[hv[k],hv[m]];k=m}}return i};
-  g[sA]=0;push(hf(sA),sA);const NB=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,s2],[1,-1,s2],[-1,1,s2],[-1,-1,s2]];let found=false,it=0;
-  while(hk.length){const i=pop();if(done[i])continue;done[i]=1;if(i===sB){found=true;break}if(++it>6e6)break;const x=i%W,y=i/W|0;
-    for(const [dx,dy,w] of NB){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;if(!pass[j]||done[j])continue;if(dx&&dy&&(!pass[y*W+X]||!pass[Y*W+x]))continue;
-      const nd=g[i]+w*(cost[i]+cost[j])/2;if(nd<g[j]){g[j]=nd;par[j]=i;push(nd+hf(j),j)}}}
-  if(!found)return{fail:'No safe way between the start and the destination at this tide (reefs, zones or shallow water close every way)'};
-  const cells=[];for(let i=sB;i>=0;i=par[i])cells.push(i);cells.reverse();
+  const S0=gateM&&gateM[sA]?sA+N:sA,GOAL=sB+B1;g[S0]=0;push(hf(S0),S0);const NB=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,s2],[1,-1,s2],[-1,1,s2],[-1,-1,s2]];let found=false,it=0;
+  while(hk.length){const st=pop();if(done[st])continue;done[st]=1;if(st===GOAL){found=true;break}if(++it>8e6)break;const Ly=st>=N?1:0,i=st-Ly*N,x=i%W,y=i/W|0;
+    for(const [dx,dy,w] of NB){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;if(!pass[j])continue;if(dx&&dy&&(!pass[y*W+X]||!pass[Y*W+x]))continue;
+      const sj=j+((Ly||(gateM&&gateM[j]))?B1:0);if(done[sj])continue;const nd=g[st]+w*(cost[i]+cost[j])/2;if(nd<g[sj]){g[sj]=nd;par[sj]=st;push(nd+hf(sj),sj)}}}
+  if(!found)return{fail:gateM?'No safe way through this pass':'No safe way between the start and the destination at this tide (reefs, zones or shallow water close every way)'};
+  const cells=[];for(let st=GOAL;st>=0;st=par[st])cells.push(st%N);cells.reverse();
   // straighten: keep a straight piece only if every square on it is open and no worse than the squares of the path it replaces
   const raw=[A].concat(cells.slice(1,-1).map(ctr)).concat([B]),rc=[sA].concat(cells.slice(1,-1)).concat([sB]);
   const los=(a,b,cap)=>{const xa=gx(a),ya=gy(a),xb=gx(b),yb=gy(b),n=Math.ceil(Math.hypot(xb-xa,yb-ya)*3)+1;for(let t=0;t<=n;t++){const X=Math.floor(xa+(xb-xa)*t/n),Y=Math.floor(ya+(yb-ya)*t/n);if(X<0||Y<0||X>=W||Y>=H)return false;const j=Y*W+X;if(!pass[j]||cost[j]>cap+1e-3)return false}return true};
@@ -2111,14 +2114,16 @@ function gridRoute(A,B,opt){opt=opt||{};const S=GRS(),pct=tidePct(),t0=performan
   let Sm=P;for(let r=0;r<3;r++){if(Sm.length<3)break;const T=[Sm[0]];for(let i=1;i<Sm.length-1;i++){const a=Sm[i-1],b=Sm[i],c=Sm[i+1],la=map.distance(a,b),lc=map.distance(b,c),rr=Math.min(S.turn,la/2,lc/2);
     const p1=[b[0]+(a[0]-b[0])*rr/(la||1),b[1]+(a[1]-b[1])*rr/(la||1)],p2=[b[0]+(c[0]-b[0])*rr/(lc||1),b[1]+(c[1]-b[1])*rr/(lc||1)];if(la>1&&lc>1&&los(T[T.length-1],p1,9)&&los(p1,p2,9))T.push(p1,p2);else T.push(b)}T.push(Sm[Sm.length-1]);Sm=T}
   for(let i=1;i<Sm.length;i++)if(!los(Sm[i-1],Sm[i],9)){Sm=P;break}
+  if(opt.gate){const G=opt.gate,thru=Z=>Z.some((q,i)=>i&&segX(Z[i-1],q,G[0],G[1]));if(!thru(Sm))Sm=thru(P)?P:raw}
   // pieces: along a route, in a pass, in the lagoon or at sea (for names, speeds and tide)
   const tagAt=(a,b)=>{const i=cellOf([(a[0]+b[0])/2,(a[1]+b[1])/2]);return i<0?0:tag[i]},lagAt=(a,b)=>{const i=cellOf([(a[0]+b[0])/2,(a[1]+b[1])/2]);return i>=0&&lag[i]};
   const legs=[];for(let i=1;i<Sm.length;i++){const tg=tagAt(Sm[i-1],Sm[i]),key=tg?'t'+tg:(lagAt(Sm[i-1],Sm[i])?'lag':'sea'),L=legs[legs.length-1];
     if(L&&L.key===key)L.pts.push(Sm[i]);else legs.push({key,tg,pts:[Sm[i-1],Sm[i]]})}
   // tiny pieces (a corridor edge, a zone corner) are joined to the piece before them, so the trip reads simply
-  for(let i=1;i<legs.length;i++){const L=legs[i];if(routeLen(L.pts)<80&&i<legs.length-1||routeLen(L.pts)<25){legs[i-1].pts=legs[i-1].pts.concat(L.pts.slice(1));legs.splice(i,1);i--}}
+  const isPass=L=>L.tg&&TAGS[L.tg]&&TAGS[L.tg].k==='pass'; // a pass is never merged away, however short the piece in it
+  for(let i=1;i<legs.length;i++){const L=legs[i];if(!isPass(L)&&(routeLen(L.pts)<80&&i<legs.length-1||routeLen(L.pts)<25)){legs[i-1].pts=legs[i-1].pts.concat(L.pts.slice(1));legs.splice(i,1);i--}}
   for(let i=1;i<legs.length;i++)if(legs[i].key===legs[i-1].key){legs[i-1].pts=legs[i-1].pts.concat(legs[i].pts.slice(1));legs.splice(i,1);i--}
-  if(legs.length>1&&routeLen(legs[0].pts)<25){legs[1].pts=legs[0].pts.concat(legs[1].pts.slice(1));legs.shift()}
+  if(legs.length>1&&!isPass(legs[0])&&routeLen(legs[0].pts)<25){legs[1].pts=legs[0].pts.concat(legs[1].pts.slice(1));legs.shift()}
   const out=legs.map(L=>{const T=L.tg?TAGS[L.tg]:null,lr=lineReq(L.pts,false,false),len=routeLen(L.pts);let req=lr.req===Infinity?0:lr.req,ww=lr.warn.slice();
     if(T&&T.k==='pass'){const p=T.o;return{kind:'pass',name:p.name,uid:p.id,len,kn:p.alwaysSlow?5:8,req:Math.max(req,passReq(p)===Infinity?0:passReq(p)),max:100,pts:L.pts,warn:ww}}
     if(T&&T.k==='route'){const v=T.v;return{kind:'route',name:T.o.name,uid:v.id,len,kn:+v.speedKn||S.kn,req:Math.max(req,vMin(v)),max:vMax(v),pts:L.pts,warn:ww}}
@@ -2131,11 +2136,10 @@ function gridTrip(R,when){const legs=R.legs,req=Math.max(0,...legs.map(l=>l.req)
 // first when it is not more than the allowance (3 km) longer than the free way; the free way stays as the other option
 function prefPassTrip(A,B,Q,t1){if(!featOn('passPref'))return null;const ALLOW=(+featV('passPrefKm')||3)*1000,P1=t1.legs.flatMap(l=>l.pts);
   const cand=PA().filter(p=>p.preferred&&p.points.length>1&&passStatus(p).c!=='no'&&!t1.legs.some(l=>l.kind==='pass'&&l.uid===p.id)&&Math.min(segDistM(p.points[0],P1),segDistM(p.points[p.points.length-1],P1))<=ALLOW/2);
-  let best=null;cand.forEach(p=>[p.points,p.points.slice().reverse()].forEach(PP=>{const e0=PP[0],e1=PP[PP.length-1];
-    const Ra=gridRoute(A,e0,{quietA:Q.quietA,quietB:true});if(!Ra||Ra.fail)return;const Rb=gridRoute(e1,B,{quietA:true,quietB:Q.quietB});if(!Rb||Rb.fail)return;
-    const pr=passReq(p),leg={kind:'pass',name:p.name,uid:p.id,len:routeLen(PP),kn:p.alwaysSlow?5:8,req:pr===Infinity?0:pr,max:100,pts:PP.slice(),warn:[]};
-    const LG=[];Ra.legs.concat([leg],Rb.legs).forEach(l=>{const q=LG[LG.length-1];if(q&&q.kind===l.kind&&q.name===l.name){q.pts=q.pts.concat(l.pts.slice(1));q.len+=l.len;q.req=Math.max(q.req,l.req);q.warn=[...new Set(q.warn.concat(l.warn))]}else LG.push(Object.assign({},l,{pts:l.pts.slice()}))});
-    const t=gridTrip({legs:LG,warn:Ra.warn.concat(Rb.warn)},'now');t.prefPass=p.name;if(!best||t.len<best.len)best=t}));
+  let best=null;cand.forEach(p=>{let ch;try{ch=channel(p)}catch(e){return}const m=Math.floor((p.points.length-1)/2),k=Math.min(p.points.length-1,m+(p.points.length%2?0:0));
+    // the gate: a line across the pass at its middle, from one side of the channel to the other (a little beyond, so no gap is left)
+    const L0=ch.Lf[k],R0=ch.Rt[k],ext=(a,b)=>[a[0]+(a[0]-b[0])*.15,a[1]+(a[1]-b[1])*.15],gate=[ext(L0,R0),ext(R0,L0)];
+    const R=gridRoute(A,B,Object.assign({gate},Q));if(!R||R.fail)return;const t=gridTrip(R,'now');t.prefPass=p.name;if(!best||t.len<best.len)best=t});
   return best&&best.len<=t1.len+ALLOW?best:null}
 // The only trip planner: the grid engine now; if nothing is possible at this tide, the same engine at high tide tells when it opens
 function planTrips(a,b){const A=[a.lat,a.lng],B=[b.lat,b.lng];GRID_LAST=null;let R=null;
