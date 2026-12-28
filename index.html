@@ -572,7 +572,7 @@ body.hup .leaflet-control-container{display:none}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v269 · 28 Dec 21:40';
+const KEY='lagon.grandbaie.v14',APPV='v270 · 28 Dec 22:00';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2089,14 +2089,20 @@ function gridRoute(A,B,opt){opt=opt||{};const S=GRS(),pct=tidePct(),t0=performan
     if(!verified[i]){if(m<CL)cost[i]+=1.5*(1-Math.max(0,m-HARD)/Math.max(1,CL-HARD))+.5;else if(m<2*CL)cost[i]+=.5*(1-(m-CL)/CL)}}
   if(opt.avoid){const av=opt.avoid;line(av,i=>{if(pass[i])cost[i]*=1.6},40)}
   // start or destination inside a blocked area (a mooring, a zone, GPS error): leave it by the shortest way, and say so
-  const warn=[],escape=(s,lab)=>{if(pass[s])return true;const lim=S.esc/C,pr=new Int32Array(N).fill(-2),Q=[s];pr[s]=-1;let hit=-1;
+  const warn=[],escape=(s,lab,reach)=>{if(pass[s]&&(!reach||reach[s]))return true;const lim=S.esc/C,pr=new Int32Array(N).fill(-2),Q=[s];pr[s]=-1;let hit=-1;
     for(let h=0;h<Q.length&&hit<0;h++){const i=Q[h],x=i%W,y=i/W|0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;if(pr[j]!==-2)continue;
-      if(Math.hypot(X-s%W,Y-(s/W|0))>lim)continue;pr[j]=i;if(pass[j]){hit=j;break}Q.push(j)}}
+      if(Math.hypot(X-s%W,Y-(s/W|0))>lim)continue;pr[j]=i;if(pass[j]&&(!reach||reach[j])){hit=j;break}Q.push(j)}}
     if(hit<0)return false;let n=0;for(let i=pr[hit];i>=0;i=pr[i]){pass[i]=1;cost[i]=Math.max(cost[i],1.5);n++}
     const w=['','on land','on a coastline or reef line','in a no-go or rock zone','in water too shallow now','in a pass closed now'][why[s]]||'too close to an obstacle';
     if(!(lab==='Your start'?opt.quietA:opt.quietB))warn.push(`${lab} is ${w}: the way leaves it by the shortest way (${Math.round(n*C)} m). Look out.`);return true};
   if(!escape(sA,'Your start'))return{fail:'No clear water within '+S.esc+' m of the start'};
   if(!escape(sB,'The destination'))return{fail:'No clear water within '+S.esc+' m of the destination'};
+  // the nearest water may be a pocket closed off from the rest (between a drawn coastline and the land, inside a marina wall…):
+  // then the start (or else the destination) leaves by the shortest way to water that is connected to the other end
+  const flood=s0=>{const R=new Uint8Array(N),Q=new Int32Array(N);let h=0,t=0;R[s0]=1;Q[t++]=s0;while(h<t){const i=Q[h++],x=i%W;
+      for(const j of[x+1<W?i+1:-1,x>0?i-1:-1,i+W<N?i+W:-1,i-W]){if(j>=0&&!R[j]&&pass[j]){R[j]=1;Q[t++]=j}}}return R};
+  {const rA=flood(sA);if(!rA[sB]){const wn=warn.length;if(!escape(sB,'The destination',rA)){warn.length=wn;const rB=flood(sB);for(let k=warn.length-1;k>=0;k--)if(warn[k].startsWith('Your start'))warn.splice(k,1);
+      if(!escape(sA,'Your start',rB))return{fail:'No safe way between the start and the destination at this tide (reefs, zones or shallow water close every way)'}}}}
   // A* (8 directions, no corner cutting). With a gate (opt.gate: a line across a pass), the search runs in two layers:
   // before and after crossing the gate, so the way must go through the pass, anywhere across its width (not along its centre line)
   let gateM=null;if(opt.gate){gateM=new Uint8Array(N);line(opt.gate,i=>{if(pass[i])gateM[i]=1},C);let any=0;for(let i=0;i<N;i++)if(gateM[i]){any=1;break}if(!any)return{fail:'The pass is closed or outside the area'}}
