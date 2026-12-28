@@ -572,7 +572,7 @@ body.hup .leaflet-control-container{display:none}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v271 · 28 Dec 22:30';
+const KEY='lagon.grandbaie.v14',APPV='v272 · 28 Dec 23:15';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1165,6 +1165,8 @@ function drawMap(){
   });
   if(TRIP&&TRIP.results&&TRIP.results[TRIP.sel]){
     const t=TRIP.results[TRIP.sel];
+    if(!NAV&&TRIP.focus&&featOn('corShow')){const c=tripCorridor(t);if(c){try{const ch=channel({points:c.pts,wl:c.l,wr:c.r});L.polygon(ch.Lf.concat(ch.Rt.slice().reverse()),{color:'#7b2cbf',weight:1,opacity:.6,fillColor:'#b48be0',fillOpacity:.18,interactive:false}).addTo(layer);
+      if(!c.ok)L.circleMarker(c.minAt,{radius:9,color:'#fff',weight:2,fillColor:'#d93636',fillOpacity:1,interactive:false}).addTo(layer)}catch(e){}}}
     t.legs.forEach(l=>{L.polyline(l.pts,{color:'#fff',weight:11,opacity:.9,interactive:false}).addTo(layer);
       L.polyline(l.pts,{color:'#7b2cbf',weight:6,dashArray:l.kind==='hop'?'6 8':null,interactive:false}).addTo(layer)});
     [['A',TRIP.a],['B',TRIP.b]].forEach(([k,q])=>q&&L.marker([q.lat,q.lng],{interactive:false,icon:L.divIcon({className:'',html:`<div class="tripmk">${k}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(layer));
@@ -2196,7 +2198,15 @@ function gridRouteC(A,B,opt){const o=opt||{},k=[A.map(x=>x.toFixed(5)),B.map(x=>
   const r=gridRoute(A,B,o);GR_CACHE.set(k,r);if(GR_CACHE.size>40)GR_CACHE.delete(GR_CACHE.keys().next().value);return r}
 // mode: 'lite' = the shortest way only (background lists: suggested trips, hotels); 'nav' = shortest + preferred pass (navigation, re-route);
 // default = also the second suggestion (through the next closest pass)
-function planTrips(a,b,mode){const A=[a.lat,a.lng],B=[b.lat,b.lng];GRID_LAST=null;let R=null;
+// a way whose corridor is narrower than the boat needs (setting) is not offered first: another way is looked for (without that pass)
+function corridorFilter(L,A,B,Q){if(!CORS().on||!L.length)return L;const now=L.filter(t=>t.when==='now');if(!now.length)return L;
+  now.forEach(tripCorridor);const ok=t=>!t.cor||t.cor.ok;if(ok(L[0]))return L;const good=L.filter(ok);
+  if(!good.length){const t0=L[0],c=t0.cor;let alt=null;try{const pass=t0.legs.filter(l=>l.kind==='pass'&&c&&l.pts.some(q=>map.distance(q,c.minAt)<80)).map(l=>l.uid);
+      if(pass.length){const R=gridRouteC(A,B,Object.assign({blockPass:new Set(pass)},Q));if(R&&!R.fail){const t=gridTrip(R,'now');tripCorridor(t);if(ok(t))alt=t}}}catch(e){}
+    if(alt){alt.altNarrow=t0.legs.find(l=>l.kind==='pass'&&l.pts.some(q=>map.distance(q,c.minAt)<80));return[alt].concat(L)}return L}
+  return good.concat(L.filter(t=>!ok(t)))}
+function planTrips(a,b,mode){const L0=planTrips0(a,b,mode);if(mode==='lite')return L0;try{return corridorFilter(L0,[a.lat,a.lng],[b.lat,b.lng],{quietA:!!(a.id&&a.id!=='me'&&D.spots.some(x=>x.id===a.id)),quietB:!!(b.id&&D.spots.some(x=>x.id===b.id))})}catch(e){ERRS.push('corridor filter: '+e.message);return L0}}
+function planTrips0(a,b,mode){const A=[a.lat,a.lng],B=[b.lat,b.lng];GRID_LAST=null;let R=null;
   // a spot is a known place (a jetty, a mooring): leaving it needs no warning; a GPS position or a point on the map does
   const Q={quietA:!!(a.id&&a.id!=='me'&&D.spots.some(x=>x.id===a.id)),quietB:!!(b.id&&D.spots.some(x=>x.id===b.id))};
   try{R=gridRouteC(A,B,Q)}catch(e){ERRS.push('grid: '+e.message);R={fail:'Routing error: '+e.message}}
@@ -2287,8 +2297,14 @@ ACTIONS.tripShowKeep=i=>ACTIONS.tripShow(i,false,true);
 ACTIONS.tripShow=(i,all,keep)=>{if(!navPaid()&&!tripFree(TRIP)){TRIP.sel=+i;TRIP.focus=false;drawMap();return navPaywall(TRIP.results[+i])}TRIP.sel=+i;TRIP.focus=true;closeModal();$('sheet').classList.add('min');sizeSheet();const r=TRIP.results[TRIP.sel];drawMap();
   if(!keep)map.fitBounds((all?TRIP.results:[r]).flatMap(x=>x.legs.flatMap(l=>l.pts)),{paddingTopLeft:[30,170],paddingBottomRight:[70,$('sheet').offsetHeight+30]});
   const n=TRIP.results.length;
-  sticky(`<div>${r.startWarn&&r.startWarn.length?'<div style="background:#fdecec;color:#a61b1b;border-radius:8px;padding:4px 8px;margin-bottom:4px;font-size:13px">⚠ '+r.startWarn.map(esc).join('<br>⚠ ')+'</div>':''}${!navPaid()&&tripFree(TRIP)?'<b style="background:#2b9a5f;color:#fff;padding:1px 6px;border-radius:6px">🎁 Free route</b> ':''}${esc(TRIP.a.label)} → ${esc(TRIP.b.label)}${r.style?' <b style="background:#e6f3fb;color:#0b5c8a;padding:0 6px;border-radius:6px">'+STYLE_L[r.style]+'</b>':''}${r.prefPass?' <span style="opacity:.9">via ⭐ '+esc(r.prefPass)+'</span>':r.viaPass?' <span style="opacity:.9">via '+esc(r.viaPass)+'</span>':''}: <b>${fmtMin(r.cost)}</b> · ${(r.len/1852).toFixed(2)} NM${r.when==='later'?` <b style="color:#fff;background:#a61b1b;padding:1px 6px;border-radius:6px">⚠ needs ${r.req}% tide</b>`:''}${r.when==='later'?'':sunWarn(nowMs()+r.cost*6e4)}${tripExitWarn(r)}</div>${n>1?`<div class="waybar">${TRIP.results.map((x,k)=>`<button data-t="pick" data-i="${k}" class="${k===TRIP.sel?'on':''}${x.when==='later'?' late':''}">${k===TRIP.sel?'✓ ':''}${x.style?STYLE_L[x.style].split(' ')[0]+' '+STYLE_L[x.style].split(' ')[1]+' · ':''}${fmtMin(x.cost)}${x.when==='later'?' ⚠'+x.req+'%':''}</button>`).join('')}</div>`:''}<div class="bb"><button data-t="nav" style="background:#7b2cbf;color:#fff">Navigate</button><button data-t="sim">Simulate</button><button data-t="open">Other ways</button><button data-t="clear">Clear</button></div>`)};
-function tripNav(r,simIt){startNav(TRIP.a.label+' → '+TRIP.b.label,r.legs.flatMap((l,i)=>i?l.pts.slice(1):l.pts),r.legs.flatMap(l=>{const n=l.pts.length-1;return Array.from({length:n},(_,k)=>l.kind==='pass'?'slow':'plane')}),false,null,simIt);
+  sticky(`<div>${r.startWarn&&r.startWarn.length?'<div style="background:#fdecec;color:#a61b1b;border-radius:8px;padding:4px 8px;margin-bottom:4px;font-size:13px">⚠ '+r.startWarn.map(esc).join('<br>⚠ ')+'</div>':''}${!navPaid()&&tripFree(TRIP)?'<b style="background:#2b9a5f;color:#fff;padding:1px 6px;border-radius:6px">🎁 Free route</b> ':''}${esc(TRIP.a.label)} → ${esc(TRIP.b.label)}${r.style?' <b style="background:#e6f3fb;color:#0b5c8a;padding:0 6px;border-radius:6px">'+STYLE_L[r.style]+'</b>':''}${r.prefPass?' <span style="opacity:.9">via ⭐ '+esc(r.prefPass)+'</span>':r.viaPass?' <span style="opacity:.9">via '+esc(r.viaPass)+'</span>':''}: <b>${fmtMin(r.cost)}</b> · ${(r.len/1852).toFixed(2)} NM${r.when==='later'?` <b style="color:#fff;background:#a61b1b;padding:1px 6px;border-radius:6px">⚠ needs ${r.req}% tide</b>`:''}${r.when==='later'?'':sunWarn(nowMs()+r.cost*6e4)}${tripExitWarn(r)}${corWarn(r)}</div>${n>1?`<div class="waybar">${TRIP.results.map((x,k)=>`<button data-t="pick" data-i="${k}" class="${k===TRIP.sel?'on':''}${x.when==='later'?' late':''}">${k===TRIP.sel?'✓ ':''}${x.style?STYLE_L[x.style].split(' ')[0]+' '+STYLE_L[x.style].split(' ')[1]+' · ':''}${fmtMin(x.cost)}${x.when==='later'?' ⚠'+x.req+'%':''}</button>`).join('')}</div>`:''}<div class="bb"><button data-t="nav" style="background:#7b2cbf;color:#fff">Navigate</button><button data-t="sim">Simulate</button><button data-t="open">Other ways</button><button data-t="clear">Clear</button></div>`)};
+function corWarn(r){const c=r.when==='now'?tripCorridor(r):null;let h='';
+  if(r.altNarrow)h+=`<div style="background:#fff4d6;color:#7a4b00;border-radius:8px;padding:3px 8px;margin-top:4px;font-size:13px">↪ Not through ${esc(r.altNarrow.name)}: too narrow for your boat</div>`;
+  if(c&&!c.ok)h+=`<div style="background:#fdecec;color:#a61b1b;border-radius:8px;padding:3px 8px;margin-top:4px;font-size:13px">⚠ Only ${Math.round(c.minW)} m of safe width (your boat needs ${c.need} m)${c.minWhy?', limited by '+COR_WHY[c.minWhy]:''}. No wider way found: go slowly or choose another destination.</div>`;
+  return h}
+function tripNav(r,simIt){const P=r.legs.flatMap((l,i)=>i?l.pts.slice(1):l.pts),sp=r.legs.flatMap(l=>{const n=l.pts.length-1;return Array.from({length:n},(_,k)=>l.kind==='pass'?'slow':'plane')}),c=tripCorridor(r);
+  if(c&&c.pts.length<20000)startNav(TRIP.a.label+' → '+TRIP.b.label,c.pts,c.seg.slice(0,c.pts.length-1).map(i=>sp[i]||'plane'),false,{l:c.l,r:c.r},simIt);
+  else startNav(TRIP.a.label+' → '+TRIP.b.label,P,sp,false,null,simIt);
   if(NAV){NAV.dest=TRIP.b}
   if(simIt&&NAV){NAV.simKn=Math.round(r.len/1852/(r.cost/60))||10;simStart()}}
 // Re-route: from where the boat is now (GPS, virtual GPS or simulated boat) to the same destination, worked out again by the routing engine
@@ -2507,8 +2523,8 @@ const deg3=d=>String(Math.round(d)%360).padStart(3,'0')+'°';
 const nm=m=>m<926?Math.round(m)+' m':(m/1852).toFixed(2)+' NM';
 function startNav(name,pts,speeds,orient,W,sim){if(!navPaid()&&!tripFree(TRIP)&&!DEV&&!sim)return navPaywall(null);
   if(!sim&&offsetH){tbPlay(false);offsetH=0;wxOff=0;tbSync()} // real navigation always uses the conditions now
-  pts=pts.slice();speeds=(speeds||[]).slice();W=W?{l:W.l.slice(),r:W.r.slice()}:null;
-  if(orient&&me&&map.distance(me,pts[pts.length-1])<map.distance(me,pts[0])){pts.reverse();speeds.reverse();if(W)W={l:W.r.reverse(),r:W.l.reverse()}}
+  pts=pts.slice();speeds=(speeds||[]).slice();W=W?{l:W.l.slice(),r:W.r.slice(),k:W.k?W.k.slice():pts.map(()=>true),lookup:true}:null;
+  if(orient&&me&&map.distance(me,pts[pts.length-1])<map.distance(me,pts[0])){pts.reverse();speeds.reverse();if(W)W={l:W.r.reverse(),r:W.l.reverse(),k:W.k.reverse(),lookup:true}}
   const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+map.distance(pts[i-1],pts[i]));
   NAV={name,pts,speeds,cum,W,arrows:null,inPass:null,outR:false,steerWarn:false,idx:0,last:null,cog:null,sog:null,target:null,man:maneuvers(pts,cum,speeds),warned:{}};
   closeModal();hideBanner();document.body.classList.add('navmode');$('navp').hidden=false;$('navBanner').hidden=false;$('navName').textContent=name;
@@ -2535,6 +2551,57 @@ function manText(m){if(m.arrive)return'Arrive';if(m.speed)return m.speed==='plan
   const a=Math.abs(m.ang),side=m.ang<0?'left':'right';return(a<60?'Bear ':a<120?'Turn ':'Sharp ')+side}
 function stopNav(){try{const n0=NAV;NAV=null;hupSync();NAV=n0}catch(e){}document.body.classList.remove('outcor');if(NAV&&NAV.oncMk)map.removeLayer(NAV.oncMk);simStop();close3d();NAV=null;document.body.classList.remove('navmode');$('navp').hidden=true;$('navBanner').hidden=true;drawMap()}
 $('navStop').onclick=stopNav;$('rerouteBtn').onclick=reroute;
+// ---- Navigation corridor: 100 m wide by default, adapting to passes, reefs, rocks, land, depths and markers ----
+// For each point along the way (every 5 m) the free distance is measured on both sides, square to the way, up to half the corridor:
+// up to drawn coastlines and reef lines, blocking zones (no-go, rocks, shallow closed now), the land, the edges of the passes the way goes
+// through, danger / rock / rope / buoy spots and Garmin soundings too shallow now; a safety clearance is kept from all of them.
+// The width then changes progressively (it narrows before a pass and opens again after it) but never beyond the free water.
+const CORS=()=>({on:featOn('corOn'),w:Math.max(20,+featV('corW')||100),clear:Math.max(0,+(featV('corClear')??5)),clearP:Math.max(0,+(featV('corClearPass')??2)),minW:Math.max(2,+featV('corMinW')||8),taper:Math.max(.05,+featV('corTaper')||.25),step:5});
+function navCorridor(P0,opt){const S=CORS();if(P0.length<2)return null;const H=S.w/2,R=H+S.clear,lat0=P0[0][0],ln0=P0[0][1],kx=111320*Math.cos(lat0*Math.PI/180),ky=110540;
+  const XY=q=>[(q[1]-ln0)*kx,(q[0]-lat0)*ky],LL=v=>[lat0+v[1]/ky,ln0+v[0]/kx];
+  // dense points along the way (the corners and curves kept), with the index of the original piece for the speeds
+  const pts=[],seg=[];for(let i=0;i<P0.length-1;i++){const a=XY(P0[i]),b=XY(P0[i+1]),d=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(d/S.step));
+    for(let k=0;k<n;k++){pts.push(LL([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]));seg.push(i)}}pts.push(P0[P0.length-1]);seg.push(P0.length-2);
+  const X=pts.map(XY);let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;X.forEach(v=>{x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);y0=Math.min(y0,v[1]);y1=Math.max(y1,v[1])});
+  x0-=R+20;x1+=R+20;y0-=R+20;y1+=R+20;const inB=v=>v[0]>=x0&&v[0]<=x1&&v[1]>=y0&&v[1]<=y1;
+  // obstacles: segments (with the shape they belong to, so a way that runs inside a zone or on land at a jetty is not stopped by it) and points
+  const G=60,gw=Math.ceil((x1-x0)/G)+1,cells=new Map(),put=(o,xa,ya,xb,yb)=>{for(let a=Math.floor((Math.min(xa,xb)-x0)/G);a<=Math.floor((Math.max(xa,xb)-x0)/G);a++)for(let b=Math.floor((Math.min(ya,yb)-y0)/G);b<=Math.floor((Math.max(ya,yb)-y0)/G);b++){const k=b*gw+a;let c=cells.get(k);if(!c)cells.set(k,c=[]);c.push(o)}};
+  const shapes=[],addLine=(P,closed,kind)=>{if(!P||P.length<2)return;const V=P.map(XY);if(!V.some(inB))return;const sh={V,closed,kind,id:shapes.length};shapes.push(sh);
+    const n=closed?V.length:V.length-1;for(let i=0;i<n;i++){const a=V[i],b=V[(i+1)%V.length];if(!inB(a)&&!inB(b)&&!(Math.min(a[0],b[0])<x1&&Math.max(a[0],b[0])>x0&&Math.min(a[1],b[1])<y1&&Math.max(a[1],b[1])>y0))continue;put({t:'s',a,b,sh},a[0],a[1],b[0],b[1])}},
+    addPt=(q,r,kind)=>{const v=XY(q);if(!inB(v))return;put({t:'p',c:v,r,kind},v[0]-r,v[1]-r,v[0]+r,v[1]+r)};
+  const pct=tidePct();
+  (D.coast||[]).forEach(c=>addLine(c.points,false,c.kind==='reef'?'reef':'coast'));
+  D.zones.forEach(z=>{if(z.points.length<3)return;const blk=(hasMinTide(z)&&pct<+z.minTide)||z.type==='nogo'||z.type==='caution'||(z.type==='shallow'&&passStatus(z).c==='no');if(blk)addLine(z.points,true,'zone')});
+  MU_HI.forEach(P=>addLine(P,true,'land'));
+  // the passes this way goes through: their two edges are the limits of the corridor inside them
+  // (a way that only cuts the corner of a pass does not count: at least 30 m, or half the pass, inside it); its edges limit only inside it
+  const used=[];PA().forEach(p=>{if(p.points.length<2)return;let ch;try{ch=channel(p)}catch(e){return}const poly=ch.Lf.concat(ch.Rt.slice().reverse());let inL=0;
+    for(let i=1;i<pts.length;i++)if(inPoly(pts[i],poly))inL+=S.step;if(inL<Math.min(30,routeLen(p.points)/2))return;used.push(p);const PP={V:poly.map(XY),closed:true};
+    [ch.Lf,ch.Rt].forEach(E=>{const n0=shapes.length;addLine(E,false,'pass');if(shapes.length>n0)shapes[n0].within=PP})});
+  D.spots.forEach(sp=>{const r={danger:12,rock:10,rope:6,buoy:3}[sp.type];if(r)addPt([sp.lat,sp.lng],r,'mark')});
+  try{if(typeof GAR!=='undefined'&&GAR.data){const g=GAR.data,corr=GAR.corr||garCorr(),need=(+D.settings.down||0)+(+D.settings.margin||0),rng=live()?TIDE.hi-TIDE.lo:(+D.settings.range||.6),now=pct/100*rng;
+    for(let k=0;k<g.n;k++){if(g.raw[k]-(corr[g.ti[k]]||0)+now<need)addPt([g.la[k],g.lo[k]],2.5,'depth')}}}catch(e){}
+  // inside a closed shape (a zone the way is recorded through, land at a jetty): that shape does not limit the corridor there
+  const inside=(v,sh)=>{if(!sh.closed)return false;let c=false;const V=sh.V;for(let i=0,j=V.length-1;i<V.length;j=i++){const a=V[i],b=V[j];if(((a[1]>v[1])!==(b[1]>v[1]))&&(v[0]<(b[0]-a[0])*(v[1]-a[1])/(b[1]-a[1])+a[0]))c=!c}return c};
+  const n=X.length,rawL=new Float32Array(n),rawR=new Float32Array(n),why=new Array(n);
+  for(let i=0;i<n;i++){const a=X[Math.max(0,i-1)],b=X[Math.min(n-1,i+1)],dl=Math.hypot(b[0]-a[0],b[1]-a[1])||1,t=[(b[0]-a[0])/dl,(b[1]-a[1])/dl],nl=[-t[1],t[0]],o=X[i];
+    const cand=[],ca=Math.floor((o[0]-x0)/G),cb=Math.floor((o[1]-y0)/G),seen=new Set();for(let A=ca-1;A<=ca+1;A++)for(let B=cb-1;B<=cb+1;B++){const c=cells.get(B*gw+A);if(c)for(const q of c)if(!seen.has(q)){seen.add(q);cand.push(q)}}
+    const skip=new Set(),done=new Set();for(const q of cand)if(q.t==='s'&&!done.has(q.sh.id)){done.add(q.sh.id);if(q.sh.within?!inside(o,q.sh.within):(q.sh.closed&&inside(o,q.sh)))skip.add(q.sh.id)}
+    const ray=dir=>{let best=R,k=null;for(const q of cand){if(q.t==='s'){if(skip.has(q.sh.id))continue;const ex=q.b[0]-q.a[0],ey=q.b[1]-q.a[1],den=dir[0]*ey-dir[1]*ex;if(Math.abs(den)<1e-9)continue;
+        const wx=q.a[0]-o[0],wy=q.a[1]-o[1],tt=(wx*ey-wy*ex)/den,u=(wx*dir[1]-wy*dir[0])/den;if(tt>=0&&tt<best&&u>=0&&u<=1){best=tt;k=q.sh.kind}}
+      else{const wx=q.c[0]-o[0],wy=q.c[1]-o[1],pr=wx*dir[0]+wy*dir[1];if(pr<0)continue;const dd=Math.hypot(wx-pr*dir[0],wy-pr*dir[1]);if(dd>q.r)continue;const tt=Math.max(0,pr-Math.sqrt(q.r*q.r-dd*dd));if(tt<best){best=tt;k=q.kind}}}
+      return[best,k]};
+    const [l,kl]=ray(nl),[r,kr]=ray([-nl[0],-nl[1]]),cl=k=>k==='pass'?S.clearP:S.clear;rawL[i]=Math.max(0,Math.min(H,l-cl(kl)));rawR[i]=Math.max(0,Math.min(H,r-cl(kr)));why[i]=rawL[i]+rawR[i]<S.w?((rawL[i]<rawR[i]?kl:kr)||''):''}
+  // smooth transitions: the width may grow or shrink only by `taper` metres per metre travelled, never beyond the free water
+  const cum=[0];for(let i=1;i<n;i++)cum.push(cum[i-1]+Math.hypot(X[i][0]-X[i-1][0],X[i][1]-X[i-1][1]));
+  const slew=A=>{const w=Float32Array.from(A);for(let i=1;i<n;i++)w[i]=Math.min(w[i],w[i-1]+S.taper*(cum[i]-cum[i-1]));for(let i=n-2;i>=0;i--)w[i]=Math.min(w[i],w[i+1]+S.taper*(cum[i+1]-cum[i]));return w};
+  const l=slew(rawL),r=slew(rawR);let mn={w:Infinity,i:0};for(let i=0;i<n;i++){const w=l[i]+r[i];if(w<mn.w)mn={w,i}}
+  // the narrowest place (the ends excluded: a jetty, a beach) and why
+  let core={w:Infinity,i:0};const skipEnd=Math.min(60,cum[n-1]/4);for(let i=0;i<n;i++)if(cum[i]>skipEnd&&cum[n-1]-cum[i]>skipEnd){const w=l[i]+r[i];if(w<core.w)core={w,i}}
+  return{pts,seg,l:Array.from(l),r:Array.from(r),k:pts.map(()=>true),lookup:true,cum,minW:core.w===Infinity?mn.w:core.w,minAt:pts[core.w===Infinity?mn.i:core.i],minWhy:why[core.w===Infinity?mn.i:core.i]||'',
+    minAlong:cum[core.w===Infinity?mn.i:core.i],need:S.minW,passes:used.map(p=>p.name),ok:(core.w===Infinity?mn.w:core.w)>=S.minW}}
+const COR_WHY={pass:'the edges of the pass',reef:'a reef line',coast:'a coastline',zone:'a reef or rock zone',land:'the land',mark:'a marked danger or buoy',depth:'shallow soundings'};
+function tripCorridor(t){if(!t||t.when!=='now'&&t.when!=='later')return null;if(t.cor!==undefined)return t.cor;let c=null;try{if(CORS().on)c=navCorridor(t.legs.flatMap((l,i)=>i?l.pts.slice(1):l.pts))}catch(e){ERRS.push('corridor: '+e.message)}t.cor=c;return c}
 // ---- Staying inside the drawn width: route corridor and pass channels ----
 // Arrows on the edges where the way narrows (pointing in) or widens (pointing out), in the direction of travel
 function geoDest(q,b,m){const r=b*Math.PI/180;return[q[0]+m*Math.cos(r)/110540,q[1]+m*Math.sin(r)/(111320*Math.cos(q[0]*Math.PI/180))]}
@@ -2631,7 +2698,9 @@ function navUpdate(pos){
   else N.last={p:P,t:Date.now()};
   // project on route (search ahead of current progress)
   let best={d:Infinity};
-  for(let i=Math.max(0,N.idx-2);i<Math.min(pts.length-1,N.idx+40);i++){
+  // ahead: 40 points, or 800 m of the way (points are dense along a corridor), whichever is further
+  let jEnd=Math.min(pts.length-1,N.idx+40);{const lim=(N.cum[Math.min(N.idx,N.cum.length-1)]||0)+800;while(jEnd<pts.length-1&&N.cum[jEnd]<lim)jEnd++}
+  for(let i=Math.max(0,N.idx-2);i<jEnd;i++){
     const A=toXY(pts[i],lat0),B=toXY(pts[i+1],lat0),dx=B[0]-A[0],dy=B[1]-A[1],L2=dx*dx+dy*dy||1;
     const t=Math.max(0,Math.min(1,((XY[0]-A[0])*dx+(XY[1]-A[1])*dy)/L2)),px=A[0]+t*dx,py=A[1]+t*dy,d=Math.hypot(XY[0]-px,XY[1]-py);
     if(d<best.d)best={d,i,t,side:Math.sign(dx*(XY[1]-A[1])-dy*(XY[0]-A[0]))};
@@ -2936,6 +3005,13 @@ const FEAT=[
  {t:'Navigation',s:'Routing engine (grid)',k:'gridCurve',l:'Largest curve radius (soft curves; tighter where the water is narrow)',d:150,u:'m'},
  {t:'Navigation',s:'Routing engine (grid)',k:'gridUnknown',l:'Lagoon water with no zone, depth or route: cost ×',d:1.6,u:''},
  {t:'Navigation',s:'Routing engine (grid)',k:'gridRoutePref',l:'Along verified routes and open passes: cost ×',d:.7,u:''},
+ {t:'Navigation',s:'Navigation corridor',k:'corOn',l:'Corridor around the way, adapting to passes, reefs, rocks, land, depths and markers',d:true},
+ {t:'Navigation',s:'Navigation corridor',k:'corW',l:'Corridor width in open water',d:100,u:'m'},
+ {t:'Navigation',s:'Navigation corridor',k:'corClear',l:'Safety clearance from reefs, rocks, pass edges and markers',d:5,u:'m'},
+ {t:'Navigation',s:'Navigation corridor',k:'corClearPass',l:'Safety clearance from the edges of a pass (its drawn width is the channel)',d:2,u:'m'},
+ {t:'Navigation',s:'Navigation corridor',k:'corMinW',l:'Narrowest safe width for your boat (narrower: another way, or a warning)',d:8,u:'m'},
+ {t:'Navigation',s:'Navigation corridor',k:'corTaper',l:'How fast the corridor narrows and opens again (metres of width per metre travelled)',d:.25},
+ {t:'Navigation',s:'Navigation corridor',k:'corShow',l:'Show the corridor of the chosen way on the map',d:true},
  {t:'Navigation',s:'Routing engine (grid)',k:'lagoonChoice',l:'Offer the choice 🌊 Outside lagoon / 🏝 Through lagoon when both are possible',d:true},
  {t:'Navigation',s:'Routing engine (grid)',k:'lagOutW',l:'Outside lagoon: the lagoon counts as … times longer (the way goes out by the nearest pass)',d:4,u:'×'},
  {t:'Navigation',s:'Routing engine (grid)',k:'lagInW',l:'Through lagoon: the open sea counts as … times longer',d:6,u:'×'},
