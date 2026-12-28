@@ -572,7 +572,7 @@ body.hup .leaflet-control-container{display:none}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v264 · 28 Dec 20:30';
+const KEY='lagon.grandbaie.v14',APPV='v266 · 28 Dec 20:40';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2050,7 +2050,7 @@ function gridRoute(A,B,opt){opt=opt||{};const S=GRS(),pct=tidePct(),t0=performan
   // lagoon areas
   D.zones.forEach(z=>{if(z.type==='lagoon'&&inBox(z.points))scan(z.points,i=>{lag[i]=1})});
   // verified water: passes (open ones preferred, closed ones blocked) and routes (preferred when their tide window allows)
-  PA().forEach(p=>{if(p.points.length<2||!inBox(p.points))return;let ch;try{ch=channel(p)}catch(e){return}const st=passStatus(p).c,id=TAGS.push({k:'pass',o:p})-1;
+  PA().forEach(p=>{if(p.points.length<2||!inBox(p.points))return;let ch;try{ch=channel(p)}catch(e){return}const st=opt.blockPass&&opt.blockPass.has(p.id)?'no':passStatus(p).c,id=TAGS.push({k:'pass',o:p})-1;
     for(let k=0;k<p.points.length-1;k++)scan([ch.Lf[k],ch.Lf[k+1],ch.Rt[k+1],ch.Rt[k]],i=>{verified[i]=1;if(st==='no'){blk[i]=1;why[i]=5}else tag[i]=id})});
   RA().forEach(r=>r.variants.forEach(v=>{if(v.points.length<2||!inBox(v.points))return;const ok=pct>=vMin(v)&&pct<=vMax(v)&&lineReq(v.points,false).req!==Infinity,w=vW(v);
     const hw=w?Math.max(8,Math.min(60,(w.l.reduce((a,x)=>a+(+x||0),0)+w.r.reduce((a,x)=>a+(+x||0),0))/w.l.length/2)):20,id=TAGS.push({k:'route',o:r,v})-1;
@@ -2134,11 +2134,22 @@ function gridTrip(R,when){const legs=R.legs,req=Math.max(0,...legs.map(l=>l.req)
     sig:legs.filter(l=>l.kind!=='hop').map(l=>l.name).join('|')||'direct',when,engine:GRID_V}}
 // ⭐ Preferred passes: the engine works out the way start → pass → destination (the pass in the direction that suits) and keeps it
 // first when it is not more than the allowance (3 km) longer than the free way; the free way stays as the other option
+// the gate of a pass: a line across it at its middle, from one side of the channel to the other (a little beyond, so no gap is left)
+function passGate(p){let ch;try{ch=channel(p)}catch(e){return null}const k=Math.floor((p.points.length-1)/2),L0=ch.Lf[k],R0=ch.Rt[k];if(!L0||!R0)return null;
+  const ext=(a,b)=>[a[0]+(a[0]-b[0])*.15,a[1]+(a[1]-b[1])*.15];return[ext(L0,R0),ext(R0,L0)]}
+// Second suggestion: when the shortest way goes through a pass, the other way goes through the next closest open pass
+// (the closest passes to the shortest way are tried, the shortest result is kept)
+function secondPassTrip(A,B,Q,t1){const used=new Set(t1.legs.filter(l=>l.kind==='pass').map(l=>l.uid));if(!used.size)return null;const P1=t1.legs.flatMap(l=>l.pts);
+  const cand=PA().filter(p=>!used.has(p.id)&&p.points.length>1&&passStatus(p).c!=='no').map(p=>({p,d:Math.min(segDistM(p.points[0],P1),segDistM(p.points[p.points.length-1],P1))}))
+    .filter(x=>x.d<=4000).sort((x,y)=>x.d-y.d).slice(0,2);
+  // through the next closest pass instead of the first way's passes; only if that is impossible, through it as well as them
+  const tryAll=block=>{let best=null;cand.forEach(({p})=>{const gate=passGate(p);if(!gate)return;let R=null;try{R=gridRoute(A,B,Object.assign({gate},block?{blockPass:used}:{},Q))}catch(e){}if(!R||R.fail)return;
+    const t=gridTrip(R,'now');if(!t.legs.some(l=>l.kind==='pass'&&l.uid===p.id))return;t.viaPass=p.name;if(!best||t.len<best.len)best=t});return best};
+  const best=tryAll(true)||tryAll(false);
+  return best}
 function prefPassTrip(A,B,Q,t1){if(!featOn('passPref'))return null;const ALLOW=(+featV('passPrefKm')||3)*1000,P1=t1.legs.flatMap(l=>l.pts);
   const cand=PA().filter(p=>p.preferred&&p.points.length>1&&passStatus(p).c!=='no'&&!t1.legs.some(l=>l.kind==='pass'&&l.uid===p.id)&&Math.min(segDistM(p.points[0],P1),segDistM(p.points[p.points.length-1],P1))<=ALLOW/2);
-  let best=null;cand.forEach(p=>{let ch;try{ch=channel(p)}catch(e){return}const m=Math.floor((p.points.length-1)/2),k=Math.min(p.points.length-1,m+(p.points.length%2?0:0));
-    // the gate: a line across the pass at its middle, from one side of the channel to the other (a little beyond, so no gap is left)
-    const L0=ch.Lf[k],R0=ch.Rt[k],ext=(a,b)=>[a[0]+(a[0]-b[0])*.15,a[1]+(a[1]-b[1])*.15],gate=[ext(L0,R0),ext(R0,L0)];
+  let best=null;cand.forEach(p=>{const gate=passGate(p);if(!gate)return;
     const R=gridRoute(A,B,Object.assign({gate},Q));if(!R||R.fail)return;const t=gridTrip(R,'now');t.prefPass=p.name;if(!best||t.len<best.len)best=t});
   return best&&best.len<=t1.len+ALLOW?best:null}
 // The only trip planner: the grid engine now; if nothing is possible at this tide, the same engine at high tide tells when it opens
@@ -2148,6 +2159,7 @@ function planTrips(a,b){const A=[a.lat,a.lng],B=[b.lat,b.lng];GRID_LAST=null;let
   try{R=gridRoute(A,B,Q)}catch(e){ERRS.push('grid: '+e.message);R={fail:'Routing error: '+e.message}}
   if(R&&!R.fail){const t1=gridTrip(R,'now'),out=[t1];
     try{const tp=prefPassTrip(A,B,Q,t1);if(tp)return[tp,t1]}catch(e){ERRS.push('preferred pass: '+e.message)}
+    try{const t2=secondPassTrip(A,B,Q,t1);if(t2){out.push(t2);return out}}catch(e){ERRS.push('second pass: '+e.message)}
     if(R.ms<1500)try{const R2=gridRoute(A,B,Object.assign({avoid:R.legs.flatMap(l=>l.pts)},Q));if(R2&&!R2.fail){const t2=gridTrip(R2,'now');const near=t2.legs.flatMap(l=>l.pts).filter(q=>segDistM(q,t1.legs.flatMap(l=>l.pts))<30).length/Math.max(1,t2.legs.flatMap(l=>l.pts).length);
       if(t2.len<=t1.len*1.15&&near<.7)out.push(t2)}}catch(e){}
     return out}
@@ -2214,7 +2226,7 @@ ACTIONS.tripShowKeep=i=>ACTIONS.tripShow(i,false,true);
 ACTIONS.tripShow=(i,all,keep)=>{if(!navPaid()&&!tripFree(TRIP)){TRIP.sel=+i;TRIP.focus=false;drawMap();return navPaywall(TRIP.results[+i])}TRIP.sel=+i;TRIP.focus=true;closeModal();$('sheet').classList.add('min');sizeSheet();const r=TRIP.results[TRIP.sel];drawMap();
   if(!keep)map.fitBounds((all?TRIP.results:[r]).flatMap(x=>x.legs.flatMap(l=>l.pts)),{paddingTopLeft:[30,170],paddingBottomRight:[70,$('sheet').offsetHeight+30]});
   const n=TRIP.results.length;
-  sticky(`<div>${r.startWarn&&r.startWarn.length?'<div style="background:#fdecec;color:#a61b1b;border-radius:8px;padding:4px 8px;margin-bottom:4px;font-size:13px">⚠ '+r.startWarn.map(esc).join('<br>⚠ ')+'</div>':''}${!navPaid()&&tripFree(TRIP)?'<b style="background:#2b9a5f;color:#fff;padding:1px 6px;border-radius:6px">🎁 Free route</b> ':''}${esc(TRIP.a.label)} → ${esc(TRIP.b.label)}${r.prefPass?' <span style="opacity:.9">via ⭐ '+esc(r.prefPass)+'</span>':''}: <b>${fmtMin(r.cost)}</b> · ${(r.len/1852).toFixed(2)} NM${r.when==='later'?` <b style="color:#fff;background:#a61b1b;padding:1px 6px;border-radius:6px">⚠ needs ${r.req}% tide</b>`:''}${r.when==='later'?'':sunWarn(nowMs()+r.cost*6e4)}${tripExitWarn(r)}</div>${n>1?`<div class="waybar">${TRIP.results.map((x,k)=>`<button data-t="pick" data-i="${k}" class="${k===TRIP.sel?'on':''}${x.when==='later'?' late':''}">${k===TRIP.sel?'✓ ':''}${fmtMin(x.cost)}${x.when==='later'?' ⚠'+x.req+'%':''}</button>`).join('')}</div>`:''}<div class="bb"><button data-t="nav" style="background:#7b2cbf;color:#fff">Navigate</button><button data-t="sim">Simulate</button><button data-t="open">Other ways</button><button data-t="clear">Clear</button></div>`)};
+  sticky(`<div>${r.startWarn&&r.startWarn.length?'<div style="background:#fdecec;color:#a61b1b;border-radius:8px;padding:4px 8px;margin-bottom:4px;font-size:13px">⚠ '+r.startWarn.map(esc).join('<br>⚠ ')+'</div>':''}${!navPaid()&&tripFree(TRIP)?'<b style="background:#2b9a5f;color:#fff;padding:1px 6px;border-radius:6px">🎁 Free route</b> ':''}${esc(TRIP.a.label)} → ${esc(TRIP.b.label)}${r.prefPass?' <span style="opacity:.9">via ⭐ '+esc(r.prefPass)+'</span>':r.viaPass?' <span style="opacity:.9">via '+esc(r.viaPass)+'</span>':''}: <b>${fmtMin(r.cost)}</b> · ${(r.len/1852).toFixed(2)} NM${r.when==='later'?` <b style="color:#fff;background:#a61b1b;padding:1px 6px;border-radius:6px">⚠ needs ${r.req}% tide</b>`:''}${r.when==='later'?'':sunWarn(nowMs()+r.cost*6e4)}${tripExitWarn(r)}</div>${n>1?`<div class="waybar">${TRIP.results.map((x,k)=>`<button data-t="pick" data-i="${k}" class="${k===TRIP.sel?'on':''}${x.when==='later'?' late':''}">${k===TRIP.sel?'✓ ':''}${fmtMin(x.cost)}${x.when==='later'?' ⚠'+x.req+'%':''}</button>`).join('')}</div>`:''}<div class="bb"><button data-t="nav" style="background:#7b2cbf;color:#fff">Navigate</button><button data-t="sim">Simulate</button><button data-t="open">Other ways</button><button data-t="clear">Clear</button></div>`)};
 function tripNav(r,simIt){startNav(TRIP.a.label+' → '+TRIP.b.label,r.legs.flatMap((l,i)=>i?l.pts.slice(1):l.pts),r.legs.flatMap(l=>{const n=l.pts.length-1;return Array.from({length:n},(_,k)=>l.kind==='pass'?'slow':'plane')}),false,null,simIt);
   if(NAV){NAV.dest=TRIP.b}
   if(simIt&&NAV){NAV.simKn=Math.round(r.len/1852/(r.cost/60))||10;simStart()}}
