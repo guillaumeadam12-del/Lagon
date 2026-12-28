@@ -572,7 +572,7 @@ body.hup .leaflet-control-container{display:none}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v265 · 28 Dec 20:25';
+const KEY='lagon.grandbaie.v14',APPV='v264 · 28 Dec 20:30';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2082,7 +2082,7 @@ function gridRoute(A,B,opt){opt=opt||{};const S=GRS(),pct=tidePct(),t0=performan
   // the clearance is firm down to 40% of it (narrow channels, marinas stay possible) and costly up to twice of it
   const HARD=Math.max(C*.5,CL*.4),pass=new Uint8Array(N);for(let i=0;i<N;i++){if(blk[i])continue;const m=od[i]*C-C/2;if(m<HARD&&!verified[i]&&!nearEnd(i))continue;pass[i]=1;
     if(!verified[i]){if(m<CL)cost[i]+=1.5*(1-Math.max(0,m-HARD)/Math.max(1,CL-HARD))+.5;else if(m<2*CL)cost[i]+=.5*(1-(m-CL)/CL)}}
-  if(opt.avoid){const av=opt.avoid,f=opt.avoidF||1.6;line(av,i=>{if(pass[i])cost[i]*=f},40)}
+  if(opt.avoid){const av=opt.avoid;line(av,i=>{if(pass[i])cost[i]*=1.6},40)}
   // start or destination inside a blocked area (a mooring, a zone, GPS error): leave it by the shortest way, and say so
   const warn=[],escape=(s,lab)=>{if(pass[s])return true;const lim=S.esc/C,pr=new Int32Array(N).fill(-2),Q=[s];pr[s]=-1;let hit=-1;
     for(let h=0;h<Q.length&&hit<0;h++){const i=Q[h],x=i%W,y=i/W|0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;if(pr[j]!==-2)continue;
@@ -2147,12 +2147,9 @@ function planTrips(a,b){const A=[a.lat,a.lng],B=[b.lat,b.lng];GRID_LAST=null;let
   const Q={quietA:!!(a.id&&a.id!=='me'&&D.spots.some(x=>x.id===a.id)),quietB:!!(b.id&&D.spots.some(x=>x.id===b.id))};
   try{R=gridRoute(A,B,Q)}catch(e){ERRS.push('grid: '+e.message);R={fail:'Routing error: '+e.message}}
   if(R&&!R.fail){const t1=gridTrip(R,'now'),out=[t1];
-    let tp=null;try{tp=prefPassTrip(A,B,Q,t1)}catch(e){ERRS.push('preferred pass: '+e.message)}if(tp)return[tp,t1];
-    // always two suggestions, the two shortest different ways: the second is searched with the first one made costlier (more and more until it differs)
-    const P1=t1.legs.flatMap(l=>l.pts);
-    for(const f of [1.6,3,8]){let R2=null;try{R2=gridRoute(A,B,Object.assign({avoid:P1,avoidF:f},Q))}catch(e){}if(!R2||R2.fail)break;const t2=gridTrip(R2,'now'),P2=t2.legs.flatMap(l=>l.pts);
-      const near=P2.filter(q=>segDistM(q,P1)<30).length/Math.max(1,P2.length);if(near<.7){out.push(t2);break}}
-    out.sort((x,y)=>x.len-y.len);
+    try{const tp=prefPassTrip(A,B,Q,t1);if(tp)return[tp,t1]}catch(e){ERRS.push('preferred pass: '+e.message)}
+    if(R.ms<1500)try{const R2=gridRoute(A,B,Object.assign({avoid:R.legs.flatMap(l=>l.pts)},Q));if(R2&&!R2.fail){const t2=gridTrip(R2,'now');const near=t2.legs.flatMap(l=>l.pts).filter(q=>segDistM(q,t1.legs.flatMap(l=>l.pts))<30).length/Math.max(1,t2.legs.flatMap(l=>l.pts).length);
+      if(t2.len<=t1.len*1.15&&near<.7)out.push(t2)}}catch(e){}
     return out}
   const why=R&&R.fail;let later=null;
   try{const keep=PCT;PCT=100;let R3=null;try{R3=gridRoute(A,B,Q)}finally{PCT=keep}if(R3&&!R3.fail){const t=gridTrip(R3,'later');const pct=tidePct();if(t.req>pct){t.at=nextAtLeast(t.req);later=t}}}catch(e){}
