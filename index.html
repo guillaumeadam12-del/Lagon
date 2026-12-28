@@ -572,7 +572,7 @@ body.hup .leaflet-control-container{display:none}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v262 · 28 Dec 21:30';
+const KEY='lagon.grandbaie.v14',APPV='v263 · 28 Dec 20:05';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1882,6 +1882,7 @@ function openPassage(id){
   <label class="f" for="pMT">Minimum tide for recommended passage (%)</label><input id="pMT" type="number" step="5" min="0" max="100" inputmode="numeric" placeholder="e.g. 40" value="${esc(p.minTide??'')}">
   <label class="f" for="pD">Or: shallowest depth at lowest tide (m)</label><input id="pD" type="number" step="0.1" inputmode="decimal" value="${esc(p.minDepth)}">
   <label class="f" style="display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #e7dac6;border-radius:10px;padding:12px;margin-top:12px"><input id="pSlow" type="checkbox" style="width:22px;height:22px"${p.alwaysSlow?' checked':''}> Slow speed anytime</label>
+  <label class="f" style="display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #e7dac6;border-radius:10px;padding:12px;margin-top:8px"><input id="pPref" type="checkbox" style="width:22px;height:22px"${p.preferred?' checked':''}> <span>⭐ Preferred pass<br><small style="font-weight:400;color:var(--muted)">Automatic trips go through this pass rather than other open passes nearby (when the tide allows it)</small></span></label>
   <div style="background:#fff;border:1px solid #e7dac6;border-radius:10px;padding:12px;margin-top:12px">
     <label class="f" style="display:flex;gap:10px;align-items:center;margin:0"><input id="pWC" type="checkbox" style="width:22px;height:22px"${p.wxCheck!==false?' checked':''}><span><b>Weather check</b><br><span class="note">🟢 / 🟡 / 🔴 on the map from the wind, gusts and swell forecast</span></span></label>
     ${p.wxCheck!==false?`<p style="margin:8px 0 0">${exitCheckHtml(p)}</p>`:''}
@@ -1913,7 +1914,7 @@ ACTIONS.limDefault=id=>{const p=D.passages.find(x=>x.id===id);readLim(p);const L
   D.passages.forEach(q=>{q.lim={};delete q.exitMaxWind;delete q.exitMaxSwell});save();drawMap();openPassage(id);flash('Thresholds applied to all passes')};
 ACTIONS.knobOff=k=>{const kn=$('kn_'+k);if(kn)knobSet(kn,null)};
 ACTIONS.limReset=id=>{const p=D.passages.find(x=>x.id===id);p.lim={};delete p.exitMaxWind;delete p.exitMaxSwell;save();drawMap();openPassage(id)};
-ACTIONS.savePass=id=>{const p=D.passages.find(x=>x.id===id);p.name=$('pN').value.trim()||'Passage';p.exitAlert=$('pXA').checked;p.lagoonEnd=$('pXS').value;p.wxCheck=$('pWC').checked;readLim(p);if(wxOn(p)&&!WX)loadWx();const v=$('pD').value;p.minDepth=v===''?'':+v;p.notes=$('pO').value;{const t=$('pMT').value;p.minTide=t===''?'':Math.max(0,Math.min(100,+t))}p.width=Math.max(4,+$('pW').value||15);p.alwaysSlow=$('pSlow').checked;save();drawMap();render();closeModal()};
+ACTIONS.savePass=id=>{const p=D.passages.find(x=>x.id===id);if($('pPref'))p.preferred=$('pPref').checked;p.name=$('pN').value.trim()||'Passage';p.exitAlert=$('pXA').checked;p.lagoonEnd=$('pXS').value;p.wxCheck=$('pWC').checked;readLim(p);if(wxOn(p)&&!WX)loadWx();const v=$('pD').value;p.minDepth=v===''?'':+v;p.notes=$('pO').value;{const t=$('pMT').value;p.minTide=t===''?'':Math.max(0,Math.min(100,+t))}p.width=Math.max(4,+$('pW').value||15);p.alwaysSlow=$('pSlow').checked;save();drawMap();render();closeModal()};
 function openRoute(id){
   const r=D.routes.find(x=>x.id===id);if(!r)return;const act=pickVariant(r),pct=tidePct(),ch=nextVariantChange(r);
   const all=r.variants.flatMap(v=>v.points);if(all.length)map.fitBounds(all,{padding:[40,40],maxZoom:16});
@@ -2049,8 +2050,8 @@ function gridRoute(A,B,opt){opt=opt||{};const S=GRS(),pct=tidePct(),t0=performan
   // lagoon areas
   D.zones.forEach(z=>{if(z.type==='lagoon'&&inBox(z.points))scan(z.points,i=>{lag[i]=1})});
   // verified water: passes (open ones preferred, closed ones blocked) and routes (preferred when their tide window allows)
-  const pr=[];PA().forEach(p=>{if(p.points.length<2||!inBox(p.points))return;let ch;try{ch=channel(p)}catch(e){return}const st=passStatus(p).c,id=TAGS.push({k:'pass',o:p})-1;
-    for(let k=0;k<p.points.length-1;k++)scan([ch.Lf[k],ch.Lf[k+1],ch.Rt[k+1],ch.Rt[k]],i=>{verified[i]=1;if(st==='no'){blk[i]=1;why[i]=5}else{tag[i]=id;pr.push(i)}})});
+  PA().forEach(p=>{if(p.points.length<2||!inBox(p.points))return;let ch;try{ch=channel(p)}catch(e){return}const st=passStatus(p).c,id=TAGS.push({k:'pass',o:p})-1;
+    for(let k=0;k<p.points.length-1;k++)scan([ch.Lf[k],ch.Lf[k+1],ch.Rt[k+1],ch.Rt[k]],i=>{verified[i]=1;if(st==='no'){blk[i]=1;why[i]=5}else tag[i]=id})});
   RA().forEach(r=>r.variants.forEach(v=>{if(v.points.length<2||!inBox(v.points))return;const ok=pct>=vMin(v)&&pct<=vMax(v)&&lineReq(v.points,false).req!==Infinity,w=vW(v);
     const hw=w?Math.max(8,Math.min(60,(w.l.reduce((a,x)=>a+(+x||0),0)+w.r.reduce((a,x)=>a+(+x||0),0))/w.l.length/2)):20,id=TAGS.push({k:'route',o:r,v})-1;
     line(v.points,i=>{verified[i]=1;if(ok&&!tag[i]){tag[i]=id}},hw);(v.depths||[]).forEach(d=>{const i=cellOf(d);if(i>=0)known[i]=1})}));
@@ -2126,12 +2127,23 @@ function gridRoute(A,B,opt){opt=opt||{};const S=GRS(),pct=tidePct(),t0=performan
 function gridTrip(R,when){const legs=R.legs,req=Math.max(0,...legs.map(l=>l.req)),mx=Math.min(100,...legs.map(l=>l.max));
   return{cost:legs.reduce((a,l)=>a+l.len/1852/l.kn*60,0),legs,len:legs.reduce((s,l)=>s+l.len,0),req,max:mx,warn:[...new Set(R.warn.concat(legs.flatMap(l=>l.warn)))],startWarn:R.warn,
     sig:legs.filter(l=>l.kind!=='hop').map(l=>l.name).join('|')||'direct',when,engine:GRID_V}}
+// ⭐ Preferred passes: the engine works out the way start → pass → destination (the pass in the direction that suits) and keeps it
+// first when it is not more than the allowance (3 km) longer than the free way; the free way stays as the other option
+function prefPassTrip(A,B,Q,t1){if(!featOn('passPref'))return null;const ALLOW=(+featV('passPrefKm')||3)*1000,P1=t1.legs.flatMap(l=>l.pts);
+  const cand=PA().filter(p=>p.preferred&&p.points.length>1&&passStatus(p).c!=='no'&&!t1.legs.some(l=>l.kind==='pass'&&l.uid===p.id)&&Math.min(segDistM(p.points[0],P1),segDistM(p.points[p.points.length-1],P1))<=ALLOW/2);
+  let best=null;cand.forEach(p=>[p.points,p.points.slice().reverse()].forEach(PP=>{const e0=PP[0],e1=PP[PP.length-1];
+    const Ra=gridRoute(A,e0,{quietA:Q.quietA,quietB:true});if(!Ra||Ra.fail)return;const Rb=gridRoute(e1,B,{quietA:true,quietB:Q.quietB});if(!Rb||Rb.fail)return;
+    const pr=passReq(p),leg={kind:'pass',name:p.name,uid:p.id,len:routeLen(PP),kn:p.alwaysSlow?5:8,req:pr===Infinity?0:pr,max:100,pts:PP.slice(),warn:[]};
+    const LG=[];Ra.legs.concat([leg],Rb.legs).forEach(l=>{const q=LG[LG.length-1];if(q&&q.kind===l.kind&&q.name===l.name){q.pts=q.pts.concat(l.pts.slice(1));q.len+=l.len;q.req=Math.max(q.req,l.req);q.warn=[...new Set(q.warn.concat(l.warn))]}else LG.push(Object.assign({},l,{pts:l.pts.slice()}))});
+    const t=gridTrip({legs:LG,warn:Ra.warn.concat(Rb.warn)},'now');t.prefPass=p.name;if(!best||t.len<best.len)best=t}));
+  return best&&best.len<=t1.len+ALLOW?best:null}
 // The only trip planner: the grid engine now; if nothing is possible at this tide, the same engine at high tide tells when it opens
 function planTrips(a,b){const A=[a.lat,a.lng],B=[b.lat,b.lng];GRID_LAST=null;let R=null;
   // a spot is a known place (a jetty, a mooring): leaving it needs no warning; a GPS position or a point on the map does
   const Q={quietA:!!(a.id&&a.id!=='me'&&D.spots.some(x=>x.id===a.id)),quietB:!!(b.id&&D.spots.some(x=>x.id===b.id))};
   try{R=gridRoute(A,B,Q)}catch(e){ERRS.push('grid: '+e.message);R={fail:'Routing error: '+e.message}}
   if(R&&!R.fail){const t1=gridTrip(R,'now'),out=[t1];
+    try{const tp=prefPassTrip(A,B,Q,t1);if(tp)return[tp,t1]}catch(e){ERRS.push('preferred pass: '+e.message)}
     if(R.ms<1500)try{const R2=gridRoute(A,B,Object.assign({avoid:R.legs.flatMap(l=>l.pts)},Q));if(R2&&!R2.fail){const t2=gridTrip(R2,'now');const near=t2.legs.flatMap(l=>l.pts).filter(q=>segDistM(q,t1.legs.flatMap(l=>l.pts))<30).length/Math.max(1,t2.legs.flatMap(l=>l.pts).length);
       if(t2.len<=t1.len*1.15&&near<.7)out.push(t2)}}catch(e){}
     return out}
@@ -2198,7 +2210,7 @@ ACTIONS.tripShowKeep=i=>ACTIONS.tripShow(i,false,true);
 ACTIONS.tripShow=(i,all,keep)=>{if(!navPaid()&&!tripFree(TRIP)){TRIP.sel=+i;TRIP.focus=false;drawMap();return navPaywall(TRIP.results[+i])}TRIP.sel=+i;TRIP.focus=true;closeModal();$('sheet').classList.add('min');sizeSheet();const r=TRIP.results[TRIP.sel];drawMap();
   if(!keep)map.fitBounds((all?TRIP.results:[r]).flatMap(x=>x.legs.flatMap(l=>l.pts)),{paddingTopLeft:[30,170],paddingBottomRight:[70,$('sheet').offsetHeight+30]});
   const n=TRIP.results.length;
-  sticky(`<div>${r.startWarn&&r.startWarn.length?'<div style="background:#fdecec;color:#a61b1b;border-radius:8px;padding:4px 8px;margin-bottom:4px;font-size:13px">⚠ '+r.startWarn.map(esc).join('<br>⚠ ')+'</div>':''}${!navPaid()&&tripFree(TRIP)?'<b style="background:#2b9a5f;color:#fff;padding:1px 6px;border-radius:6px">🎁 Free route</b> ':''}${esc(TRIP.a.label)} → ${esc(TRIP.b.label)}: <b>${fmtMin(r.cost)}</b> · ${(r.len/1852).toFixed(2)} NM${r.when==='later'?` <b style="color:#fff;background:#a61b1b;padding:1px 6px;border-radius:6px">⚠ needs ${r.req}% tide</b>`:''}${r.when==='later'?'':sunWarn(nowMs()+r.cost*6e4)}${tripExitWarn(r)}</div>${n>1?`<div class="waybar">${TRIP.results.map((x,k)=>`<button data-t="pick" data-i="${k}" class="${k===TRIP.sel?'on':''}${x.when==='later'?' late':''}">${k===TRIP.sel?'✓ ':''}${fmtMin(x.cost)}${x.when==='later'?' ⚠'+x.req+'%':''}</button>`).join('')}</div>`:''}<div class="bb"><button data-t="nav" style="background:#7b2cbf;color:#fff">Navigate</button><button data-t="sim">Simulate</button><button data-t="open">Other ways</button><button data-t="clear">Clear</button></div>`)};
+  sticky(`<div>${r.startWarn&&r.startWarn.length?'<div style="background:#fdecec;color:#a61b1b;border-radius:8px;padding:4px 8px;margin-bottom:4px;font-size:13px">⚠ '+r.startWarn.map(esc).join('<br>⚠ ')+'</div>':''}${!navPaid()&&tripFree(TRIP)?'<b style="background:#2b9a5f;color:#fff;padding:1px 6px;border-radius:6px">🎁 Free route</b> ':''}${esc(TRIP.a.label)} → ${esc(TRIP.b.label)}${r.prefPass?' <span style="opacity:.9">via ⭐ '+esc(r.prefPass)+'</span>':''}: <b>${fmtMin(r.cost)}</b> · ${(r.len/1852).toFixed(2)} NM${r.when==='later'?` <b style="color:#fff;background:#a61b1b;padding:1px 6px;border-radius:6px">⚠ needs ${r.req}% tide</b>`:''}${r.when==='later'?'':sunWarn(nowMs()+r.cost*6e4)}${tripExitWarn(r)}</div>${n>1?`<div class="waybar">${TRIP.results.map((x,k)=>`<button data-t="pick" data-i="${k}" class="${k===TRIP.sel?'on':''}${x.when==='later'?' late':''}">${k===TRIP.sel?'✓ ':''}${fmtMin(x.cost)}${x.when==='later'?' ⚠'+x.req+'%':''}</button>`).join('')}</div>`:''}<div class="bb"><button data-t="nav" style="background:#7b2cbf;color:#fff">Navigate</button><button data-t="sim">Simulate</button><button data-t="open">Other ways</button><button data-t="clear">Clear</button></div>`)};
 function tripNav(r,simIt){startNav(TRIP.a.label+' → '+TRIP.b.label,r.legs.flatMap((l,i)=>i?l.pts.slice(1):l.pts),r.legs.flatMap(l=>{const n=l.pts.length-1;return Array.from({length:n},(_,k)=>l.kind==='pass'?'slow':'plane')}),false,null,simIt);
   if(NAV){NAV.dest=TRIP.b}
   if(simIt&&NAV){NAV.simKn=Math.round(r.len/1852/(r.cost/60))||10;simStart()}}
@@ -2350,7 +2362,7 @@ function render(){
 function backupData(why){try{localStorage.setItem(KEY+'.backup',JSON.stringify({t:Date.now(),why,d:D}))}catch(e){}}
 ACTIONS.restoreBackup=()=>{try{const b=JSON.parse(localStorage.getItem(KEY+'.backup'));const cur=D;D=b.d;localStorage.setItem(KEY+'.backup',JSON.stringify({t:Date.now(),why:'before restore',d:cur}));save();drawMap();render();closeModal();flash('Previous data restored')}catch(e){flash('No backup found')}};
 ACTIONS.doReset=()=>{backupData('before reset');D=JSON.parse(JSON.stringify(SAMPLE));save();drawMap();render();closeModal()};
-function passList(){return D.passages.slice().sort((a,b)=>(a.off?1:0)-(b.off?1:0)).map(p=>{const s=passStatus(p);if(p.off)return `<div class="row off" data-pass="${p.id}"><div class="t"><b>${esc(p.name)}</b><small>⏸ Deactivated · tap to switch it back on</small></div><span aria-hidden="true">›</span></div>`;return `<div class="row" data-pass="${p.id}"><div class="t"><b>${esc(p.name)}</b><small>${p.alwaysSlow?'Slow speed · ':''}${hasMinTide(p)?'Recommended from '+p.minTide+'% tide':p.minDepth===''?'Set its minimum tide or depth':'Min '+p.minDepth+' m at low tide'+(s.w!=null?' · '+s.w.toFixed(2)+' m now':'')}</small></div>${(()=>{const c=wxOn(p)&&exitCheck(p);return c?`<span title="Weather" style="font-size:18px;margin-right:6px">${['🟢','🟡','🔴'][c.lvl]}</span>`:''})()}<span class="st ${s.c}">${s.t}</span></div>`}).join('')}
+function passList(){return D.passages.slice().sort((a,b)=>(a.off?1:0)-(b.off?1:0)).map(p=>{const s=passStatus(p);if(p.off)return `<div class="row off" data-pass="${p.id}"><div class="t"><b>${esc(p.name)}</b><small>⏸ Deactivated · tap to switch it back on</small></div><span aria-hidden="true">›</span></div>`;return `<div class="row" data-pass="${p.id}"><div class="t"><b>${p.preferred?'⭐ ':''}${esc(p.name)}</b><small>${p.preferred?'Preferred pass · ':''}${p.alwaysSlow?'Slow speed · ':''}${hasMinTide(p)?'Recommended from '+p.minTide+'% tide':p.minDepth===''?'Set its minimum tide or depth':'Min '+p.minDepth+' m at low tide'+(s.w!=null?' · '+s.w.toFixed(2)+' m now':'')}</small></div>${(()=>{const c=wxOn(p)&&exitCheck(p);return c?`<span title="Weather" style="font-size:18px;margin-right:6px">${['🟢','🟡','🔴'][c.lvl]}</span>`:''})()}<span class="st ${s.c}">${s.t}</span></div>`}).join('')}
 function tideCurve(){
   if(!live())return'';const W=320,H=56,from=Date.now()-2*3600e3,to=Date.now()+24*3600e3;
   const lo=Math.min(...TIDE.h),hi=Math.max(...TIDE.h),X=ms=>((ms-from)/(to-from)*W).toFixed(1),Y=v=>(H-6-(v-lo)/(hi-lo||1)*(H-14)).toFixed(1);
@@ -2847,6 +2859,8 @@ const FEAT=[
  {t:'Navigation',s:'Routing engine (grid)',k:'gridTurn',l:'Turning radius of the curves',d:40,u:'m'},
  {t:'Navigation',s:'Routing engine (grid)',k:'gridUnknown',l:'Lagoon water with no zone, depth or route: cost ×',d:1.6,u:''},
  {t:'Navigation',s:'Routing engine (grid)',k:'gridRoutePref',l:'Along verified routes and open passes: cost ×',d:.7,u:''},
+ {t:'Navigation',s:'Routing engine (grid)',k:'passPref',l:'Preferred passes (⭐ in a pass): go through them rather than other open passes',d:true},
+ {t:'Navigation',s:'Routing engine (grid)',k:'passPrefKm',l:'… unless that makes the trip longer than',d:3,u:'km'},
  {t:'Navigation',s:'Routing engine (grid)',k:'gridEscape',l:'Start or destination inside a zone or on land: leave it by the shortest way, up to',d:400,u:'m'},
  {t:'Navigation',s:'Routing engine (grid)',k:'gridKn',l:'Speed off the routes (for times)',d:10,u:'kn'},
  {t:'Navigation',s:'Routing engine (grid)',k:'gridMargin',l:'Area searched around the start and the destination',d:1500,u:'m'},
