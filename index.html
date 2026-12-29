@@ -572,7 +572,7 @@ body.hup .leaflet-control-container{display:none}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v287 · 29 Dec 20:50';
+const KEY='lagon.grandbaie.v14',APPV='v288 · 29 Dec 21:05';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2637,7 +2637,7 @@ $('navStop').onclick=stopNav;$('rerouteBtn').onclick=reroute;
 // up to drawn coastlines and reef lines, blocking zones (no-go, rocks, shallow closed now), the land, the edges of the passes the way goes
 // through, danger / rock / rope / buoy spots and Garmin soundings too shallow now; a safety clearance is kept from all of them.
 // The width then changes progressively (it narrows before a pass and opens again after it) but never beyond the free water.
-const CORS=()=>({on:featOn('corOn'),w:Math.max(20,+featV('corW')||100),wOut:Math.max(20,+featV('corWOut')||300),clear:Math.max(0,+(featV('corClear')??5)),clearP:Math.max(0,+(featV('corClearPass')??2)),minW:Math.max(2,+featV('corMinW')||8),taper:Math.max(.05,+featV('corTaper')||.25),look:Math.max(10,+featV('corLook')||80),step:5});
+const CORS=()=>({passShape:featOn('corPassShape'),on:featOn('corOn'),w:Math.max(20,+featV('corW')||100),wOut:Math.max(20,+featV('corWOut')||300),clear:Math.max(0,+(featV('corClear')??5)),clearP:Math.max(0,+(featV('corClearPass')??2)),minW:Math.max(2,+featV('corMinW')||8),taper:Math.max(.05,+featV('corTaper')||.25),look:Math.max(10,+featV('corLook')||80),step:5});
 function navCorridor(P0,opt){const S=CORS();if(P0.length<2)return null;const H=Math.max(S.w,S.wOut,800)/2,R=H+S.clear,lat0=P0[0][0],ln0=P0[0][1],kx=111320*Math.cos(lat0*Math.PI/180),ky=110540;
   const XY=q=>[(q[1]-ln0)*kx,(q[0]-lat0)*ky],LL=v=>[lat0+v[1]/ky,ln0+v[0]/kx];
   // dense points along the way (the corners and curves kept), with the index of the original piece for the speeds
@@ -2658,7 +2658,7 @@ function navCorridor(P0,opt){const S=CORS();if(P0.length<2)return null;const H=M
   // (a way that only cuts the corner of a pass does not count: at least 30 m, or half the pass, inside it); its edges limit only inside it
   const used=[],PPs=[];PA().forEach(p=>{if(p.points.length<2)return;let ch;try{ch=channel(p)}catch(e){return}const poly=ch.Lf.concat(ch.Rt.slice().reverse());let inL=0;
     for(let i=1;i<pts.length;i++)if(inPoly(pts[i],poly))inL+=S.step;if(inL<Math.min(30,routeLen(p.points)/2))return;used.push(p);const PP={V:poly.map(XY),closed:true};
-    [ch.Lf,ch.Rt].forEach(E=>{const n0=shapes.length;addLine(E,false,'pass');if(shapes.length>n0){shapes[n0].within=PP;PPs.push(PP)}})});
+    if(S.passShape)[ch.Lf,ch.Rt].forEach(E=>{const n0=shapes.length;addLine(E,false,'pass');if(shapes.length>n0){shapes[n0].within=PP;PPs.push(PP)}})});
   D.spots.forEach(sp=>{const r={danger:12,rock:10,rope:6,buoy:3}[sp.type];if(r)addPt([sp.lat,sp.lng],r,'mark')});
   try{if(typeof GAR!=='undefined'&&GAR.data){const g=GAR.data,corr=GAR.corr||garCorr(),need=(+D.settings.down||0)+(+D.settings.margin||0),rng=live()?TIDE.hi-TIDE.lo:(+D.settings.range||.6),now=pct/100*rng;
     for(let k=0;k<g.n;k++){if(g.raw[k]-(corr[g.ti[k]]||0)+now<need)addPt([g.la[k],g.lo[k]],2.5,'depth')}}}catch(e){}
@@ -2667,7 +2667,7 @@ function navCorridor(P0,opt){const S=CORS();if(P0.length<2)return null;const H=M
   // inside the lagoon: 100 m; outside: 300 m
   const lagP=D.zones.filter(z=>z.type==='lagoon'&&z.points.length>2&&z.points.some(q=>inB(XY(q)))),inLag=pts.map(q=>lagP.some(z=>inPoly(q,z.points)));
   // inside a pass the corridor is the pass itself: its full usable width (wider or narrower than 100 m), limited by its two sides
-  const passPolys=used.map(p=>{const ch=channel(p);return ch.Lf.concat(ch.Rt.slice().reverse())}),inPs=pts.map(q=>passPolys.some(P=>inPoly(q,P)));
+  const passPolys=used.map(p=>{const ch=channel(p);return ch.Lf.concat(ch.Rt.slice().reverse())}),inPs=pts.map(q=>S.passShape&&passPolys.some(P=>inPoly(q,P))); // off: the corridor keeps its normal width through a pass too
   const n=X.length,rawL=new Float32Array(n),rawR=new Float32Array(n),why=new Array(n);
   for(let i=0;i<n;i++){const a=X[Math.max(0,i-1)],b=X[Math.min(n-1,i+1)],dl=Math.hypot(b[0]-a[0],b[1]-a[1])||1,t=[(b[0]-a[0])/dl,(b[1]-a[1])/dl],nl=[-t[1],t[0]],o=X[i];
     const Hi=inPs[i]?400:inLag[i]?S.w/2:S.wOut/2,Ri=Hi+S.clear,gk=Math.ceil(Ri/G),cand=[],ca=Math.floor((o[0]-x0)/G),cb=Math.floor((o[1]-y0)/G),seen=new Set();for(let A=ca-gk;A<=ca+gk;A++)for(let B=cb-gk;B<=cb+gk;B++){const c=cells.get(B*gw+A);if(c)for(const q of c)if(!seen.has(q)){seen.add(q);cand.push(q)}}
@@ -3121,6 +3121,7 @@ const FEAT=[
  {t:'Navigation',s:'Routing engine (grid)',k:'gridUnknown',l:'Lagoon water with no zone, depth or route: cost ×',d:1.6,u:''},
  {t:'Navigation',s:'Routing engine (grid)',k:'gridRoutePref',l:'Along verified routes and open passes: cost ×',d:.7,u:''},
  {t:'Navigation',s:'Navigation corridor',k:'corOn',l:'Corridor around the way, adapting to passes, reefs, rocks, land, depths and markers',d:true},
+ {t:'Navigation',s:'Navigation corridor',k:'corPassShape',l:'Inside a pass, the corridor takes the pass width (off: normal width, only reefs, rocks and land limit it)',d:false},
  {t:'Navigation',s:'Navigation corridor',k:'corW',l:'Corridor width inside the lagoon',d:100,u:'m'},
  {t:'Navigation',s:'Navigation corridor',k:'corWOut',l:'Corridor width outside the lagoon',d:300,u:'m'},
  {t:'Navigation',s:'Navigation corridor',k:'corClear',l:'Safety clearance from reefs, rocks, pass edges and markers',d:5,u:'m'},
