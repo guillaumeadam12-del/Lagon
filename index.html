@@ -572,7 +572,7 @@ body.hup .leaflet-control-container{display:none}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v280 · 29 Dec 00:20';
+const KEY='lagon.grandbaie.v14',APPV='v281 · 29 Dec 19:10';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2239,11 +2239,27 @@ function secondPassTrip(A,B,Q,t1){const used=new Set(t1.legs.filter(l=>l.kind===
     const t=gridTrip(R,'now');if(!t.legs.some(l=>l.kind==='pass'&&l.uid===p.id))return;t.viaPass=p.name;if(!best||t.len<best.len)best=t});return best};
   const best=tryAll(true)||tryAll(false);
   return best}
+// Rule: from outside the lagoon to inside it (or the other way), the way crosses the reef by one of YOUR passes, the best one:
+// the passes closest to the line from start to destination are each tried (way forced through the middle of the pass), and the
+// quickest is kept when the way found on its own uses no pass, or is longer than going by that pass
+function inLagoon(q){return D.zones.some(z=>z.type==='lagoon'&&z.points.length>2&&inPoly(q,z.points))}
+function passCrossTrip(A,B,Q,t1){if(!featOn('passCross'))return null;
+  // which side each end is on, judged on the water the way leaves from / arrives in (a jetty or a beach is on land, its water is not)
+  const P=t1.legs.flatMap(l=>l.pts),dA=q=>L.latLng(q).distanceTo(A),dB=q=>L.latLng(q).distanceTo(B);
+  const qa=P.find(q=>dA(q)>80)||A,qb=P.slice().reverse().find(q=>dB(q)>80)||B,sa=inLagoon(A)||inLagoon(qa),sb=inLagoon(B)||inLagoon(qb),t1Uses=t1.legs.some(l=>l.kind==='pass');const far=L.latLng(A).distanceTo(B)>8000;if((sa===sb&&!t1Uses)||(far&&t1Uses))return null; // (long trips: only for a real reef crossing, to keep the phone quick) also when the way goes through passes anyway: the best of the nearest ones
+  const dm=(a,b)=>L.latLng(a).distanceTo(b),mid=p=>p.points[Math.floor(p.points.length/2)];
+  const C=PA().filter(p=>p.points.length>1&&passStatus(p).c!=='no').map(p=>({p,d:dm(A,mid(p))+dm(mid(p),B)})).sort((x,y)=>x.d-y.d).slice(0,far?1:Math.max(1,+featV('passCrossN')||3));
+  let best=null;for(const {p} of C){const g=passGate(p);if(!g)continue;let R=null;try{R=gridRouteC(A,B,Object.assign({gate:g},Q))}catch(e){continue}if(!R||R.fail)continue;
+    const t=gridTrip(R,'now');t.viaPass=p.name;if(!best||t.cost<best.cost)best=t}
+  if(!best)return null;if(t1Uses&&t1.cost<=best.cost*1.05)return null;if(!t1Uses&&sa===sb)return null;return best}
 function prefPassTrip(A,B,Q,t1){if(!featOn('passPref'))return null;const ALLOW=(+featV('passPrefKm')||3)*1000,P1=t1.legs.flatMap(l=>l.pts);
   const cand=PA().filter(p=>p.preferred&&p.points.length>1&&passStatus(p).c!=='no'&&!t1.legs.some(l=>l.kind==='pass'&&l.uid===p.id)&&Math.min(segDistM(p.points[0],P1),segDistM(p.points[p.points.length-1],P1))<=ALLOW/2);
   let best=null;cand.forEach(p=>{const gate=passGate(p);if(!gate)return;
     const R=gridRouteC(A,B,Object.assign({gate},Q));if(!R||R.fail)return;const t=gridTrip(R,'now');t.prefPass=p.name;if(!best||t.len<best.len)best=t});
-  return best&&best.len<=t1.len+ALLOW?best:null}
+  // the preferred pass replaces a crossing, it never adds one (out by one pass and back in by another makes no sense), and it is
+  // never a big detour: at most the allowance, and at most 30% longer than the way found on its own
+  const np=t=>new Set(t.legs.filter(l=>l.kind==='pass').map(l=>l.uid)).size;
+  return best&&best.len<=t1.len+Math.min(ALLOW,t1.len*.3)&&np(best)<=Math.max(1,np(t1))?best:null}
 // The only trip planner: the grid engine now; if nothing is possible at this tide, the same engine at high tide tells when it opens
 // Same search, same answer: the last results are kept (start, destination, options, tide and map data all in the key)
 const GR_CACHE=new Map();
@@ -2265,7 +2281,8 @@ function planTrips0(a,b,mode){const A=[a.lat,a.lng],B=[b.lat,b.lng];GRID_LAST=nu
   // a spot is a known place (a jetty, a mooring): leaving it needs no warning; a GPS position or a point on the map does
   const Q={quietA:!!(a.id&&a.id!=='me'&&D.spots.some(x=>x.id===a.id)),quietB:!!(b.id&&D.spots.some(x=>x.id===b.id))};if(a.head)Q.head=a.head;
   try{R=gridRouteC(A,B,Q)}catch(e){ERRS.push('grid: '+e.message);R={fail:'Routing error: '+e.message}}
-  if(R&&!R.fail){const t1=gridTrip(R,'now'),out=[t1];if(mode==='lite')return out;
+  if(R&&!R.fail){let t1=gridTrip(R,'now');if(mode!=='lite')try{const tc=passCrossTrip(A,B,Q,t1);if(tc)t1=tc}catch(e){ERRS.push('pass crossing: '+e.message)}
+    const out=[t1];if(mode==='lite')return out;
     try{const tp=prefPassTrip(A,B,Q,t1);if(tp)return[tp,t1]}catch(e){ERRS.push('preferred pass: '+e.message)}
     if(mode==='nav')return out;
     out.push(...planSecond(A,B,Q,t1,out));return out}
@@ -2670,7 +2687,8 @@ function navCorridor(P0,opt){const S=CORS();if(P0.length<2)return null;const H=M
   // the narrowest place (the ends excluded: a jetty, a beach) and why
   // inside a pass you drew, its drawn width is the channel you chose: only reefs, rocks, land, depths and markers can make a way 'too narrow'
   const byPass=new Uint8Array(n);for(let i=0;i<n;i++){if(why[i]!=='pass')continue;for(let j=Math.max(0,i-M);j<=Math.min(n-1,i+M);j++)byPass[j]=1}for(let i=0;i<n;i++)if(inPs[i])byPass[i]=1;
-  let core={w:Infinity,i:0};const skipEnd=Math.min(60+S.look,cum[n-1]/4);for(let i=0;i<n;i++)if(!byPass[i]&&cum[i]>skipEnd&&cum[n-1]-cum[i]>skipEnd){const w=l[i]+r[i];if(w<core.w)core={w,i}}
+  // judged on the real free water at each point (not on the smoothed corridor, which is narrower by design near a restriction)
+  let core={w:Infinity,i:0};const skipEnd=Math.min(60,cum[n-1]/4);for(let i=0;i<n;i++)if(!inPs[i]&&why[i]!=='pass'&&cum[i]>skipEnd&&cum[n-1]-cum[i]>skipEnd){const w=rawL[i]+rawR[i];if(w<core.w)core={w,i}}
   return{pts,seg,lag:inLag,rawL,rawR,l:Array.from(l),r:Array.from(r),k:pts.map(()=>true),lookup:true,cum,minW:core.w===Infinity?mn.w:core.w,minAt:pts[core.w===Infinity?mn.i:core.i],minWhy:why[core.w===Infinity?mn.i:core.i]||'',
     minAlong:cum[core.w===Infinity?mn.i:core.i],need:S.minW,passes:used.map(p=>p.name),passIds:used.filter((p,k)=>!inPoly(pts[0],passPolys[k])&&!inPoly(pts[pts.length-1],passPolys[k])).map(p=>p.id),ok:(core.w===Infinity?mn.w:core.w)>=S.minW}}
 const COR_WHY={pass:'the edges of the pass',reef:'a reef line',coast:'a coastline',zone:'a reef or rock zone',land:'the land',mark:'a marked danger or buoy',depth:'shallow soundings'};
@@ -3087,6 +3105,8 @@ const FEAT=[
  {t:'Navigation',s:'Navigation corridor',k:'corTaper',l:'How fast the corridor narrows and opens again (metres of width per metre travelled)',d:.25},
  {t:'Navigation',s:'Navigation corridor',k:'corLook',l:'Look-ahead: the corridor anticipates restrictions this far before and after them (smooth edges, close obstacles counted as one)',d:80,u:'m'},
  {t:'Navigation',s:'Navigation corridor',k:'corShow',l:'Show the corridor of the chosen way on the map',d:true},
+ {t:'Navigation',s:'Routing engine (grid)',k:'passCross',l:'From outside the lagoon to inside (or back): always through one of your passes, the quickest',d:true},
+ {t:'Navigation',s:'Routing engine (grid)',k:'passCrossN',l:'… number of nearest passes tried',d:3},
  {t:'Navigation',s:'Routing engine (grid)',k:'passWalls',l:'Passes are channels: in by one end, out by the other, never across or through a side',d:true},
  {t:'Navigation',s:'Routing engine (grid)',k:'passAlign',l:'Passes: line up with the pass before its entrance, follow its shape, leave it progressively',d:true},
  {t:'Navigation',s:'Routing engine (grid)',k:'passCentre',l:'… along the middle of the pass (off: where the search crossed it)',d:true},
