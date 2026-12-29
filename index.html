@@ -572,7 +572,7 @@ body.hup .leaflet-control-container{display:none}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v282 · 29 Dec 19:50';
+const KEY='lagon.grandbaie.v14',APPV='v283 · 29 Dec 20:10';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2151,6 +2151,11 @@ function gridRoute1(A,B,opt){opt=opt||{};const S=GRS(),pct=tidePct(),t0=performa
       const La=XYm(ch.Lf[kb]),Ra=XYm(ch.Rt[kb]),Mm=XYm(mid),vx=Ra[0]-La[0],vy=Ra[1]-La[1];let f=((Mm[0]-La[0])*vx+(Mm[1]-La[1])*vy)/((vx*vx+vy*vy)||1);
       let lo=0;for(let k=0;k<n;k++){const w=dM(ch.Lf[k],ch.Rt[k]);lo=Math.max(lo,w>0?S.cp/w:.5)}f=S.centre||lo>=.5?.5:Math.max(lo,Math.min(1-lo,f)); // centred: the widest, most even corridor
       let Qp=ch.Lf.map((l,k)=>[l[0]+(ch.Rt[k][0]-l[0])*f,l[1]+(ch.Rt[k][1]-l[1])*f]);if(dM(raw[R.i0],Qp[0])>dM(raw[R.i0],Qp[Qp.length-1]))Qp.reverse();
+      // the drawn centre line has the small wobbles of a hand drawing: keep only its real bends (Douglas-Peucker, tolerance a quarter
+      // of the pass's narrowest width, at most 15 m), so the way runs straight through and curves only where the pass really turns
+      {let wmin=Infinity;for(let k=0;k<n;k++)wmin=Math.min(wmin,dM(ch.Lf[k],ch.Rt[k]));const tol=Math.max(1,Math.min(15,wmin*.25)),keep=new Uint8Array(Qp.length);keep[0]=keep[Qp.length-1]=1;
+        const dp=(a,b)=>{let mi=-1,md=tol;const A2=XYm(Qp[a]),B2=XYm(Qp[b]);for(let k=a+1;k<b;k++){const P2=XYm(Qp[k]),dx=B2[0]-A2[0],dy=B2[1]-A2[1],l2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((P2[0]-A2[0])*dx+(P2[1]-A2[1])*dy)/l2)),d=Math.hypot(P2[0]-A2[0]-t*dx,P2[1]-A2[1]-t*dy);if(d>md){md=d;mi=k}}if(mi>0){keep[mi]=1;dp(a,mi);dp(mi,b)}};
+        dp(0,Qp.length-1);const Qs=Qp.filter((_,k)=>keep[k]);if(Qs.every((q,k)=>!k||los(Qs[k-1],q,9)))Qp=Qs}
       out.push(...raw.slice(cur,R.i0));
       // lead-in: on the line of the pass, before its entrance (as long as the water allows), so the boat is lined up before it gets there
       const outSave=out.slice(),uIn=unit(Qp[1],Qp[0]),uOut=unit(Qp[Qp.length-2],Qp[Qp.length-1]),q0=Qp[0],qn=Qp[Qp.length-1];let seg=Qp.slice(),inP=null,outP=null;
