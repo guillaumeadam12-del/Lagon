@@ -572,7 +572,7 @@ body.hup .leaflet-control-container{display:none}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v283 · 29 Dec 20:10';
+const KEY='lagon.grandbaie.v14',APPV='v284 · 29 Dec 20:20';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2682,11 +2682,14 @@ function navCorridor(P0,opt){const S=CORS();if(P0.length<2)return null;const H=M
   // (2) that width is then averaged along the way (smooth edges, no small notches); because the average window is shorter than the
   // look-ahead, the result never exceeds the free water anywhere; (3) the width may then change only progressively (taper)
   const M=Math.max(1,Math.round(S.look/S.step)),Wn=Math.max(1,Math.round(M*.75));
-  const smooth=A=>{let w=new Float32Array(n);for(let i=0;i<n;i++){let m=Infinity;for(let j=Math.max(0,i-M);j<=Math.min(n-1,i+M);j++)if(A[j]<m)m=A[j];w[i]=m}
-    for(let i=1;i<n;i++)w[i]=Math.min(w[i],w[i-1]+S.taper*(cum[i]-cum[i-1]));for(let i=n-2;i>=0;i--)w[i]=Math.min(w[i],w[i+1]+S.taper*(cum[i+1]-cum[i]));
+  // inside a pass the corridor is the pass itself (its own width, measured from the way to each side), not narrowed by what is around it
+  const smooth=A=>{let w=new Float32Array(n);for(let i=0;i<n;i++){if(inPs[i]){w[i]=A[i];continue}let m=Infinity;for(let j=Math.max(0,i-M);j<=Math.min(n-1,i+M);j++)if(!inPs[j]&&A[j]<m)m=A[j];w[i]=Math.min(A[i],m)}
+    // at a pass the width changes quickly (1 m per m) to the pass's own width; elsewhere progressively
+    const sl=i=>inPs[i]||(i>0&&inPs[i-1])||(i<n-1&&inPs[i+1])?Math.max(1,S.taper):S.taper;
+    for(let i=1;i<n;i++)w[i]=Math.min(w[i],w[i-1]+sl(i)*(cum[i]-cum[i-1]));for(let i=n-2;i>=0;i--)w[i]=Math.min(w[i],w[i+1]+sl(i)*(cum[i+1]-cum[i]));
     // two moving averages (half the window each): a soft, continuous change of width, still never beyond the free water
     const h=Math.max(1,Wn>>1);for(let pass=0;pass<2;pass++){const ps=new Float64Array(n+1);for(let i=0;i<n;i++)ps[i+1]=ps[i]+w[i];const o=new Float32Array(n);
-      for(let i=0;i<n;i++){const a=Math.max(0,i-h),b=Math.min(n-1,i+h);o[i]=(ps[b+1]-ps[a])/(b-a+1)}w=o}
+      for(let i=0;i<n;i++){const hh=inPs[i]?2:h,a=Math.max(0,i-hh),b=Math.min(n-1,i+hh);o[i]=(ps[b+1]-ps[a])/(b-a+1)}w=o}
     for(let i=0;i<n;i++)w[i]=Math.min(w[i],A[i]);return w};
   const l=smooth(rawL),r=smooth(rawR);let mn={w:Infinity,i:0};for(let i=0;i<n;i++){const w=l[i]+r[i];if(w<mn.w)mn={w,i}}
   // the narrowest place (the ends excluded: a jetty, a beach) and why
@@ -3114,7 +3117,7 @@ const FEAT=[
  {t:'Navigation',s:'Routing engine (grid)',k:'passCrossN',l:'… number of nearest passes tried',d:3},
  {t:'Navigation',s:'Routing engine (grid)',k:'passWalls',l:'Passes are channels: in by one end, out by the other; a side is crossed only when going round is much longer',d:true},
  {t:'Navigation',s:'Routing engine (grid)',k:'passWallCost',l:'… crossing a pass side costs as much as this many extra metres per 10 m square (soft wall: only when the way round is much longer)',d:15},
- {t:'Navigation',s:'Routing engine (grid)',k:'passAlign',l:'Passes: line up with the pass before its entrance, follow its shape, leave it progressively',d:true},
+ {t:'Navigation',s:'Routing engine (grid)',k:'passAlign',l:'Passes: follow the drawn centre line (off: the way goes freely through the pass, in by one end and out by the other)',d:false},
  {t:'Navigation',s:'Routing engine (grid)',k:'passCentre',l:'… along the middle of the pass (off: where the search crossed it)',d:true},
  {t:'Navigation',s:'Routing engine (grid)',k:'passLead',l:'… lined up this far before and after the pass (shorter where the water is too narrow)',d:80,u:'m'},
  {t:'Navigation',s:'Routing engine (grid)',k:'routeTaut',l:'Taut line: remove or move turning points for fewer, smaller turns',d:true},
