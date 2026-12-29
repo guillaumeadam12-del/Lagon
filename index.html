@@ -572,7 +572,7 @@ body.hup .leaflet-control-container{display:none}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v284 · 29 Dec 20:20';
+const KEY='lagon.grandbaie.v14',APPV='v285 · 29 Dec 20:30';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -1050,6 +1050,8 @@ function smoothLine(P,it){let a=P.map(q=>q.slice());for(let k=0;k<it;k++){const 
     for(let k=0;k<=m;k++){const t=k/m,t2=t*t,t3=t2*t,f=(c0,c1,c2,c3)=>.5*(2*c1+(-c0+c2)*t+(2*c0-5*c1+4*c2-c3)*t2+(-c0+3*c1-3*c2+c3)*t3);s.push([f(p0[0],p1[0],p2[0],p3[0]),f(p0[1],p1[1],p2[1],p3[1])])}seg.push(s)}
   const all=seg.length?seg[0].slice():a.slice();for(let i=1;i<seg.length;i++)all.push(...seg[i].slice(1));return{all,seg}}
 const _CHS=new WeakMap();
+// the pass as you see it on the map: its two smoothed edges (the routing and the corridor use these, not the rough drawn ones)
+function chanS(p,ch0){if(ch0){const it=p.points.length>40?4:3;return{Lf:smoothLine(ch0.Lf,it).all,Rt:smoothLine(ch0.Rt,it).all}}const r=chSmooth(p,channel(p));return{Lf:r.Lf,Rt:r.Rt}}
 function chSmooth(p,ch){const key=JSON.stringify([p.points.length,p.points[0],p.points[p.points.length-1],p.wl,p.wr,p.width,p.widths,ch.Lf[1]]);const c=_CHS.get(p.points);if(c&&c.key===key)return c.r;
   const it=p.points.length>40?4:3,L=smoothLine(ch.Lf,it),R=smoothLine(ch.Rt,it),C=smoothLine(p.points,it),r={Lf:L.all,Rt:R.all,segL:L.seg,segR:R.seg,segC:C.seg};_CHS.set(p.points,{key,r});return r}
 function channel(p){
@@ -2058,15 +2060,15 @@ function gridRoute1(A,B,opt){opt=opt||{};const S=GRS(),pct=tidePct(),t0=performa
   // lagoon areas
   D.zones.forEach(z=>{if(z.type==='lagoon'&&inBox(z.points))scan(z.points,i=>{lag[i]=1})});
   // verified water: passes (open ones preferred, closed ones blocked) and routes (preferred when their tide window allows)
-  PA().forEach(p=>{if(p.points.length<2||!inBox(p.points))return;let ch;try{ch=channel(p)}catch(e){return}const st=opt.blockPass&&opt.blockPass.has(p.id)?'no':passStatus(p).c,id=TAGS.push({k:'pass',o:p})-1;
-    for(let k=0;k<p.points.length-1;k++)scan([ch.Lf[k],ch.Lf[k+1],ch.Rt[k+1],ch.Rt[k]],i=>{verified[i]=1;inPass[i]=1;passOf[i]=id;if(st==='no'){blk[i]=1;why[i]=5}else tag[i]=id})});
+  PA().forEach(p=>{if(p.points.length<2||!inBox(p.points))return;let ch;try{ch=chanS(p)}catch(e){return}const st=opt.blockPass&&opt.blockPass.has(p.id)?'no':passStatus(p).c,id=TAGS.push({k:'pass',o:p})-1;
+    for(let k=0;k<ch.Lf.length-1;k++)scan([ch.Lf[k],ch.Lf[k+1],ch.Rt[k+1],ch.Rt[k]],i=>{verified[i]=1;inPass[i]=1;passOf[i]=id;if(st==='no'){blk[i]=1;why[i]=5}else tag[i]=id})});
   RA().forEach(r=>r.variants.forEach(v=>{if(v.points.length<2||!inBox(v.points))return;const ok=pct>=vMin(v)&&pct<=vMax(v)&&lineReq(v.points,false).req!==Infinity,w=vW(v);
     const hw=w?Math.max(8,Math.min(60,(w.l.reduce((a,x)=>a+(+x||0),0)+w.r.reduce((a,x)=>a+(+x||0),0))/w.l.length/2)):20,id=TAGS.push({k:'route',o:r,v})-1;
     line(v.points,i=>{verified[i]=1;if(ok&&!tag[i]){tag[i]=id}},hw);(v.depths||[]).forEach(d=>{const i=cellOf(d);if(i>=0)known[i]=1})}));
   // a pass is a channel, not just open water: its two sides are walls, so a way can only go in by one end and out by the other
   // (never across it, never in or out by a side); the walls sit just outside the drawn width, so even a narrow pass stays open
   // where two passes meet (one opens into the side of the other, or they overlap), the wall is left open so they connect
-  if(S.passWalls&&!opt.noWalls)PA().forEach(p=>{if(p.points.length<2||!inBox(p.points))return;let ch;try{ch=channel({points:p.points,wl:p.points.map((_,k)=>half(p,k,'l')+C*.6),wr:p.points.map((_,k)=>half(p,k,'r')+C*.6)})}catch(e){return}
+  if(S.passWalls&&!opt.noWalls)PA().forEach(p=>{if(p.points.length<2||!inBox(p.points))return;let ch;try{ch=chanS(p,channel({points:p.points,wl:p.points.map((_,k)=>half(p,k,'l')+C*.6),wr:p.points.map((_,k)=>half(p,k,'r')+C*.6)}))}catch(e){return}
     const me=TAGS.findIndex(t=>t&&t.k==='pass'&&t.o===p),R2=Math.ceil(25/C),other=i=>{const x=i%W,y=i/W|0;for(let dy=-R2;dy<=R2;dy++)for(let dx=-R2;dx<=R2;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;if(passOf[j]&&passOf[j]!==me)return true}return false};
     [ch.Lf,ch.Rt].forEach(E=>line(E,i=>{if(inPass[i]||other(i))return;wall[i]=1;tag[i]=0},C))}); // two squares thick: no straight line can slip between them
   // land (OpenStreetMap coastline) except where a verified route or pass goes (a marina, a river mouth); drawn coastlines and reef lines are walls
@@ -2654,7 +2656,7 @@ function navCorridor(P0,opt){const S=CORS();if(P0.length<2)return null;const H=M
   MU_HI.forEach(P=>addLine(P,true,'land'));
   // the passes this way goes through: their two edges are the limits of the corridor inside them
   // (a way that only cuts the corner of a pass does not count: at least 30 m, or half the pass, inside it); its edges limit only inside it
-  const used=[],PPs=[];PA().forEach(p=>{if(p.points.length<2)return;let ch;try{ch=channel(p)}catch(e){return}const poly=ch.Lf.concat(ch.Rt.slice().reverse());let inL=0;
+  const used=[],PPs=[];PA().forEach(p=>{if(p.points.length<2)return;let ch;try{ch=chanS(p)}catch(e){return}const poly=ch.Lf.concat(ch.Rt.slice().reverse());let inL=0;
     for(let i=1;i<pts.length;i++)if(inPoly(pts[i],poly))inL+=S.step;if(inL<Math.min(30,routeLen(p.points)/2))return;used.push(p);const PP={V:poly.map(XY),closed:true};
     [ch.Lf,ch.Rt].forEach(E=>{const n0=shapes.length;addLine(E,false,'pass');if(shapes.length>n0){shapes[n0].within=PP;PPs.push(PP)}})});
   D.spots.forEach(sp=>{const r={danger:12,rock:10,rope:6,buoy:3}[sp.type];if(r)addPt([sp.lat,sp.lng],r,'mark')});
@@ -2665,7 +2667,7 @@ function navCorridor(P0,opt){const S=CORS();if(P0.length<2)return null;const H=M
   // inside the lagoon: 100 m; outside: 300 m
   const lagP=D.zones.filter(z=>z.type==='lagoon'&&z.points.length>2&&z.points.some(q=>inB(XY(q)))),inLag=pts.map(q=>lagP.some(z=>inPoly(q,z.points)));
   // inside a pass the corridor is the pass itself: its full usable width (wider or narrower than 100 m), limited by its two sides
-  const passPolys=used.map(p=>{const ch=channel(p);return ch.Lf.concat(ch.Rt.slice().reverse())}),inPs=pts.map(q=>passPolys.some(P=>inPoly(q,P)));
+  const passPolys=used.map(p=>{const ch=chanS(p);return ch.Lf.concat(ch.Rt.slice().reverse())}),inPs=pts.map(q=>passPolys.some(P=>inPoly(q,P)));
   const n=X.length,rawL=new Float32Array(n),rawR=new Float32Array(n),why=new Array(n);
   for(let i=0;i<n;i++){const a=X[Math.max(0,i-1)],b=X[Math.min(n-1,i+1)],dl=Math.hypot(b[0]-a[0],b[1]-a[1])||1,t=[(b[0]-a[0])/dl,(b[1]-a[1])/dl],nl=[-t[1],t[0]],o=X[i];
     const Hi=inPs[i]?400:inLag[i]?S.w/2:S.wOut/2,Ri=Hi+S.clear,gk=Math.ceil(Ri/G),cand=[],ca=Math.floor((o[0]-x0)/G),cb=Math.floor((o[1]-y0)/G),seen=new Set();for(let A=ca-gk;A<=ca+gk;A++)for(let B=cb-gk;B<=cb+gk;B++){const c=cells.get(B*gw+A);if(c)for(const q of c)if(!seen.has(q)){seen.add(q);cand.push(q)}}
