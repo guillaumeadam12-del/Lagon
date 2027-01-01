@@ -572,7 +572,7 @@ body.hup .leaflet-control-container{display:none}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const KEY='lagon.grandbaie.v14',APPV='v288 · 29 Dec 21:05';
+const KEY='lagon.grandbaie.v14',APPV='v289 · 1 Jan 10:20';
 // Error log: shows a red line on screen when something breaks, and keeps the last errors (Data tab) to send to Claude.
 window.ERRS=[];(function(){const show=m=>{try{ERRS.push(new Date().toLocaleTimeString()+' '+m);ERRS=ERRS.slice(-15);localStorage.setItem(KEY+'.errs',JSON.stringify(ERRS));
   }catch(e){}}; // logged only (Data tab), no red bar on screen
@@ -2387,6 +2387,7 @@ function tripNav(r,simIt){const P=r.legs.flatMap((l,i)=>i?l.pts.slice(1):l.pts),
   if(NAV){NAV.dest=TRIP.b}
   if(simIt&&NAV){NAV.simKn=Math.round(r.len/1852/(r.cost/60))||10;simStart()}}
 // Re-route: from where the boat is now (GPS, virtual GPS or simulated boat) to the same destination, worked out again by the routing engine
+let AUTO_RR=0;
 function reroute(){const N=NAV;if(!N)return;const P=N.simJump||(N.sim&&N.simP?N.simP.p:(VGPS||me));if(!P){startGPS();return flash('Waiting for GPS…')}
   const last=N.pts[N.pts.length-1],b=N.dest||{lat:last[0],lng:last[1],label:N.name.split(' → ').pop().replace(' (from here)','')},sim=!!N.sim;
   // moving (2 kn or more, a known course): start in the heading for about 8 seconds of travel (20 to 120 m)
@@ -2842,7 +2843,10 @@ function navUpdate(pos){
   const blk=N.issues.find(x=>x.sev==='no'&&x.i>=best.i);$('navNext').textContent=blk?'⚠ '+(blk.why||blk.txt):'';
   document.documentElement.style.setProperty('--navh',$('navp').offsetHeight+'px');document.documentElement.style.setProperty('--nbh',B.offsetHeight+'px');
   N.pos=P;N.xte=best.d;N.along=along;N.fixT=performance.now();
-  {const wc=N.W?navWidthAt(N,along):null,lim=wc?Math.max(30,(best.side>0?wc.l:wc.r)+10):50,off=N.offR?best.d>lim-8:best.d>lim,now=Date.now();N.offR=off;if(off){N.offSince=N.offSince||now}else N.offSince=0;const hot=off&&now-N.offSince>8000,B=$('rerouteBtn');if(B&&B.classList.contains('hot')!==hot){B.classList.toggle('hot',hot);if(hot)flash('You are '+Math.round(best.d)+' m off the route: tap ↻ Re-route for a new way from here')}}
+  {const wc=N.W?navWidthAt(N,along):null,lim=wc?Math.max(30,(best.side>0?wc.l:wc.r)+10):50,off=N.offR?best.d>lim-8:best.d>lim,now=Date.now();N.offR=off;if(off){N.offSince=N.offSince||now}else N.offSince=0;const hot=off&&now-N.offSince>8000,B=$('rerouteBtn');
+    // off the corridor for a few seconds (setting, 5 s): a new route is worked out from here by itself (not more than once every 15 s)
+    if(off&&featOn('autoReroute')&&now-N.offSince>(+featV('autoRerouteS')||5)*1000&&now-(AUTO_RR||0)>15000&&!N.rrBusy){N.rrBusy=true;AUTO_RR=now;setTimeout(()=>{try{flash('Off route: new route from here');reroute()}catch(e){ERRS.push('auto re-route: '+e.message)}},0)}
+    if(B&&B.classList.contains('hot')!==hot){B.classList.toggle('hot',hot);if(hot)flash('You are '+Math.round(best.d)+' m off the route: tap ↻ Re-route for a new way from here')}}
   {const c=corridorCheck(N,best,along),m=corridorShow(N,c);if(m&&left>=30)$('navNext').textContent=m+($('navNext').textContent?' · '+$('navNext').textContent:'')}
   if(left>=30){let mm='';try{mm=meetShow(N,meetCheck(N,best,along))}catch(e){}if(mm)$('navNext').textContent=mm+($('navNext').textContent?' · '+$('navNext').textContent:'')}
   if($('nav3d').hidden){const tn=Date.now(),AUTO=(+featV('navRecenter')||0)*1000;if(AUTO&&N.uDrag&&tn-N.uDrag>AUTO)N.uDrag=0;if(AUTO&&N.uZoom&&tn-N.uZoom>AUTO){N.uZoom=0;N.zoomed=false}recSync();
@@ -3156,6 +3160,8 @@ const FEAT=[
  {t:'Navigation',s:'Depth data',k:'depthMatchW',l:'Match Garmin soundings: take those within this distance of the line',d:10,u:'m'},
  {t:'Navigation',s:'Navigating',k:'nav2dHeadUp',l:'2D navigation: heading up (the map turns with the boat; compass button to switch to north up)',d:true},
  {t:'Navigation',s:'Navigating',k:'navRecenter',l:'After you move or zoom the map by hand, follow the boat again by itself after (0 = only with ⌖ Recenter)',d:0,u:'s'},
+ {t:'Navigation',s:'Navigating',k:'autoReroute',l:'Off the route: work out a new route by itself',d:true},
+ {t:'Navigation',s:'Navigating',k:'autoRerouteS',l:'… after this long outside the corridor',d:5,u:'s'},
  {t:'Navigation',s:'Navigating',k:'simBoats',l:'Simulation: other boats coming the other way',d:false},
  {t:'Navigation',s:'Navigating',k:'hdgLine',l:'Heading line ahead of the boat (2D and 3D)',d:true},
  {t:'Navigation',s:'Navigating',k:'hdgLen',l:'… its length inside a lagoon zone',d:300,u:'m'},
